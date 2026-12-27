@@ -1,4 +1,5 @@
 void enterLevel(int level) {
+  targeting = {};
   auto old = g;
   g = State{};
   g.level = level;

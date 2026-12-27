@@ -66,3 +66,9 @@ The rooftop link leads into Rift Access. Meet Dr Sen, override the bore lift and
 Green aliens charge at close range. Scientists are friendly and provide access. Use E, Y or Triangle near a fallen armed guard to equip their gun and recover a magazine. You still start with all three weapon classes. Chapters carry ammunition forward and autosave on entry. Heated sections reverse cold buildup. A full exposure meter costs five health per second. The last 80 snow prints use rotated tangent normals and fade faster in stronger storms. They do not displace terrain.
 
 The optional rig generator accepts a hands argument to export assets/glove.glb. Both hands instance this 17-joint glove with procedural finger curls. The tread generator writes assets/tread.png. The four levels share a CPU renderer, with hand-authored sloped sections and individual props in the three later levels. The smoke test checks route continuity at quarter-metre intervals and separately exercises objective interactions, glyph selection, loot, cold and warming.
+
+## Target tracking and ragdolls
+
+Hold LT/L2 while facing a visible hostile within 19 degrees and 28 metres. Flick the right stick toward another visible enemy to switch, centering it between flicks. Cyan brackets mark the selected chest. Release LT/L2 to free look. Mouse aim remains manual. Scientists, dead enemies, cover and steam are excluded. Lock selection uses the previous rendered world pass.
+
+A 14-point constrained ragdoll starts from the animated pose on death. Hits transfer directional impulses and bodies collide with the authored collision bounds. PHR6 saves preserve body positions and velocities. Older checkpoints still load, with their existing fallen enemies retaining the old pose.

@@ -1,0 +1,94 @@
+// Only visible hostile pixels from the last world pass are eligible.
+// Weapon models and the HUD have not yet written to the depth buffer.
+struct Targeting {
+  int selected = -1;
+  bool latched = false;
+  bool seen[4]{};
+  V center(int i) const { return g.guards[i].p + Y * 1.24f; }
+  void observe() {
+    for (int i = 0; i < 4; i++) {
+      seen[i] = false;
+      if (role(i) == 2 || g.guards[i].hp <= 0 || concealed(cam, center(i)))
+        continue;
+      V p = (center(i) - cam).yaw(-yaw).pitch(-pitch);
+      if (p.z < .1f || p.len() > 28)
+        continue;
+      float sx = 400 + lens * p.x / p.z, sy = 225 - lens * p.y / p.z;
+      if (sx < 0 || sx >= W || sy < 0 || sy >= H)
+        continue;
+      for (int y = -2; y <= 2; y++)
+        for (int x = -1; x <= 1; x++) {
+          int u = int(sx + x * .086f * lens / p.z),
+              v = int(sy + y * .085f * lens / p.z);
+          if (u >= 0 && u < W && v >= 0 && v < H) {
+            int hit = ids[u + v * W] - 100;
+            if (hit >= 0 && hit / 32 == i)
+              seen[i] = true;
+          }
+        }
+    }
+  }
+  bool track(bool held, Pad::Stick stick, float dt) {
+    if (!held || handTime > 0 || hacking || cut > 0) {
+      selected = -1;
+      latched = false;
+      return false;
+    }
+    V eye = g.p + Y * (crouch ? 1.02f : 1.57f);
+    auto visible = [&](int i) {
+      return seen[i] && g.guards[i].hp > 0 && role(i) != 2 &&
+             !concealed(eye, center(i));
+    };
+    auto direction = [&](int i) {
+      return (center(i) - eye).unit().yaw(-g.angle).pitch(-g.look);
+    };
+    if (selected >= 0 && (!visible(selected) || direction(selected).z < .55f))
+      selected = -1;
+    float magnitude = hypot(stick.x, stick.y);
+    if (magnitude < .2f)
+      latched = false;
+    if (selected < 0) {
+      float best = cos(19.f * pi / 180);
+      for (int i = 0; i < 4; i++)
+        if (visible(i)) {
+          float score = direction(i).z;
+          if (score > best) {
+            best = score;
+            selected = i;
+          }
+        }
+      latched = magnitude > .55f;
+    } else if (!latched && magnitude > .55f) {
+      latched = true;
+      int choice = selected;
+      float best = 1e6f;
+      V from = direction(selected);
+      for (int i = 0; i < 4; i++)
+        if (i != selected && visible(i)) {
+          V to = direction(i);
+          if (to.z < .55f)
+            continue;
+          float x = to.x / to.z - from.x / from.z,
+                y = from.y / from.z - to.y / to.z;
+          float dist = hypot(x, y);
+          if (dist < .001f)
+            continue;
+          float alignment = (stick.x * x + stick.y * y) / (magnitude * dist);
+          float score = dist + 1.3f * (1 - alignment);
+          if (alignment > .5f && score < best) {
+            best = score;
+            choice = i;
+          }
+        }
+      selected = choice;
+    }
+    if (selected < 0)
+      return false;
+    V d = center(selected) - eye;
+    float blend = 1 - exp(-19 * dt);
+    g.angle += remainder(atan2(d.x, d.z) - g.angle, 2 * pi) * blend;
+    g.look = clamp(g.look + (atan2(d.y, hypot(d.x, d.z)) - g.look) * blend,
+                   -1.48f, 1.48f);
+    return true;
+  }
+} targeting;

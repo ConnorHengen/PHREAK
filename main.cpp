@@ -92,6 +92,11 @@ struct State {
     int side;
   } prints[80]{};
   unsigned footsteps = 0;
+  struct Body {
+    V p[14]{}, velocity[14]{};
+    float age = 0, left = 0;
+    bool active = false;
+  } bodies[4]{};
 } g;
 #include "polar.hpp"
 struct Point {
@@ -408,7 +413,10 @@ bool load() {
   cgltf_free(m);
   return true;
 }
+#include "ragdoll.hpp"
 void guard(Guard &e, int index) {
+  auto &body = g.bodies[index];
+  int attachment = 0;
   auto &state = g.injury[index];
   bool alien = role(index) == 1, scientist = role(index) == 2;
   float breath = sin(clockTime * 3 + index) * .009f * (1 - e.fall);
@@ -416,48 +424,56 @@ void guard(Guard &e, int index) {
   if (e.hp > 0)
     state.facing = atan2(cam.x - e.p.x, cam.z - e.p.z);
   auto world = [&](V p) {
+    if (body.active)
+      return bones[index][attachment].point(p);
     p.y += breath * max(0.f, p.y - .8f);
     p.y += .022f * abs(sin(e.phase));
     p.z -= state.flinch * .1f * max(0.f, p.y - .9f);
     return e.p + p.pitch(e.fall * 1.50f).yaw(state.facing) +
            Y * (.15f * e.fall);
   };
-  for (int b = 0; b < 22; b++) {
-    auto pose = [&](V p) {
-      int base = b >= 14 ? 14 : 6, s = base == 14 ? 1 : -1;
-      float step = sin(e.phase) * s;
-      if (b >= base + 4) {
-        if (b >= base + 5)
-          p = pivot[base + 5] +
-              (p - pivot[base + 5]).pitch(max(0.f, cos(e.phase) * s) * .65f);
-        p = pivot[base + 4] +
-            (p - pivot[base + 4]).pitch(-.46f * step + .10f * s);
-        p = pivot[base + 4] + (p - pivot[base + 4]).roll(s * .071f);
-      } else if (b >= base) {
-        V origin = pivot[base + 1];
-        V elbow = origin + (pivot[base + 2] - origin)
-                               .roll(-s * (.66f + .65f * e.fall))
-                               .yaw(-s * 1.43f);
-        if (b >= base + 2)
-          p = elbow +
-              (p - pivot[base + 2]).roll(s * (.20f - e.fall)).yaw(-s * 2.11f);
-        else
-          p = origin +
-              (p - origin).roll(-s * (.66f + .65f * e.fall)).yaw(-s * 1.43f);
-      }
-      if (b >= base && b < base + 4) {
-        float lower = scientist ? 1.18f : alien ? .84f - swipe : 0;
-        p = pivot[base + 1] +
-            (p - pivot[base + 1])
-                .pitch(-lower + .19f * step + .12f * state.flinch);
-      }
-      return world(p);
-    };
-    auto &o = bones[index][b];
-    V center = pose({});
-    o = {center, pose(X) - center, pose(Y) - center, pose(Z) - center};
-  }
-  auto region = [&](int b) { id = 100 + index * 32 + b; };
+  if (body.active)
+    bindBody(index);
+  else
+    for (int b = 0; b < 22; b++) {
+      auto pose = [&](V p) {
+        int base = b >= 14 ? 14 : 6, s = base == 14 ? 1 : -1;
+        float step = sin(e.phase) * s;
+        if (b >= base + 4) {
+          if (b >= base + 5)
+            p = pivot[base + 5] +
+                (p - pivot[base + 5]).pitch(max(0.f, cos(e.phase) * s) * .65f);
+          p = pivot[base + 4] +
+              (p - pivot[base + 4]).pitch(-.46f * step + .10f * s);
+          p = pivot[base + 4] + (p - pivot[base + 4]).roll(s * .071f);
+        } else if (b >= base) {
+          V origin = pivot[base + 1];
+          V elbow = origin + (pivot[base + 2] - origin)
+                                 .roll(-s * (.66f + .65f * e.fall))
+                                 .yaw(-s * 1.43f);
+          if (b >= base + 2)
+            p = elbow +
+                (p - pivot[base + 2]).roll(s * (.20f - e.fall)).yaw(-s * 2.11f);
+          else
+            p = origin +
+                (p - origin).roll(-s * (.66f + .65f * e.fall)).yaw(-s * 1.43f);
+        }
+        if (b >= base && b < base + 4) {
+          float lower = scientist ? 1.18f : alien ? .84f - swipe : 0;
+          p = pivot[base + 1] +
+              (p - pivot[base + 1])
+                  .pitch(-lower + .19f * step + .12f * state.flinch);
+        }
+        return world(p);
+      };
+      auto &o = bones[index][b];
+      V center = pose({});
+      o = {center, pose(X) - center, pose(Y) - center, pose(Z) - center};
+    }
+  auto region = [&](int b) {
+    attachment = b;
+    id = 100 + index * 32 + b;
+  };
   for (int i = 0; i + 2 < mesh.size(); i += 3) {
     Point points[3];
     int tile = 0, b = mesh[i].joint;
@@ -582,6 +598,7 @@ void terminal(V p, bool relay) {
 #include "cold.hpp"
 #include "habitat.hpp"
 #include "steam.hpp"
+#include "targeting.hpp"
 #include "yard.hpp"
 void world() {
   id = 0;
@@ -730,6 +747,7 @@ void scene() {
   rightAxis = X.yaw(yaw);
   upAxis = Y.pitch(pitch).yaw(yaw);
   world();
+  targeting.observe();
   snowfall();
   vapor();
   particles();
@@ -826,11 +844,12 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHR5", 4);
+  f.write("PHR6", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
 void menu(int n) {
+  targeting = {};
   screen = n;
   selection = 0;
   playing = false;
@@ -845,11 +864,13 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
-       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
+       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
+       string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
                            : header[3] == '4' ? offsetof(State, level)
+                           : header[3] == '5' ? offsetof(State, bodies)
                                               : sizeof tmp)) {
     if (header[3] == '2') {
       tmp.open = tmp.feed = 1;
@@ -865,6 +886,7 @@ void restore() {
       return;
     hacking = false;
     handTime = cut = 0;
+    targeting = {};
     g = tmp;
     for (auto &d : drops)
       d = {};
@@ -950,6 +972,11 @@ void impact(Hit hit) {
       inj.arm |= arm;
       if (e.hp <= 0)
         announce(head ? "HEADSHOT" : "WARDEN DOWN");
+    }
+    if (e.hp <= 0) {
+      if (targeting.selected == index)
+        targeting.selected = -1;
+      impulse(index, p);
     }
     float power = (head         ? 1.45f
                    : leg || arm ? .72f
@@ -1094,8 +1121,11 @@ void update(float dt) {
              (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK);
   zoom += clamp(float(aim) - zoom, -dt * 7, dt * 7);
   float turn = dt * (1 - zoom * .55f) * (.85f + pad.sensitivity * .46f);
-  g.angle += look.x * turn;
-  g.look = clamp(g.look - look.y * turn * .75f, -1.48f, 1.48f);
+  if (!targeting.track(pad.axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > .3f, look,
+                       dt)) {
+    g.angle += look.x * turn;
+    g.look = clamp(g.look - look.y * turn * .75f, -1.48f, 1.48f);
+  }
   V dir{move.x + down(SDL_SCANCODE_D) - down(SDL_SCANCODE_A), 0,
         -move.y + down(SDL_SCANCODE_W) - down(SDL_SCANCODE_S)};
   if (dir.len() > 1)
@@ -1165,7 +1195,11 @@ void update(float dt) {
     auto &inj = g.injury[&e - g.guards];
     inj.flinch = max(0.f, inj.flinch - 5 * dt);
     if (e.hp <= 0) {
-      e.fall = min(1.f, e.fall + dt * 2.7f);
+      int slot = int(&e - g.guards);
+      if (g.bodies[slot].active)
+        stepBody(slot, dt);
+      else
+        e.fall = min(1.f, e.fall + dt * 2.7f);
       continue;
     }
     int kind = role(&e - g.guards);
@@ -1275,6 +1309,7 @@ void activate() {
   else if (s == "SAVE GAME")
     saveGame();
   else if (s == "NEW GAME") {
+    targeting = {};
     g = State{};
     for (auto &d : drops)
       d = {};
@@ -1425,6 +1460,19 @@ void overlay() {
     for (int s : {-1, 1}) {
       rect(399 + 7 * s, 225, 4, 1, cream);
       rect(400, 224 + 7 * s, 1, 4, cream);
+    }
+    if (targeting.selected >= 0 && targeting.seen[targeting.selected]) {
+      V q =
+          (targeting.center(targeting.selected) - cam).yaw(-yaw).pitch(-pitch);
+      if (q.z > .1f) {
+        int x = 400 + (415 + 168 * zoom) * q.x / q.z,
+            y = 225 - (415 + 168 * zoom) * q.y / q.z;
+        for (int a : {-1, 1})
+          for (int b : {-1, 1}) {
+            rect(x + 16 * a - (a > 0 ? 7 : 0), y + 16 * b, 9, 2, cyan);
+            rect(x + 16 * a, y + 16 * b - (b > 0 ? 7 : 0), 2, 9, cyan);
+          }
+      }
     }
     string objectives[] = {"01   /   CLIMB RAMP   >   RESTORE RELAY",
                            "02   /   BOARD FREIGHT LIFT", "03   /   ASCENDING",
@@ -1804,6 +1852,83 @@ int main(int argc, char **argv) {
     fire();
     if (g.guards[0].hp > 0)
       return 8;
+    if (!g.bodies[0].active)
+      return 80;
+    auto &body = g.bodies[0];
+    float standing = body.p[4].y;
+    for (int i = 0; i < 50; i++)
+      stepBody(0, .01f);
+    g.look = -.22f;
+    kick = flash = 0;
+    scene();
+    record("fall.png");
+    if (body.p[4].y >= standing)
+      return 81;
+    saveGame();
+    V saved = body.p[4];
+    body = {};
+    restore();
+    filesystem::remove(savePath);
+    if (!body.active || (body.p[4] - saved).len() > .001f)
+      return 82;
+    for (int i = 0; i < 420; i++)
+      stepBody(0, .01f);
+    for (auto v : body.p)
+      if (!isfinite(v.y) || v.y < ground(v) || v.y > .8f)
+        return 83;
+    g.p = {2.65f, 0, 10};
+    g.angle = -.77f;
+    g.look = -.59f;
+    scene();
+    record("settled.png");
+    g = State{};
+    g.p = {0, 0, 1};
+    g.open = 1;
+    g.shutter = 4;
+    for (int i = 0; i < 3; i++)
+      g.guards[i].p = {1.2f * i, 0, 7};
+    g.guards[3].p = {4.5f, 0, 11};
+    scene();
+    if (targeting.seen[3])
+      return 84;
+    auto aim = [](float x) { return targeting.track(true, {x, 0}, .01f); };
+    if (!aim(0) || targeting.selected != 0)
+      return 85;
+    aim(1);
+    aim(1);
+    if (targeting.selected != 1)
+      return 86;
+    aim(0);
+    aim(1);
+    if (targeting.selected != 2)
+      return 87;
+    aim(0);
+    aim(-1);
+    if (targeting.selected != 1)
+      return 88;
+    for (int i = 0; i < 30; i++)
+      aim(0);
+    zoom = 1;
+    scene();
+    overlay();
+    record("lock.png");
+    targeting.track(false, {}, .01f);
+    if (targeting.selected != -1)
+      return 89;
+    g.angle = pi;
+    scene();
+    if (aim(0))
+      return 90;
+    g.level = 1;
+    g.angle = 0;
+    targeting.seen[0] = true;
+    for (int i = 1; i < 4; i++)
+      g.guards[i].hp = 0;
+    if (aim(0))
+      return 91;
+    targeting = {};
+    g = State{};
+    zoom = 0;
     flash = 0;
     noticeTime = 0;
     g.p = {0, 7, 37};
