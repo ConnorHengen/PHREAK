@@ -1,35 +1,28 @@
-void enterLevel(int level) {
-  resetFreight();
-  targeting = {};
-  auto old = g;
-  g = State{};
-  g.level = level;
-  g.evidence = old.evidence;
-  for (auto &s : shards)
-    s.life = 0;
-  g.open = g.feed = 1;
-  g.weapon = old.weapon;
-  g.ammo = old.ammo;
-  g.reserve = old.reserve;
-  copy_n(old.stock, 3, g.stock);
-  copy_n(old.loaded, 3, g.loaded);
-  g.hp = min(100, old.hp + 20);
-  g.p = route(2);
-  g.lamp = 1;
-  for (int i = 0; i < 4; i++) {
-    auto &e = g.guards[i];
-    e.p = route(mission().spawns[i], i % 2 ? -1.f : 1.f);
-    e.hp = role(i) == 1 ? 96 : 75;
-  }
-  for (auto &d : drops)
-    d = {};
-  cut = 1.55f;
-  handTime = 0;
-  kick = reloadTime = zoom = jumpBuffer = flash = 0;
-  saveGame();
-  announce(mission().name);
-}
 void action() {
+  if (g.transit == 6 && (g.p - goal()).len() < 2.4f) {
+    session = false;
+    menu(3);
+    return;
+  }
+  if (lockerNear()) {
+    g.secret = 1;
+    sealSound();
+    announce("HIDDEN ACCESS   /   RECORDS");
+    return;
+  }
+  if (cacheNear()) {
+    if (bypass())
+      sealSound();
+    g.secret = 2;
+    g.reserve += guns[g.weapon].capacity;
+    saveGame();
+    const char *logs[] = {"LOG 01   /   SEN FOUND A SECOND SIGNAL",
+                          "LOG 02   /   THE ICE REPEATS OUR CALLS",
+                          "LOG 03   /   VALE DESTROYED THE ORIGINAL",
+                          "LOG 04   /   THE PILOT NEVER TOOK OFF"};
+    announce(logs[g.level]);
+    return;
+  }
   if (freightAction())
     return;
   if (nearPanel() && !used()) {
@@ -87,12 +80,8 @@ void action() {
       handTime = 1;
       g.look = -.37f;
       g.angle = atan2(goal().x - g.p.x, goal().z - g.p.z);
-    } else if (g.level < 3)
-      enterLevel(g.level + 1);
-    else {
-      session = false;
-      menu(3);
-    }
+    } else
+      beginTransfer();
   }
 }
 void survival(float dt) {

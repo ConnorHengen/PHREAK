@@ -28,7 +28,8 @@ void annex() {
       pipe(local(0, u), local(0, u, 2.5), .082, 6);
   }
   for (int j = 0; j < 8; j++)
-    wall(w, j * .125f, (j + 1) * .125f, 0, 3.5, walls[g.level]);
+    if (j != 1 && j != 2 && (!bypass() || (j != 5 && j != 6)))
+      wall(w, j * .125f, (j + 1) * .125f, 0, 3.5, walls[g.level]);
   for (float x : {1.f, w - 1.f}) {
     pipe(local(x, 0, 3.24), local(x, 1, 3.24), .10, 4);
     for (float t : {.16f, .49f, .83f}) {
@@ -37,12 +38,41 @@ void annex() {
            1.55f + .32f * sin(clockTime * 9 + t));
     }
   }
-  // Open lockers and paper trails lead to the emergency control.
+  // Counterweighted lockers hide a records vault in each annex.
+  wall(w, .125, .375, 2.5, 3.5, 111);
+  id = 72;
   for (int i = 0; i < 4; i++) {
-    float t = .075f + i * .066f;
-    wall(w - .18, t, t + .064f, 0, 2.28f, i == 2 ? 101 : 100, 1.18);
+    float t = .125f + i * .0625f;
+    wall(w - .08, t, t + .0625f, g.panelHeight, 2.5f + g.panelHeight,
+         i == 2 ? 101 : 100, 1.3);
   }
-  wall(w - .15, .67, .89, .84, 2.37, 104, 1.36);
+  id = 0;
+  float farEnd = bypass() ? .875f : .375f;
+  for (float y : {0.f, 3.5f})
+    surface(local(w, .125, y), local(w + 4, .125, y), local(w + 4, farEnd, y),
+            local(w, farEnd, y), y ? 7 : 109);
+  for (float t : {.125f, farEnd})
+    end(t, w, w + 4, 3.5, 52);
+  wall(w + 4, .125, farEnd, 0, 3.5, 53);
+  if (bypass()) {
+    wall(w, .625, .875, 2.5, 3.5, 111);
+    id = 73;
+    wall(w, .625, .875, g.returnDoor, 2.5f + g.returnDoor, 22);
+    id = 0;
+    wall(w + 3.95, .58, .82, .4, 2.65, g.level == 1 ? 102 : 98, 1.3);
+    for (float t : {.42f, .64f, .8f}) {
+      V p = local(w + 2, t, 3.2);
+      pipe(p - X * .7, p + X * .7, .084, 94, 1.7);
+    }
+  }
+  wall(w + 3.96, .17, .33, .45, 2.5, 104, 1.4);
+  wall(w + 3.94, .16, .34, 2.6, 2.75, 110, 2);
+  V desk = local(w + 3.35, .25);
+  box(desk - V{.37, 0, .55}, {.74, .87, 1.1}, 9);
+  box(desk + V{-.29, .87, -.36}, {.58, .4, .72}, g.secret == 2 ? 101 : 106,
+      1.6);
+  if (!bypass())
+    wall(w - .15, .67, .89, .84, 2.37, 104, 1.36);
   if (g.level == 1) {
     V rail = local(.16, .31, 2.75);
     pipe(rail, local(.16, .68, 2.75), .05, 4);
@@ -96,7 +126,7 @@ void annex() {
       V pos = local(2.85f - j * .19f, .57f + j * .025f, .022f);
       quad(pos, X * .72f, Z * .52f, 47, .88);
     }
-    for (int j = 0; j < 6; j++) {
+    for (int j = 0; j < 6 && !bypass(); j++) {
       V pt = local(w - .2f, .68f + j * .045f, 0);
       pipe(pt, pt + Y * 3.5f, .12f, used() ? 60 : 39);
     }

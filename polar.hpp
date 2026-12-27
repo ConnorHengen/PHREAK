@@ -95,6 +95,8 @@ V route(float z, float dx = 0) {
   return {a.x + dx, a.y, z};
 }
 bool outside(V p) {
+  if (g.level ? p.z < 0 : p.z > 49)
+    return false;
   return g.level ? section(p.z).h == 0 : p.z < -1 || p.z >= 36;
 }
 int role(int i) { return g.level ? mission().roles[i] : 0; }

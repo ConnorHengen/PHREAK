@@ -103,6 +103,8 @@ struct State {
   float fear = 0, alarm = 0;
   unsigned evidence = 0;
   freight::Snapshot freightRoom{};
+  int transit = 0, secret = 0;
+  float gap = 0, panelHeight = 0, returnDoor = 0;
 } g;
 #include "polar.hpp"
 
@@ -118,6 +120,12 @@ float printAngle;
 V cameraAxis, rightAxis, upAxis;
 U blurred[65536];
 U detail[65536];
+bool drawingCabin = false;
+bool crtGlass(float u, int y) {
+  float dx = max(0.f, abs(125 * u + 1 - 59) - 36),
+        dy = max(0.f, abs(y - 42.f) - 24);
+  return dx * dx + dy * dy < 16;
+}
 void raster(Point a, Point b, Point c, int t, float light, V norm) {
   auto project = [](Point q) {
     float w = 1 / q.p.z;
@@ -197,8 +205,9 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
                                : 129 + int(v * 125);
         color = equipment[clamp(yy, 0, 255) * 256 + (t >= 19 ? 128 : 0) +
                           clamp(1 + int(u * 125), 0, 127)];
-        intensity =
-            t == 16 ? 1.42f + .09f * sin(clockTime * 21 + yy * .2f) : 1.13f;
+        intensity = t == 16 && crtGlass(u, yy)
+                        ? 1.42f + .09f * sin(clockTime * 21 + yy * .2f)
+                        : 1.13f;
       } else if (marking) {
         float r = hypot(u - .5f, v - .5f);
         if (r > .44f + (color & 31) * .002f)
@@ -208,7 +217,7 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
         V world = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
                          upAxis * ((225 - y) / lens)) *
                             z;
-        if (!g.level && world.z < 32) {
+        if (!drawingCabin && !g.level && world.z < 32) {
           float pool = abs(remainder(world.z - 1, 5.f));
           float edge = max(0.f, 1 - abs(world.x) * .145f);
           intensity *=
@@ -224,7 +233,8 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
             intensity *= min(1.f, .36f + delta.dot(delta) * 1.8f);
           }
       }
-      if (g.level && !viewmodel && !outside(cam) && t != 63 && t != 16) {
+      if (!drawingCabin && g.level && !viewmodel && !outside(cam) && t != 63 &&
+          t != 16) {
         intensity *= .46f + .32f * abs(sin((cam.z + z * cameraAxis.z) * .24f));
       }
       if (t == 56) {
@@ -235,8 +245,8 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
         float cone =
             max(0.f, 1.f - ((x - 400) * (x - 400) + (y - 225) * (y - 225)) /
                                (lens * lens * .17f));
-        intensity +=
-            cone * cone * (g.level ? .37f : 1.7f) / (1 + .025f * z * z);
+        intensity += cone * cone * (g.level && !drawingCabin ? .37f : 1.7f) /
+                     (1 + .025f * z * z);
       }
       if (id >= 100 && id < 228) {
         int enemy = (id - 100) / 32, bone = (id - 100) % 32;
@@ -683,9 +693,13 @@ void terminal(V p, bool relay) {
 #include "steam.hpp"
 #include "targeting.hpp"
 #include "yard.hpp"
+#include "passage.hpp"
 #include "freight.hpp"
 void world() {
   id = 0;
+  drawingCabin = true;
+  passages();
+  drawingCabin = false;
   annex();
   if (g.level)
     habitat();
@@ -774,8 +788,8 @@ void world() {
     }
     for (int i = 0; i < 9; i++) {
       float x = -22.f + i * 5;
-      box({x, 0, 54}, {5, 12.f + i % 4, 6}, 2, 1, 3);
-      quad({x, 8, 53.99}, X * 5, Y * 4, 13, 1, 2);
+      box({x, 0, 60}, {5, 12.f + i % 4, 6}, 2, 1, 3);
+      quad({x, 8, 59.99}, X * 5, Y * 4, 13, 1, 2);
     }
     for (float x : {-4.f, 4.f}) {
       pipe({x, 7, 46}, {x, 19, 46}, .15, 4);
@@ -823,12 +837,7 @@ void world() {
     if (h.n.len() > .1) {
       V a = h.n.cross(abs(h.n.y) > .9 ? X : Y).unit() * .095f, b = h.n.cross(a);
       id = h.object;
-      quad(h.p +
-               (id == 30   ? Y * g.lift
-                : id == 40 ? Y * g.shutter
-                           : V{}) -
-               (a + b) * .5f,
-           a, b, h.t, .25);
+      quad(h.p + doorOffset(id) - (a + b) * .5f, a, b, h.t, .25);
     }
   id = 0;
   marking = false;
@@ -952,7 +961,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHR9", 4);
+  f.write("PHRA", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -968,15 +977,17 @@ void resume() {
   playing = session = true;
   SDL_SetRelativeMouseMode(SDL_TRUE);
 }
+#include "transfer.hpp"
 void restore() {
   ifstream f(savePath, ios::binary);
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
-       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
-       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
-       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHRA" || string(header, 4) == "PHR9" ||
+       string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
+       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
+       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
+       string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
                            : header[3] == '4' ? offsetof(State, level)
@@ -984,11 +995,15 @@ void restore() {
                            : header[3] == '6' ? offsetof(State, fixtures)
                            : header[3] == '7' ? offsetof(State, evidence)
                            : header[3] == '8' ? offsetof(State, freightRoom)
+                           : header[3] == '9' ? offsetof(State, transit)
                                               : sizeof tmp)) {
     if (header[3] == '2') {
       tmp.open = tmp.feed = 1;
       tmp.shutter = 4;
     }
+    if (tmp.transit < 0 || tmp.transit > 6 || tmp.transit == 4 ||
+        (tmp.transit == 2 && tmp.level >= 3))
+      return;
     if (tmp.weapon < 0 || tmp.weapon >= 3)
       return;
     if (header[3] < '4') {
@@ -1001,6 +1016,7 @@ void restore() {
     handTime = cut = 0;
     targeting = {};
     resetFreight();
+    prepared = false;
     g = tmp;
     for (auto &d : drops)
       d = {};
@@ -1147,10 +1163,12 @@ void impact(Hit hit) {
     return;
   }
   if (object != 99 && n.len() > .1f) {
-    g.hits[g.holes++ % 256] = {p - (object == 30   ? Y * g.lift
-                                    : object == 40 ? Y * g.shutter
-                                                   : V{}),
-                               n, t < 4 ? 0 : 9, object};
+    if (t == 54 || t == 22 || t == 5 || t == 7)
+      soundAt(p, 755 + g.weapon * 85, .27, .35, .72);
+    else if (t <= 3)
+      soundAt(p, 178, .105, .86, .8);
+    g.hits[g.holes++ % 256] = {p - doorOffset(object), n, t < 4 ? 0 : 9,
+                               object};
   }
 }
 bool nearLift(V p) { return p.z >= 32 && p.z <= 36 && abs(p.x) < 1.8; }
@@ -1168,13 +1186,15 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if ((g.level && p.z < .5f) || (g.level < 3 && p.z > threshold().z - .5f))
+    return passageValid(p);
   if (annexCollision(p))
     return true;
   if (g.level)
     return routeValid(p);
   if (p.x < -6.33f && p.z >= 20 && p.z < 32)
     return freightAccess(p);
-  if (abs(p.x) > 6.34 || blockedDock(p) || p.z > 48 || ground(p) > p.y + .18f)
+  if (abs(p.x) > 6.34 || blockedDock(p) || p.z > 49 || ground(p) > p.y + .18f)
     return false;
   if (p.z >= 32 && p.z < 36 && abs(p.x) > 1.72)
     return false;
@@ -1189,6 +1209,14 @@ bool valid(V p) {
 string prompt() {
   if (handTime > 0 || cut > 0 || hacking)
     return "";
+  if (lockerNear())
+    return "E   /   SEARCH LOCKERS";
+  if (cacheNear())
+    return "E   /   READ FIELD LOG";
+  if (g.transit == 6 && (g.p - goal()).len() < 2.4f)
+    return "E   /   EVACUATE";
+  if (g.transit && g.transit != 1)
+    return "";
   if (heldCargo >= 0)
     return "E   /   RELEASE";
   if (canTakeCargo())
@@ -1201,7 +1229,7 @@ string prompt() {
   if (loot >= 0)
     return string("E   /   TAKE ") + guns[gunType(loot)].name;
   if (g.level) {
-    if ((g.p - goal()).len() > 2.4f)
+    if (g.transit == 1 || (g.p - goal()).len() > 2.4f)
       return "";
     return !g.step       ? "E   /   TALK"
            : g.step == 1 ? "E   /   INJECT CODE"
@@ -1218,11 +1246,11 @@ string prompt() {
     return (g.damage & 7) ? "E   /   BYPASS RELAY" : "E   /   RESTORE POWER";
   if (nearLift(g.p) && g.stage == 1)
     return "E   /   ASCEND";
-  if ((g.p - exitPort).len() < 2 && g.stage == 3)
+  if (!g.transit && (g.p - exitPort).len() < 2 && g.stage == 3)
     return g.damage & 56 ? "E   /   PATCH SIGNAL" : "E   /   TRANSMIT";
   return "";
 }
-void enterLevel(int);
+
 void use() {
   if (prompt().empty())
     return;
@@ -1250,11 +1278,12 @@ void use() {
     g.stage = 2;
     sound(95, .5, .18);
   } else {
-    enterLevel(1);
+    beginTransfer();
   }
 }
 #include "actions.hpp"
 void update(float dt) {
+  transferTick(dt);
   updateFreight(dt);
   scatter(dt);
   g.fear = max(0.f, g.fear - dt);
@@ -1324,7 +1353,12 @@ void update(float dt) {
     bob += motion.len() * 3;
     if (int(prev / pi) != int(bob / pi)) {
       bool snow = outside(g.p);
-      sound(snow ? 168 : 89, .1, snow ? .89f : .32f);
+      float stride = (int(bob / pi) % 2) ? .96f : 1.04f;
+      sound((snow ? 168 : 89) * stride, .1, snow ? .89f : .32f);
+      if (!snow)
+        sound((aboard() ? 485 : 305) * stride, .16, .27, 0, .36);
+      else
+        sound(115, .21, .93, 0, .42);
       if (snow) {
         int foot = g.footsteps % 2;
         V pos = g.p + X.yaw(g.angle) * (foot ? .108f : -.108f);
@@ -1532,7 +1566,7 @@ void overlay() {
     for (int j = 0; j < H; j++)
       for (int i = 0; i < W; i++) {
         U &c = pixels[j * W + i];
-        c = shade(c, (.18f + .78f * i / W) * (j % 3 ? .97f : .73f));
+        c = shade(c, (.18f + .78f * i / W));
         c |= 0x00091016;
       }
     if (screen != 2)
@@ -1630,14 +1664,6 @@ void overlay() {
       }
       label(214, 189, "ARROWS / D-PAD     MATCH IN ORDER", 1.55);
     }
-    if (cut > 0) {
-      bezel(66, 162, 668, 116);
-      label(98, 185, mission().name, 2.4, cyan);
-      const char *path[] = {"ROOF HATCH   >   SERVICE RIFT",
-                            "BORE LIFT   >   ISOLATION LAB",
-                            "AIRLOCK   >   RESCUE ARRAY"};
-      label(98, 230, path[g.level - 1], 2);
-    }
     rect(535, 18, 240, 23, ink);
     label(542, 24,
           outside(g.p) ? "EXPOSED"
@@ -1685,10 +1711,14 @@ void overlay() {
     rect(18, 18, 382, 24, ink);
     rect(18, 18, 5, 24, amber);
     label(32, 25,
-          g.level   ? mission().task[g.step]
-          : !g.open ? "BAY 07   /   PANEL LEFT OF SHUTTER"
-          : !g.feed ? "FEED   /   END OF RIGHT TANK ROW"
-                    : objectives[g.stage],
+          g.transit == 1   ? "BOARD AIRLOCK BEYOND TERMINAL"
+          : g.transit == 2 ? "PRESSURE CYCLE"
+          : g.transit == 6 ? "EVAC READY   /   RETURN TO TERMINAL"
+          : g.transit == 5 ? "AWAIT RESCUE"
+          : g.level        ? mission().task[g.step]
+          : !g.open        ? "BAY 07   /   PANEL LEFT OF SHUTTER"
+          : !g.feed        ? "FEED   /   END OF RIGHT TANK ROW"
+                           : objectives[g.stage],
           1.5, cream);
     bezel(12, 383, 162, 55);
     label(30, 401, "+ " + to_string(g.hp), 3, cyan);
@@ -1723,7 +1753,7 @@ int main(int argc, char **argv) {
     filesystem::current_path(base);
     SDL_free(base);
   }
-  if (!load()) {
+  if (!load() || !score.load()) {
     fprintf(stderr, "Error reading game assets\n");
     return 1;
   }
@@ -1771,6 +1801,15 @@ int main(int argc, char **argv) {
     pad.close();
     SDL_JoystickDetachVirtual(virtualIndex);
     savePath = "test-checkpoint.dat";
+    if (crtGlass(.03f, 32) || crtGlass(.85f, 32) || crtGlass(.45f, 9) ||
+        !crtGlass(.45f, 38))
+      return 137;
+    score.target = 1;
+    for (int i = 0; i < 120000; i++)
+      score.sample();
+    if (score.blend < .99f)
+      return 138;
+    score.target = 0;
     short buffer[1024]{};
     mixer.gain = 1;
     mixer.wind = 1;
@@ -1870,6 +1909,49 @@ int main(int argc, char **argv) {
     filesystem::remove(savePath);
     g.p = {0, 7, 45};
     action();
+    auto travel = [&]() {
+      if (g.transit != 1 || valid(threshold()))
+        return false;
+      for (int i = 0; i < 165; i++)
+        transferTick(.01f);
+      if (!valid(threshold()))
+        return false;
+      g.p = threshold() + V{.4, 0, 3};
+      int level = g.level;
+      if (tension())
+        return false;
+      if (!level) {
+        g.angle = 0;
+        g.look = 0;
+        handTime = 0;
+        scene();
+        overlay();
+        record("airlock.png");
+      }
+      transferTick(.01f);
+      if (g.transit != 2 || !prepared)
+        return false;
+      saveGame();
+      restore();
+
+      for (int i = 0; i < 225; i++)
+        transferTick(.01f);
+      if (g.level != level + 1 || abs(g.p.z + 3) > .01 ||
+          abs(g.p.x - .4f) > .01 || g.transit != 3)
+        return false;
+      if (!level) {
+        for (int j = 0; j < 104; j++)
+          transferTick(.01f);
+        scene();
+        overlay();
+        record("arrival.png");
+      }
+      for (int i = 0; i < 170; i++)
+        transferTick(.01f);
+      return valid({0, 0, 0}) && !cut;
+    };
+    if (!travel())
+      return 128;
     if (g.level != 1)
       return 3;
     if (pad.key(SDL_CONTROLLER_BUTTON_A, true) != SDLK_SPACE ||
@@ -1953,6 +2035,16 @@ int main(int argc, char **argv) {
           if (hacking || g.step != 2)
             return 73;
         }
+      }
+      if (level < 3) {
+        if (!travel())
+          return 129;
+      } else {
+        for (int j = 0; j < 510; j++)
+          transferTick(.01f);
+        if (g.transit != 6)
+          return 130;
+        action();
       }
     }
     if (screen != 3)
@@ -2217,6 +2309,33 @@ int main(int argc, char **argv) {
       scene();
       overlay();
       record(("annex" + to_string(l) + ".png").c_str());
+      float w = room().depth;
+      g.p = local(w - 1.25f, .25f);
+      if (valid(local(w + 1, .25f)) || !lockerNear())
+        return 131;
+      action();
+      for (int j = 0; j < 170; j++)
+        transferTick(.01f);
+      for (float x = w - 1; x < w + 2.45f; x += .1f)
+        if (!valid(local(x, .25f)))
+          return 132;
+      g.p = local(w + 2, .25f);
+      if (!cacheNear())
+        return 133;
+      action();
+      restore();
+      if (g.secret != 2 || cacheNear())
+        return 134;
+      if (bypass()) {
+        for (int j = 0; j < 170; j++)
+          transferTick(.01f);
+        for (float t = .25f; t < .77f; t += .01f)
+          if (!valid(local(w + 2, t)))
+            return 135;
+        for (float x = w + 2; x > w - 1; x -= .1f)
+          if (!valid(local(x, .75f)))
+            return 136;
+      }
       g.p = local(room().depth - 1.4f, .48f);
       if (prompt().empty())
         return 108 + l;

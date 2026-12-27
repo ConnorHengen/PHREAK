@@ -66,6 +66,8 @@ void habitat() {
     }
   }
   for (int i : {0, 9}) {
+    if (i == 0 || g.level < 3)
+      continue;
     auto a = m.path[i];
     quad(route(a.z) - X * a.r, X * (2 * a.r), Y * 5, 54);
   }

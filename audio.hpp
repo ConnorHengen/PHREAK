@@ -1,3 +1,48 @@
+struct Score {
+  vector<short> tracks[3];
+  size_t cursor = 0, fx = 0;
+  float blend = 0, target = 0;
+  bool load() {
+    int i = 0;
+    for (auto path :
+         {"assets/ice.wav", "assets/pulse.wav", "assets/seal.wav"}) {
+      SDL_AudioSpec spec{};
+      Uint8 *data = nullptr;
+      Uint32 bytes = 0;
+      if (!SDL_LoadWAV(path, &spec, &data, &bytes))
+        return false;
+      bool valid = spec.freq == 44100 && spec.channels == 1 &&
+                   spec.format == AUDIO_S16SYS && bytes > 44100;
+      if (valid)
+        tracks[i++].assign((short *)data, (short *)data + bytes / 2);
+      SDL_FreeWAV(data);
+      if (!valid)
+        return false;
+    }
+    fx = tracks[2].size();
+    return tracks[0].size() == tracks[1].size();
+  }
+  float sample() {
+    if (tracks[0].empty())
+      return 0;
+    blend += clamp(target - blend, -.00001f, .00001f);
+    constexpr size_t fade = 11025;
+    size_t period = tracks[0].size() - fade;
+    auto loop = [&](int i) {
+      auto &t = tracks[i];
+      float a = t[cursor];
+      if (cursor >= period)
+        a += (t[cursor - period] - a) * float(cursor - period) / fade;
+      return a;
+    };
+    float v = .046f * (loop(0) * (1 - blend) + loop(1) * blend);
+    if (++cursor == tracks[0].size())
+      cursor = fade;
+    if (fx < tracks[2].size())
+      v += .15f * tracks[2][fx++];
+    return v;
+  }
+} score;
 // Fixed voice pool. SDL serializes control changes against the audio callback.
 SDL_AudioDeviceID device;
 int volume = 6, sensitivity = 5;
@@ -23,7 +68,8 @@ struct Mixer {
         phase -= 6.28318530718;
       float n = randomSample();
       low += .017f * (n - low);
-      float air = hiss * n * 270 + (low * 2600 + n * 110) * wind;
+      float air =
+          score.sample() + hiss * n * 270 + (low * 2600 + n * 110) * wind;
       float hum = sin(phase * 50) * motor * 185 +
                   fan * (sin(phase * 97) * 100 + low * 400);
       float beat = fmod(phase, 3.14159265);
@@ -69,6 +115,7 @@ void ambience() {
     return;
   SDL_LockAudioDevice(device);
   mixer.hiss = 0;
+  score.target = playing && tension() ? 1.f : 0.f;
   for (int i = 0; i < 5; i++)
     if (g.leaks[i] > 0)
       mixer.hiss +=
@@ -80,5 +127,12 @@ void ambience() {
       g.stage == 2 ? 2.f : clamp(1.f - abs(g.p.z - 12) / 15, 0.f, 1.f);
   mixer.fan = g.stage ? clamp(1.f - abs(g.p.z - 32) / 12, 0.f, 1.f) : 0;
   mixer.pan = .6f * (V{4, 0, 12} - g.p).unit().dot(X.yaw(g.angle));
+  SDL_UnlockAudioDevice(device);
+}
+void sealSound() {
+  if (!device)
+    return;
+  SDL_LockAudioDevice(device);
+  score.fx = 0;
   SDL_UnlockAudioDevice(device);
 }

@@ -91,3 +91,11 @@ Options → Vibration toggles SDL controller rumble for this session. Weapon pat
 At the top of the ramp turn left at the amber lintel. Aim at a wooden crate and press E, Y or Triangle to carry it. Press use again to drop it, or fire to throw it. Set a crate down on the striped pad beside the shutter. The green light confirms the latch. Inside, use the medical chest for up to 35 health and one magazine of reserve ammunition. Leave through either opening to return to the relay.
 
 Seven cargo bodies run at 90 Hz in a local Jolt simulation. Cargo stays inside the freight hall. Pressure, angular motion, gun impacts, contact shadows and positional impact sounds use the simulated transforms. The player uses the existing movement controller with horizontal crate pushes. PHR9 saves preserve the cargo, door and claimed supplies. Older saves initialize the room on load. The smoke test writes freight.png.
+
+## Continuous play
+
+Use the last terminal in each of the first three sectors, walk around it, then follow the striped sill into the airlock. You can turn back until you reach the inner trigger. When the rear door seals, the game prepares the next sector's guards and simulation using resident map data. The closed cabin preserves your position relative to the doors, view direction, health, exposure, weapon and ammo across the handoff. Travel between sectors is one-way. After the final transmission, wait for the pilot's response and interact with the terminal again when ready to evacuate.
+
+Search the open locker in each signed side room. Four hidden records vaults contain field reports and spare ammunition. In the med bay and isolation wing, reading the log unlocks a second exit behind the control station. Doors use the same E, Y or Triangle interaction as terminals.
+
+The audio mixer crossfades two original loops as you move between shelter and threat volumes. The airlock and secret panels use a pneumatic seal sample. The CRT sweep uses local glass coordinates, leaving the housing and broken display static. PHRA checkpoints include airlock and records-room state and can load PHR9 and older saves.

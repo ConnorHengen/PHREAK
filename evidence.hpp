@@ -37,11 +37,19 @@ bool inRoom(V v) {
   return v.z > startZ() && v.z < endZ() &&
          (v.x - wallX(v.z)) * room().side > .15f;
 }
+bool bypass() { return g.level == 1 || g.level == 2; }
 bool annexCollision(V p) {
   if (p.z < startZ() || p.z > endZ())
     return false;
   float side = (p.x - wallX(p.z)) * room().side,
         t = (p.z - startZ()) / (endZ() - startZ());
+  if (bypass() && g.returnDoor >= 2.2f && side >= room().depth - .94f &&
+      side < room().depth + 2.9f && t > .16f && t < .84f &&
+      (side > room().depth + .35f || t > .66f))
+    return true;
+  if (g.panelHeight >= 2.2f && side >= room().depth - .94f &&
+      side < room().depth + 2.9f && t > .16f && t < .34f)
+    return true;
   if (side < -.76f || side > room().depth - .94f || t < .042f || t > .958f)
     return false;
   if (side < .39f && !((t > .108f && t < .24f) || (t > .76f && t < .892f)))

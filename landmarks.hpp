@@ -15,13 +15,18 @@ void landmarks() {
       }
     }
     for (int i = 0; i < 14; i++) {
-      V peak =
-          route(12 + i * .91f, (i % 2 ? -1 : 1) * 7) + Y * (4 + sin(i * 2.f));
-      V tip = peak + Y * (4 + cos(i * 4.f));
-      for (int j = 0; j < 6; j++)
-        tri({peak + X.yaw(j * pi / 3) * 2, 0, 0},
-            {peak + X.yaw((j + 1) * pi / 3) * 2, 1, 0}, {tip, .5, 1}, 49,
-            1.f + .35f * sin(j * 4.f));
+      float z = 12 + i * .91f, side = i % 2 ? -1.f : 1.f;
+      V foot = route(z, side * (section(z).r + 4.6f)) - Y * 6;
+      V tip = foot + Y * (13 + sin(i * 2.f) + cos(i * 4.f)) +
+              X * (side * sin(i * 1.3f));
+      for (int j = 0; j < 7; j++) {
+        V a = X.yaw(j * 2 * pi / 7), b = X.yaw((j + 1) * 2 * pi / 7);
+        V shoulder = foot + Y * 8;
+        surface(foot + a * 4, foot + b * 4, shoulder + b * 2.6,
+                shoulder + a * 2.6, 49, .86f);
+        tri({shoulder + a * 2.6, 0, 0}, {shoulder + b * 2.6, 1, 0},
+            {tip, .5, 1}, 49, 1.f + .28f * sin(j * 4.f));
+      }
     }
   } else if (g.level == 2) {
     // Suspended medical rails with pulsing decontamination lamps.

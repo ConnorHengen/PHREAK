@@ -1,0 +1,94 @@
+// Shared assets and survey data are resident. Stage only mutable simulation
+// state.
+State nextSector;
+bool prepared = false;
+void prepareSector() {
+  nextSector = State{};
+  auto &n = nextSector;
+  n.level = g.level + 1;
+  n.open = n.feed = n.lamp = 1;
+  auto &m = missions[n.level - 1];
+  for (int i = 0; i < 4; i++) {
+    float z = m.spawns[i];
+    int j = 0;
+    while (j < 8 && m.path[j + 1].z <= z)
+      j++;
+    auto a = m.path[j], b = m.path[j + 1];
+    float f = (z - a.z) / (b.z - a.z);
+    n.guards[i].p = {a.x + (b.x - a.x) * f + (i % 2 ? -1 : 1),
+                     a.y + (b.y - a.y) * f, z};
+    n.guards[i].hp = m.roles[i] == 1 ? 96 : 75;
+  }
+  prepared = true;
+}
+void beginTransfer() {
+  g.transit = g.level == 3 ? 5 : 1;
+  g.gap = 0;
+  sealSound();
+  announce(g.level == 3 ? "BURST SENT   /   WAIT FOR RESPONSE"
+                        : "LINK LIVE   /   BOARD AIRLOCK");
+}
+void transferTick(float dt) {
+  if (g.secret == 2 && bypass())
+    g.returnDoor = min(2.5f, g.returnDoor + dt * 1.65f);
+  if (g.secret == 1)
+    g.panelHeight = min(2.5f, g.panelHeight + dt * 1.65f);
+  if (!g.transit)
+    return;
+  if (g.transit == 5) {
+    g.gap += dt;
+    if (g.gap >= 2 && g.gap - dt < 2)
+      announce("PILOT   /   I HAVE YOUR SIGNAL");
+    if (g.gap >= 5) {
+      g.transit = 6;
+      saveGame();
+      announce("EVAC READY   /   USE TERMINAL TO LEAVE");
+    }
+    return;
+  }
+  if (g.transit == 1) {
+    g.gap = min(3.3f, g.gap + 2.1f * dt);
+    if (Trigger{threshold() + V{0, 1, 4}, {1.6f, 2, 1.6f}}.contains(g.p)) {
+      g.transit = 2;
+      sealSound();
+      prepareSector();
+    }
+  } else if (g.transit == 2) {
+    if (!prepared)
+      prepareSector();
+    g.gap -= dt * 2.1f;
+    if (g.gap <= -.95f) {
+      auto old = g;
+      V offset = g.p - threshold();
+      g = nextSector;
+      prepared = false;
+      g.p = offset - Z * 6;
+      g.angle = old.angle;
+      g.look = old.look;
+      g.vy = old.vy;
+      g.lamp = old.lamp;
+      g.hp = old.hp;
+      g.cold = old.cold;
+      g.evidence = old.evidence;
+      g.weapon = old.weapon;
+      g.ammo = old.ammo;
+      g.reserve = old.reserve;
+      copy_n(old.loaded, 3, g.loaded);
+      copy_n(old.stock, 3, g.stock);
+      g.transit = 3;
+      targeting = {};
+      resetFreight();
+      for (auto &s : shards)
+        s.life = 0;
+      for (auto &d : drops)
+        d = {};
+      sealSound();
+      saveGame();
+      announce(mission().name);
+    }
+  } else if (g.transit == 3) {
+    g.gap = min(3.3f, g.gap + dt * 2.1f);
+    if (g.gap >= 3.3f)
+      g.transit = 0;
+  }
+}
