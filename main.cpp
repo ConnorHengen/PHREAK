@@ -52,6 +52,7 @@ float yaw, pitch, clockTime, bob, kick, hurt;
 unsigned char *glyphs;
 U retail[4][512 * 512];
 U cityAtlas[512 * 512];
+U fractureMap[256*256];
 U finishes[65536];
 U tubing[128 * 128];
 U pixels[N], atlas[65536];
@@ -65,6 +66,45 @@ U rgb(int r, int g, int b) {
 U shade(U c, float l, float f = 0) {
   return rgb((c >> 16 & 255) * l + 142 * f, (c >> 8 & 255) * l + 163 * f,
              (c & 255) * l + 168 * f);
+}
+// Oversized glass-only patch. Sampling about the hit clips fracture lines
+// at the edges of the original display without moving the physical bezel.
+void makeFractureMap(){
+  unsigned seed=721;
+  auto rand01=[&](){
+    seed=seed*1664525u+1013904223u;
+    return float(seed>>16)/65536.f;
+  };
+  for(int y=0;y<256;y++)for(int x=0;x<256;x++){
+    int base=10+int(rand01()*9)+y/30;
+    fractureMap[y*256+x]=rgb(base,base+4,base+7);
+  }
+  auto line=[](float x,float y,float u,float v,U tint){
+    int steps=int(hypot(u-x,v-y)*2)+1;
+    for(int i=0;i<=steps;i++){
+      int a=int(x+(u-x)*i/steps), b=int(y+(v-y)*i/steps);
+      if(a>0 && a<256 && b>=0 && b<256){
+        fractureMap[b*256+a-1]=0xff07090b;
+        fractureMap[b*256+a]=tint;
+      }
+    }
+  };
+  for(int i=0;i<15;i++){
+    float angle=(i+rand01()*.7f)*2*pi/15, x=128,y=128;
+    int segments=3+int(rand01()*12);
+    for(int j=0;j<segments;j++){
+      float a=angle+(rand01()-.5f)*.69f, len=5+rand01()*12;
+      float u=x+cos(a)*len,v=y+sin(a)*len;
+      line(x,y,u,v,j<2?0xffcbd4da:0xff637079);
+      if(rand01()<.35f)
+        line(u,v,u+cos(a+1)*len*.8f,v+sin(a+1)*len*.8f,0xff495157);
+      x=u;y=v;
+    }
+  }
+  for(int y=-9;y<=9;y++)for(int x=-9;x<=9;x++){
+    float radius=hypot(float(x),float(y))+2*rand01();
+    if(radius<8)fractureMap[(128+y)*256+128+x]=radius<6?0xff040506:0xff858c91;
+  }
 }
 struct Guard {
   V p;
@@ -132,6 +172,10 @@ struct State {
   float blast=0;
   struct Local {float progress=0,wait=0,phase=0,facing=0;bool back=false;} locals[12]{};
   unsigned met=0;
+  // Pixel of first impact in each 128-square screen, carried in checkpoints.
+  struct Fracture { unsigned char x=64,y=64; };
+  Fracture glassHit[2]{};
+  bool roofDark=false;
 } g;
 #include "polar.hpp"
 #include "flank.hpp"
@@ -207,6 +251,11 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
         }
         if (t >= 176 && t < 184 && y % 3 == 0)
           intensity *= .78f;
+      } else if (t==154 || t==155) {
+        auto hit=g.glassHit[t-154];
+        int gx=clamp(128+int(u*127)-hit.x,0,255);
+        int gy=clamp(128+int(v*127)-hit.y,0,255);
+        color=fractureMap[gy*256+gx];
       } else if (t == 153) {
         float w = .5f + .5f * sin(17 * v + 9 * u - clockTime * 7);
         color = rgb(47 + 72 * w, 157 + 49 * w, 208 + 30 * w);
@@ -495,6 +544,7 @@ bool load() {
     }
     stbi_image_free(sheet);
   }
+  makeFractureMap();
   auto ad = stbi_load("assets/plaza.png", &w, &h, &n, 3);
   if (!ad || w < 512 || h < 512) {
     stbi_image_free(ad);
@@ -1241,7 +1291,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRG", 4);
+  f.write("PHRH", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -1263,7 +1313,7 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header,4)=="PHRG" || string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
+      (string(header,4)=="PHRH" || string(header,4)=="PHRG" || string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
        string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
        string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
        string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
@@ -1279,6 +1329,7 @@ void restore() {
                            : header[3] == '8' ? offsetof(State, freightRoom)
                            : header[3] == '9' ? offsetof(State, transit)
                            : header[3] == 'A' ? offsetof(State, brood)
+                           : header[3]=='G'?offsetof(State,glassHit)
                            : header[3]=='F'?offsetof(State,bills) : header[3] == 'E' ? offsetof(State, bag)
                            : header[3] == 'D' ? offsetof(State, survey)
                            : header[3] == 'C' ? offsetof(State, credits)
@@ -1380,9 +1431,15 @@ void impact(Hit hit) {
   if (labHit(hit))
     return;
   auto [object, t, p, n] = hit;
-  if (object == 600) {
-    if (!g.blackout) {
-      g.blackout = true;
+  if (object == 600 || object == 601) {
+    int slot=object-600;
+    bool &dark=slot ? g.roofDark : g.blackout;
+    if (!dark) {
+      dark=true;
+      auto panel=displayPanel(slot);
+      V relative=p-panel.origin;
+      g.glassHit[slot].x=clamp(int(relative.x*127/panel.width),0,127);
+      g.glassHit[slot].y=clamp(int((1-relative.y/panel.height)*127),0,127);
       fixtureBurst(p, n, true);
       soundAt(p, 230, .23, .8);
     }
@@ -2419,9 +2476,23 @@ int main(int argc, char **argv) {
     action();
     if (!(g.survey[0] & callLogged))
       return 182;
-    impact({600, 138, kiosk() + Y * 2.6f, Z});
-    if (channel() != 139)
-      return 163;
+    auto panel=displayPanel(0);
+    g.p=kiosk()-Z*2.1f;
+    g.angle=0;g.look=.51f;
+    scene();
+    if(target.target!=600 || target.t!=channel())return 202;
+    impact({0,4,panel.origin-X*.03f,Z});
+    if(g.blackout)return 198;
+    impact({600,channel(),panel.origin+X*.375f+Y*.81f,Z});
+    if(channel()!=154 || channel(1)==155 || abs(int(g.glassHit[0].x)-32)>1 ||
+       abs(int(g.glassHit[0].y)-32)>1)return 163;
+    scene();record("broken-display.png");
+    if(target.target!=600 || target.t!=154)return 199;
+    g.level=3;
+    g.transit=5;
+    if(channel(1)!=151 || channel()!=154)return 200;
+    impact({601,151,displayPanel(1).origin,Z});
+    if(channel(1)!=155)return 201;
     g = State{};
     noticeTime = 0;
     g.p = {1, 0, 1};

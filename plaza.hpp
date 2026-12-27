@@ -38,13 +38,29 @@ bool shopping() {
   return !g.sold && !g.transit && d.z < 0 && d.len() < 2.15f;
 }
 bool medical() { return g.level == 2 || g.level == 7 || g.level == 9; }
-int channel() {
-  if (g.blackout)
-    return 139;
+struct BroadcastPanel {
+  V origin;
+  float width,height;
+};
+BroadcastPanel displayPanel(int slot){
+  if(slot==1)return {consoleAt(2)+V{-1.9f,2,1.78f},3.8f,1.8f};
+  return {kiosk()+V{-.75f,2.22f,.015f},1.5f,1.08f};
+}
+int channel(int slot=0) {
+  if (slot ? g.roofDark : g.blackout)
+    return 154+slot;
   if (g.level == 3 && g.transit >= 5)
     return 151;
   float t = fmod(clockTime, 9.f);
   return t < 6 ? 176 + int(clockTime * 6) % 8 : t < 7 ? 150 : 152;
+}
+void drawPanel(int slot){
+  auto screen=displayPanel(slot);
+  int material=channel(slot);
+  id=600+slot;
+  quad(screen.origin,X*screen.width,Y*screen.height,material,
+       material==154 || material==155 ? .9f : 1.55f);
+  id=0;
 }
 // A relay visible above the customs gate and again from the exposed spans.
 void relayMast(V base) {
@@ -94,10 +110,9 @@ void plazaWorld() {
   box(a + V{-.03f, 1.11f, -.15f}, {.1f, .33f, .09f}, 6);
   box(a + V{-.04f, 1.48f, -.11f}, {.13f, .035f, .04f},
       g.survey[g.level] & callLogged ? 4 : 15, 2);
-  id = 600;
-  box(a + V{-.12f, 2.15f, .04f}, {1.66f, 1.22f, .65f}, 4);
-  quad(a + V{-.04f, 2.22f, .015f}, X * 1.5f, Y * 1.08f, channel(), 1.55);
   id = 0;
+  box(a + V{-.12f, 2.15f, .04f}, {1.66f, 1.22f, .65f}, 4);
+  drawPanel(0);
   if (!g.level) {
     dockStreet();
     quad({-3, 4, -1.6f}, X * 6, Y * 4, 140, 1.7);
@@ -156,7 +171,6 @@ void plazaWorld() {
   if (g.level == 3) {
     V p = consoleAt(2) + Z * 1.8f;
     box(p - X * 2 - Y * .1f + Y * 2, {4, 2, .14f}, 4);
-    quad(p - X * 1.9f + Y * 2 - Z * .02f, X * 3.8f, Y * 1.8f,
-         g.transit >= 5 ? 151 : channel(), 1.6);
+    drawPanel(1);
   }
 }
