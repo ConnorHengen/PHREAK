@@ -1,0 +1,40 @@
+# PHREAK / Dead Air
+
+A single-level native FPS prototype. Cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
+
+## macOS
+
+Install Xcode Command Line Tools and CMake 3.20 or later. With Homebrew, use `brew install cmake`. From this checkout run
+
+```sh
+cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release &&
+cmake --build build --parallel "$(sysctl -n hw.logicalcpu)" &&
+ctest --test-dir build --output-on-failure &&
+./build/phreak
+```
+
+## Windows
+
+From a Visual Studio 2022 x64 developer shell with Desktop development with C++ and a Windows SDK installed, run
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+.\build\Release\phreak.exe
+```
+
+CMake downloads checksum-pinned SDL 2.32.8 on first configure. Keep assets beside the executable. Rebuild after changing assets. The test renders PNG frames in the executable directory and checks hit regions, save/load, lift travel and mission completion. It bypasses window and sound device initialization.
+
+## Controls
+
+Use arrows and Enter or the mouse in menus. WASD moves, Shift runs, Space jumps, mouse aims, left click fires, R reloads and E interacts. Walk over supplies to collect them. Escape pauses. F5 and F9 save and load one local slot shared with autosaves. New Game overwrites it. Saves are local to the current build.
+
+## Implementation and limits
+
+* C++20, custom 800×450 CPU triangle rasterizer with SDL Direct3D 11 presentation on Windows and Metal on Mac. The backend is checked at startup. Geometry uses software depth, perspective-correct UVs and a material and entity buffer for aiming. No external game engine.
+* One 256×256 industrial PNG atlas with sixteen 64×64 cells, plus a 192×96 glyph atlas. The world and weapon use the same material set. The HUD uses atlas glyphs and solid vector bars. Impact marks recycle after 256 hits. Lift marks travel with the platform. Edges can overhang thin surfaces.
+* Warden is a T-pose GLB with 22 Mixamo-style joints and rigid single-joint weights. Its PNG reference is relative. Keep joint order and bind axes when editing. Locomotion, aiming and falls are procedural. The first-person player has a weapon and hand representation only.
+* The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. No rigid-body sandbox or full campaign. The two independent relay damage zones are the display and input tray.
+* Optional offline C++ tools regenerate the rig and console font from the project root. The rig tool requires nlohmann json.hpp 3.11.3 on its include path. Prebuilt assets are included.
+* Third-party code includes SDL2 (zlib), cgltf (MIT), stb_image, stb_image_write and stb_easy_font (MIT or public domain). See source headers for notices.

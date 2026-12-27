@@ -4,543 +4,1024 @@
 #define STBI_ONLY_PNG
 #include "vendor/stb_image.h"
 
-#include "vendor/stb_image_write.h"
 #include "vendor/stb_easy_font.h"
+#include "vendor/stb_image_write.h"
 
 #include "vendor/cgltf.h"
 #include <algorithm>
-#include <cmath>
-#include <fstream>
-#include <vector>
-#include <string>
 #include <array>
+#include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
 using namespace std;
-using U=uint32_t;
-constexpr int W=800,H=450,N=W*H,mid=N/2+W/2;
-constexpr float pi=3.14159265f;
-struct V{
- float x=0,y=0,z=0;
- V operator+(V a)const{return{x+a.x,y+a.y,z+a.z};}
- V operator-(V a)const{return{x-a.x,y-a.y,z-a.z};}
- V operator*(float s)const{return{x*s,y*s,z*s};}
- float dot(V b)const{return x*b.x+y*b.y+z*b.z;}
- float len()const{return sqrt(dot(*this));}
- V unit()const{return *this*(1/max(.00001f,len()));}
- V cross(V b)const{return{y*b.z-z*b.y,z*b.x-x*b.z,x*b.y-y*b.x};}
- V yaw(float a)const{return{x*cos(a)+z*sin(a),y,z*cos(a)-x*sin(a)};}
- V pitch(float a)const{return{x,y*cos(a)+z*sin(a),z*cos(a)-y*sin(a)};}
- V roll(float a)const{return{x*cos(a)-y*sin(a),y*cos(a)+x*sin(a),z};}
+using U = uint32_t;
+constexpr int W = 800, H = 450, N = W * H, mid = N / 2 + W / 2;
+constexpr float pi = 3.14159265f;
+struct V {
+  float x = 0, y = 0, z = 0;
+  V operator+(V a) const { return {x + a.x, y + a.y, z + a.z}; }
+  V operator-(V a) const { return {x - a.x, y - a.y, z - a.z}; }
+  V operator*(float s) const { return {x * s, y * s, z * s}; }
+  float dot(V b) const { return x * b.x + y * b.y + z * b.z; }
+  float len() const { return sqrt(dot(*this)); }
+  V unit() const { return *this * (1 / max(.00001f, len())); }
+  V cross(V b) const {
+    return {y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x};
+  }
+  V yaw(float a) const {
+    return {x * cos(a) + z * sin(a), y, z * cos(a) - x * sin(a)};
+  }
+  V pitch(float a) const {
+    return {x, y * cos(a) + z * sin(a), z * cos(a) - y * sin(a)};
+  }
+  V roll(float a) const {
+    return {x * cos(a) - y * sin(a), y * cos(a) + x * sin(a), z};
+  }
 };
-V X{1},Y{0,1},Z{0,0,1},cam;
-float yaw,pitch,clockTime,bob,kick,hurt;
-U pixels[N],atlas[65536];
-float depth[N]; int ids[N],mats[N];V normals[N];
-U rgb(int r,int g,int b){return 0xff000000|(clamp(r,0,255)<<16)|(clamp(g,0,255)<<8)|clamp(b,0,255);}
-U shade(U c,float l,float f=0){return rgb((c>>16&255)*l+142*f,(c>>8&255)*l+163*f,(c&255)*l+168*f);}
-struct Point{V p;float u,v;};
-int id; bool viewmodel,marking;V forward,rightAxis,upAxis;U blurred[65536];
-void raster(Point a,Point b,Point c,int t,float light,V norm){
- auto project=[](Point q){float w=1/q.p.z;return Point{{400+415*q.p.x*w,225-415*q.p.y*w,w},q.u*w,q.v*w};};
- a=project(a);b=project(b);c=project(c);
- V p=a.p,d=b.p-p,e=c.p-p;
- float den=d.x*e.y-d.y*e.x;if(abs(den)<.001f)return;
- int left=max(0,int(min({p.x,b.p.x,c.p.x}))),right=min(W-1,int(max({p.x,b.p.x,c.p.x})));
- int top=max(0,int(min({p.y,b.p.y,c.p.y}))),bottom=min(H-1,int(max({p.y,b.p.y,c.p.y})));
- for(int y=top;y<=bottom;y++)for(int x=left;x<=right;x++){
- float i=((x-p.x)*e.y-(y-p.y)*e.x)/den,j=((y-p.y)*d.x-(x-p.x)*d.y)/den,k=1-i-j;
- if(min({i,j,k})<-.00001f)continue;
- int index=x+y*W;float w=p.z*k+b.p.z*i+c.p.z*j;
- if(w<=depth[index])continue;
- float z=1/w,u=(a.u*k+b.u*i+c.u*j)*z,v=(a.v*k+b.v*i+c.v*j)*z;
- int tx=t%4*64+2+int((u-floor(u))*60),ty=t/4*64+2+int((v-floor(v))*60);
- float intensity=light;
- U color=(z>6&&t==5?blurred:atlas)[ty*256+tx];
- if(marking){
- float r=hypot(u-.5f,v-.5f);
- if(r>.44f+(color&31)*.002f)continue;
- intensity=r<.26f?.06f:r<.31f?1.6f:.44f;
- }else if(!viewmodel&&t!=12&&t!=15){
- V world=cam+(forward+rightAxis*((x-400)/415.f)+upAxis*((225-y)/415.f))*z;
- if(world.z<32){
- float pool=abs(remainder(world.z-1,5.f));
- float edge=max(0.f,1-abs(world.x)*.145f);
- intensity*=.46f+edge*(.85f-.21f*pool)+.17f*max(0.f,world.x-4);
- if(world.y<.18f)intensity*=.58f+2.3f*world.y;
- }
- if(norm.y*norm.y>.65f)for(auto &enemy:g.guards){
- V delta=world-enemy.p;
- intensity*=min(1.f,.36f+delta.dot(delta)*1.8f);
- }
- }
- float fog=min(.96f,z*z*.00038f);
- pixels[index]=shade(color,intensity*(1-fog),fog);
- depth[index]=w;ids[index]=id;mats[index]=t;normals[index]=norm;
- }
+V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
+float yaw, pitch, clockTime, bob, kick, hurt;
+U pixels[N], atlas[65536];
+float depth[N];
+int ids[N], mats[N];
+V normals[N];
+U rgb(int r, int g, int b) {
+  return 0xff000000 | (clamp(r, 0, 255) << 16) | (clamp(g, 0, 255) << 8) |
+         clamp(b, 0, 255);
 }
-void tri(Point a,Point b,Point c,int t,float light){
- V n=(b.p-a.p).cross(c.p-a.p).unit();
- if(!viewmodel)light*=.65f+.42f*abs(n.dot(V{.36f,.87f,-.32f}));
- Point in[]={a,b,c},out[5];int count=0;
- for(auto&q:in)if(!viewmodel)q.p=(q.p-cam).yaw(-yaw).pitch(-pitch);
- for(int i=0;i<3;i++){
- auto l=in[i],r=in[(i+1)%3];bool A=l.p.z>=.045,B=r.p.z>=.045;
- if(A)out[count++]=l;
- if(A!=B){float h=(.045f-l.p.z)/(r.p.z-l.p.z);out[count++]={l.p+(r.p-l.p)*h,l.u+(r.u-l.u)*h,l.v+(r.v-l.v)*h};}
- }
- for(int i=2;i<count;i++)raster(out[0],out[i-1],out[i],t,light,n);
+U shade(U c, float l, float f = 0) {
+  return rgb((c >> 16 & 255) * l + 142 * f, (c >> 8 & 255) * l + 163 * f,
+             (c & 255) * l + 168 * f);
 }
-void quad(V p,V a,V b,int t,float l=1,float scale=0){
- float u=scale?a.len()/scale:.999f,v=scale?b.len()/scale:.999f;
- Point A{p,0,v},B{p+a,u,v},C{p+a+b,u,0},D{p+b,0,0};
- tri(A,B,C,t,l);tri(A,C,D,t,l);
+struct Guard {
+  V p;
+  int hp = 75;
+  float delay = 1, phase = 0, fall = 0;
+};
+struct Hole {
+  V p, n;
+  int t = 0, object = 0;
+};
+struct State {
+  V p{0, 0, 2};
+  float angle = 0, look = 0, vy = 0, lift = 3;
+  int hp = 100, ammo = 12, reserve = 36, stage = 0, loot = 0, damage = 0,
+      holes = 0;
+  Guard guards[4] = {{{1, 0, 11}}, {{-4, 3, 25}}, {{4, 3, 29}}, {{1, 7, 43}}};
+  Hole hits[256]{};
+} g;
+struct Point {
+  V p;
+  float u, v;
+};
+int id;
+bool playing = false;
+bool viewmodel, marking;
+V cameraAxis, rightAxis, upAxis;
+U blurred[65536];
+void raster(Point a, Point b, Point c, int t, float light, V norm) {
+  auto project = [](Point q) {
+    float w = 1 / q.p.z;
+    return Point{
+        {400 + 415 * q.p.x * w, 225 - 415 * q.p.y * w, w}, q.u * w, q.v * w};
+  };
+  a = project(a);
+  b = project(b);
+  c = project(c);
+  V p = a.p, d = b.p - p, e = c.p - p;
+  float den = d.x * e.y - d.y * e.x;
+  if (abs(den) < .001f)
+    return;
+  int left = max(0, int(min({p.x, b.p.x, c.p.x}))),
+      right = min(W - 1, int(max({p.x, b.p.x, c.p.x})));
+  int top = max(0, int(min({p.y, b.p.y, c.p.y}))),
+      bottom = min(H - 1, int(max({p.y, b.p.y, c.p.y})));
+  for (int y = top; y <= bottom; y++)
+    for (int x = left; x <= right; x++) {
+      float i = ((x - p.x) * e.y - (y - p.y) * e.x) / den,
+            j = ((y - p.y) * d.x - (x - p.x) * d.y) / den, k = 1 - i - j;
+      if (min({i, j, k}) < -.00001f)
+        continue;
+      int index = x + y * W;
+      float w = p.z * k + b.p.z * i + c.p.z * j;
+      if (w <= depth[index])
+        continue;
+      float z = 1 / w, u = (a.u * k + b.u * i + c.u * j) * z,
+            v = (a.v * k + b.v * i + c.v * j) * z;
+      int tx = t % 4 * 64 + 2 + int((u - floor(u)) * 60),
+          ty = t / 4 * 64 + 2 + int((v - floor(v)) * 60);
+      float intensity = light;
+      U color = (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
+      if (marking) {
+        float r = hypot(u - .5f, v - .5f);
+        if (r > .44f + (color & 31) * .002f)
+          continue;
+        intensity = r < .26f ? .06f : r < .31f ? 1.6f : .44f;
+      } else if (!viewmodel && t != 12 && t != 15) {
+        V world = cam + (cameraAxis + rightAxis * ((x - 400) / 415.f) +
+                         upAxis * ((225 - y) / 415.f)) *
+                            z;
+        if (world.z < 32) {
+          float pool = abs(remainder(world.z - 1, 5.f));
+          float edge = max(0.f, 1 - abs(world.x) * .145f);
+          intensity *=
+              .46f + edge * (.85f - .21f * pool) + .17f * max(0.f, world.x - 4);
+          if (world.y < .18f)
+            intensity *= .58f + 2.3f * world.y;
+        }
+        if (norm.y * norm.y > .65f)
+          for (auto &enemy : g.guards) {
+            V delta = world - enemy.p;
+            intensity *= min(1.f, .36f + delta.dot(delta) * 1.8f);
+          }
+      }
+      float fog = min(.96f, z * z * .00038f);
+      pixels[index] = shade(color, intensity * (1 - fog), fog);
+      depth[index] = w;
+      ids[index] = id;
+      mats[index] = t;
+      normals[index] = norm;
+    }
 }
-void box(V p,V s,int t,float l=1,float scale=0){
- V a=X*s.x,b=Y*s.y,c=Z*s.z;
- quad(p,a,b,t,l,scale);quad(p+c,a,b,t,l,scale);
- quad(p,c,b,t,l*.87f,scale);quad(p+a,c,b,t,l*.87f,scale);
- quad(p,a,c,t,l*.55f,scale);quad(p+b,a,c,t,l,scale);
+void tri(Point a, Point b, Point c, int t, float light) {
+  V n = (b.p - a.p).cross(c.p - a.p).unit();
+  if (!viewmodel)
+    light *= .65f + .42f * abs(n.dot(V{.36f, .87f, -.32f}));
+  Point in[] = {a, b, c}, out[5];
+  int count = 0;
+  for (auto &q : in)
+    if (!viewmodel)
+      q.p = (q.p - cam).yaw(-yaw).pitch(-pitch);
+  for (int i = 0; i < 3; i++) {
+    auto l = in[i], r = in[(i + 1) % 3];
+    bool A = l.p.z >= .045, B = r.p.z >= .045;
+    if (A)
+      out[count++] = l;
+    if (A != B) {
+      float h = (.045f - l.p.z) / (r.p.z - l.p.z);
+      out[count++] = {l.p + (r.p - l.p) * h, l.u + (r.u - l.u) * h,
+                      l.v + (r.v - l.v) * h};
+    }
+  }
+  for (int i = 2; i < count; i++)
+    raster(out[0], out[i - 1], out[i], t, light, n);
 }
-void pipe(V a,V b,float r,int t,float light=1){
- V d=b-a,u=d.cross(abs(d.unit().y)>.9f?X:Y).unit()*r,v=d.unit().cross(u);
- for(int i=0;i<12;i++){
- auto edge=[&](float k){return u*cos(k*pi/6)+v*sin(k*pi/6);};
- V p=edge(i),q=edge(i+1);
- quad(a+p,q-p,d,t,light*(.78f+.22f*cos(i*pi/6)));
- for(V o:{a,b})tri({o,.5,.5},{o+p,0,0},{o+q,1,0},t,light);
- }
+void quad(V p, V a, V b, int t, float l = 1, float scale = 0) {
+  float u = scale ? a.len() / scale : .999f,
+        v = scale ? b.len() / scale : .999f;
+  Point A{p, 0, v}, B{p + a, u, v}, C{p + a + b, u, 0}, D{p + b, 0, 0};
+  tri(A, B, C, t, l);
+  tri(A, C, D, t, l);
 }
-struct Guard{V p;int hp=75;float delay=1,phase=0,fall=0;};
-struct Hole{V p,n;int t=0,object=0;};
-struct State{
- V p{0,0,2};float angle=0,look=0,vy=0,lift=3;
- int hp=100,ammo=12,reserve=36,stage=0,loot=0,damage=0,holes=0;
- Guard guards[4]={{{1,0,11}},{{-4,3,25}},{{4,3,29}},{{1,7,43}}};
- Hole hits[256]{};
-}g;
-struct Vertex{V p;float u,v;int joint;};
+void box(V p, V s, int t, float l = 1, float scale = 0) {
+  V a = X * s.x, b = Y * s.y, c = Z * s.z;
+  quad(p, a, b, t, l, scale);
+  quad(p + c, a, b, t, l, scale);
+  quad(p, c, b, t, l * .87f, scale);
+  quad(p + a, c, b, t, l * .87f, scale);
+  quad(p, a, c, t, l * .55f, scale);
+  quad(p + b, a, c, t, l, scale);
+}
+void pipe(V a, V b, float r, int t, float light = 1) {
+  V d = b - a, u = d.cross(abs(d.unit().y) > .9f ? X : Y).unit() * r,
+    v = d.unit().cross(u);
+  for (int i = 0; i < 12; i++) {
+    auto edge = [&](float k) {
+      return u * cos(k * pi / 6) + v * sin(k * pi / 6);
+    };
+    V p = edge(i), q = edge(i + 1);
+    quad(a + p, q - p, d, t, light * (.78f + .22f * cos(i * pi / 6)));
+    for (V o : {a, b})
+      tri({o, .5, .5}, {o + p, 0, 0}, {o + q, 1, 0}, t, light);
+  }
+}
+struct Vertex {
+  V p;
+  float u, v;
+  int joint;
+};
 vector<Vertex> mesh;
 V pivot[22];
-bool load(){
- int w,h,n;auto data=stbi_load("assets/exchange.png",&w,&h,&n,4);if(!data||w!=256||h!=256)return false;
- for(int i=0;i<65536;i++)atlas[i]=rgb(data[i*4],data[i*4+1],data[i*4+2]);stbi_image_free(data);
- for(int y=1;y<255;y++)for(int x=1;x<255;x++){
- int r=0,g=0,b=0;
- for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
- U c=atlas[x+i+(y+j)*256];r+=c>>16&255;g+=c>>8&255;b+=c&255;
- }
- blurred[x+y*256]=rgb(r/9,g/9,b/9);
- }
- cgltf_options opts{};cgltf_data*m=nullptr;
- if(cgltf_parse_file(&opts,"assets/warden.glb",&m)||cgltf_load_buffers(&opts,m,"assets/warden.glb")||cgltf_validate(m)||m->skins_count!=1||m->skins->joints_count!=22)return false;
- for(int i=0;i<22;i++){float a[16];cgltf_node_transform_world(m->skins->joints[i],a);pivot[i]={a[12],a[13],a[14]};}
- auto&pr=m->meshes->primitives[0];
- auto attr=[&](cgltf_attribute_type t){return cgltf_find_accessor(&pr,t,0);};
- auto p=attr(cgltf_attribute_type_position),uv=attr(cgltf_attribute_type_texcoord),j=attr(cgltf_attribute_type_joints);
- if(!p||!uv||!j)return false;
- for(size_t i=0;i<(pr.indices?pr.indices->count:p->count);i++){
- auto k=pr.indices?cgltf_accessor_read_index(pr.indices,i):i;
- float a[4],b[4],c[4];cgltf_accessor_read_float(p,k,a,4);cgltf_accessor_read_float(uv,k,b,4);cgltf_accessor_read_float(j,k,c,4);
- mesh.push_back({{a[0],a[1],a[2]},b[0],b[1],int(c[0])});
- }
- cgltf_free(m);return true;
+unsigned char *glyphs;
+bool load() {
+  int w, h, n;
+  glyphs = stbi_load("assets/console.png", &w, &h, &n, 1);
+  if (!glyphs || w != 192 || h != 96)
+    return false;
+  auto data = stbi_load("assets/exchange.png", &w, &h, &n, 4);
+  if (!data || w != 256 || h != 256)
+    return false;
+  for (int i = 0; i < 65536; i++)
+    atlas[i] = rgb(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+  stbi_image_free(data);
+  for (int y = 1; y < 255; y++)
+    for (int x = 1; x < 255; x++) {
+      int r = 0, g = 0, b = 0;
+      for (int i = -1; i <= 1; i++)
+        for (int j = -1; j <= 1; j++) {
+          U c = atlas[x + i + (y + j) * 256];
+          r += c >> 16 & 255;
+          g += c >> 8 & 255;
+          b += c & 255;
+        }
+      blurred[x + y * 256] = rgb(r / 9, g / 9, b / 9);
+    }
+  cgltf_options opts{};
+  cgltf_data *m = nullptr;
+  if (cgltf_parse_file(&opts, "assets/warden.glb", &m) ||
+      cgltf_load_buffers(&opts, m, "assets/warden.glb") || cgltf_validate(m) ||
+      m->skins_count != 1 || m->skins->joints_count != 22)
+    return false;
+  for (int i = 0; i < 22; i++) {
+    float a[16];
+    cgltf_node_transform_world(m->skins->joints[i], a);
+    pivot[i] = {a[12], a[13], a[14]};
+  }
+  auto &pr = m->meshes->primitives[0];
+  auto attr = [&](cgltf_attribute_type t) {
+    return cgltf_find_accessor(&pr, t, 0);
+  };
+  auto p = attr(cgltf_attribute_type_position),
+       uv = attr(cgltf_attribute_type_texcoord),
+       j = attr(cgltf_attribute_type_joints);
+  if (!p || !uv || !j)
+    return false;
+  for (size_t i = 0; i < (pr.indices ? pr.indices->count : p->count); i++) {
+    auto k = pr.indices ? cgltf_accessor_read_index(pr.indices, i) : i;
+    float a[4], b[4], c[4];
+    cgltf_accessor_read_float(p, k, a, 4);
+    cgltf_accessor_read_float(uv, k, b, 4);
+    cgltf_accessor_read_float(j, k, c, 4);
+    mesh.push_back({{a[0], a[1], a[2]}, b[0], b[1], int(c[0])});
+  }
+  cgltf_free(m);
+  return true;
 }
-void guard(Guard&e,int index){
- float angle=atan2(cam.x-e.p.x,cam.z-e.p.z);
- auto world=[&](V p){return e.p+p.pitch(-e.fall*1.49f).yaw(angle)+Y*(.12f*e.fall);};
- for(int i=0;i+2<mesh.size();i+=3){
- Point points[3];int tile=0;
- for(int k=0;k<3;k++){
- auto [p,u,v,b]=mesh[i+k];int base=b>=14?14:6,s=base==14?1:-1;
- float step=sin(e.phase)*s;
- if(b>=base+4){
- if(b>=base+5)p=pivot[base+5]+(p-pivot[base+5]).pitch(max(0.f,cos(e.phase)*s)*.65f);
- p=pivot[base+4]+(p-pivot[base+4]).pitch(-.46f*step);
- }else if(b>=base){
- V origin=pivot[base+1];
- if(b>=base+2)p=pivot[base+2]+(p-pivot[base+2]).yaw(s*.39f);
- p=origin+(p-origin).roll(-s*.25f).yaw(-s*1.95f);
- }
- p.y+=.022f*abs(step);tile=int(u*4)+4*int(v*4);
- points[k]={world(p),u*4,v*4};
- }
- id=e.hp>0?100+index*2+(mesh[i].joint==5):99;
- tri(points[0],points[1],points[2],tile,tile==12?2:1.24f);
- }
- pipe(world({0,1.30f,.45f}),world({0,1.30f,.86f}),.055f,9);
- id=0;
+void guard(Guard &e, int index) {
+  float angle = atan2(cam.x - e.p.x, cam.z - e.p.z);
+  auto world = [&](V p) {
+    return e.p + p.pitch(-e.fall * 1.49f).yaw(angle) + Y * (.12f * e.fall);
+  };
+  for (int i = 0; i + 2 < mesh.size(); i += 3) {
+    Point points[3];
+    int tile = 0;
+    for (int k = 0; k < 3; k++) {
+      auto [p, u, v, b] = mesh[i + k];
+      int base = b >= 14 ? 14 : 6, s = base == 14 ? 1 : -1;
+      float step = sin(e.phase) * s;
+      if (b >= base + 4) {
+        if (b >= base + 5)
+          p = pivot[base + 5] +
+              (p - pivot[base + 5]).pitch(max(0.f, cos(e.phase) * s) * .65f);
+        p = pivot[base + 4] + (p - pivot[base + 4]).pitch(-.46f * step);
+      } else if (b >= base) {
+        V origin = pivot[base + 1];
+        if (b >= base + 2)
+          p = pivot[base + 2] + (p - pivot[base + 2]).yaw(s * .39f);
+        p = origin + (p - origin).roll(-s * .25f).yaw(-s * 1.95f);
+      }
+      p.y += .022f * abs(step);
+      tile = int(u * 4) + 4 * int(v * 4);
+      points[k] = {world(p), u * 4, v * 4};
+    }
+    id = e.hp > 0 ? 100 + index * 2 + (mesh[i].joint == 5) : 99;
+    tri(points[0], points[1], points[2], tile, tile == 12 ? 2 : 1.24f);
+  }
+  if (e.hp > 0 && e.delay > 1.59f)
+    pipe(world({0, 1.30f, .86f}), world({0, 1.30f, 1.02f}), .093f, 12, 3);
+  pipe(world({0, 1.30f, .45f}), world({0, 1.30f, .86f}), .055f, 9);
+  id = 0;
 }
-V items[]={{-3,0,6},{3,0,13},{-3,3,22},{3,3,27},{-2,7,39}};
-V panel{0,3,29},exitPort{0,7,46};
-void terminal(V p,bool relay){
- id=relay?10:20;box(p+V{-.58,0,0},{1.16,1.65,.6},4);
- id++;box(p+V{-.45,1,-.02},{.9,.53,.02},relay&&(g.damage&1)?9:15,1.6);
- id++;box(p+V{-.55,.86,-.33},{1.1,.11,.41},relay&&(g.damage&2)?4:14);
- id++;quad(p+V{-.4,.15,-.015},X*.8,Y*.52,14);id=0;
+V items[] = {{-3, 0, 6}, {3, 0, 13}, {-3, 3, 22}, {3, 3, 27}, {-2, 7, 39}};
+V panel{0, 3, 29}, exitPort{0, 7, 46};
+void terminal(V p, bool relay) {
+  id = relay ? 10 : 20;
+  box(p + V{-.58, 0, 0}, {1.16, 1.65, .6}, 4);
+  id++;
+  box(p + V{-.45, 1, -.02}, {.9, .53, .02}, relay && (g.damage & 1) ? 9 : 15,
+      1.6);
+  id++;
+  box(p + V{-.55, .86, -.33}, {1.1, .11, .41},
+      relay && (g.damage & 2) ? 4 : 14);
+  id++;
+  quad(p + V{-.4, .15, -.015}, X * .8, Y * .52, 14);
+  id = 0;
 }
-void world(){
- id=0;
- box({-7,-.35,-1},{14,.35,21},3,1,2);
- quad({-6,0,8},{6,0,0},{0,3,12},5,1.3,2);
- for(float x:{-6.f,-.16f}){
- quad({x,0,8},X*.16,{0,3,12},6,1,.8);
- pipe({x,.92,8},{x,3.92,20},.045,4);
- for(int i=0;i<=6;i++)pipe({x,i*.5f,8.f+i*2},{x,i*.5f+.92f,8.f+i*2},.035,4);
- }
- box({-7,0,20},{14,3,12},1,1,3);
- quad({-7,3.005,20},X*14,Z*12,3,1.1,2);
- box({-7,0,36},{14,7,13},2,1,3);
- quad({-7,7.005,36},X*14,Z*13,3,1,2);
- id=30;box({-2,g.lift-.32f,32},{4,.32,4},5,1.5,2);
- for(float x:{-2.f,1.9f}){
- pipe({x,g.lift+1,32},{x,g.lift+1,36},.06,6);
- for(int z:{32,34,36})pipe({x,g.lift,float(z)},{x,g.lift+1,float(z)},.045,6);
- }
- id=0;
- for(int s:{-1,1}){
- float x=s*7;
- quad({x,0,-1},Z*33,Y*8,1,1,3);
- quad({x*.998f,3,-1},Z*20,Y*3,12,.95,3);
- quad({x*.995f,5,20},Z*12,Y*2,13,1,2);
- for(int z=0;z<=32;z+=4){
- box({x*.96f-.16f,0,float(z)},{.32,8,.35},0,1,2);
- pipe({x*.91f,0,float(z)},{x*.91f,8,float(z)},.105,4);
- }
- for(int i=0;i<3;i++)pipe({x*.83f,7-i*.38f,0},{x*.83f,7-i*.38f,32},.145,4);
- box({s<0?-7.f:2.f,0,32},{5,10,4},7,.9,3);
- pipe({s*1.98f,3,34},{s*1.98f,12,34},.12,4);
- pipe({s*6.7f,8,36},{s*6.7f,8,48},.06,4);
- for(int z=36;z<=48;z+=2)pipe({s*6.7f,7,float(z)},{s*6.7f,8,float(z)},.045,4);
- for(int i=0;i<8;i++){
- float f=10+(i*13%7);
- box({s*19.f,-2,20.f+i*5},{6,f,5},2,1,3);
- quad({s<0?-12.99f:18.99f,5,20.f+i*5},Z*5,Y*(f-8),13,1,2);
- pipe({s*11.f,0,23.f+i*7},{s*11.f,f+6,23.f+i*7},.82,2);
- }
- }
- quad({-7,0,-1},X*14,Y*8,2,1,3);
- quad({-7,8,-1},X*14,Z*33,7,.7,3);
- for(int i=1;i<32;i+=5){
- box({-7,7.4f,float(i)},{14,.6,.25},4,1,2);
- box({-1.5,7.31f,float(i)},{3,.09,.38},12,2.6);
- }
- for(int i=0;i<5;i++){
- float x=3.5f+i%2*1.7f,z=5+i*2.7f;
- pipe({x,0,z},{x,4,z},.76,7);
- for(float h:{.2f,2.f,3.7f})pipe({x,h,z},{x,h+.12f,z},.79,6);
- pipe({x,4,z},{x,8,z},.2,4);
- }
- for(int i=0;i<9;i++){
- float x=-22.f+i*5;box({x,0,54},{5,12.f+i%4,6},2,1,3);
- quad({x,8,53.99},X*5,Y*4,13,1,2);
- }
- for(float x:{-4.f,4.f}){
- pipe({x,7,46},{x,19,46},.15,4);
- for(int i=0;i<7;i++)pipe({x-1,13.f+i*.8f,46},{x+1,13.f+i*.8f,46},.06,9);
- }
- terminal(panel,true);terminal(exitPort,false);
- for(int i=0;i<5;i++)if(!(g.loot>>i&1)){
- V p=items[i]+Y*(.28f+.06f*sin(clockTime*3));
- box(p-V{.26,0,.15},{.52,.32,.3},i%2?11:6,1.6);
- if(i%2){quad(p+V{-.14,.11,-.16},X*.28,Y*.09,12,2);quad(p+V{-.045,.02,-.161},X*.09,Y*.28,12,2);}
- }
- for(int i=0;i<4;i++)guard(g.guards[i],i);
- marking=true;for(auto h:g.hits)if(h.n.len()>.1){
- V a=h.n.cross(abs(h.n.y)>.9?X:Y).unit()*.095f,b=h.n.cross(a);
- id=h.object;quad(h.p+(id==30?Y*g.lift:V{})-(a+b)*.5f,a,b,h.t,.25);
- }
- id=0;marking=false;
+void world() {
+  id = 0;
+  box({-7, -.35, -1}, {14, .35, 21}, 3, 1, 2);
+  quad({-6, 0, 8}, {6, 0, 0}, {0, 3, 12}, 5, 1.3, 2);
+  for (float x : {-6.f, -.16f}) {
+    quad({x, 0, 8}, X * .16, {0, 3, 12}, 6, 1, .8);
+    pipe({x, .92, 8}, {x, 3.92, 20}, .045, 4);
+    for (int i = 0; i <= 6; i++)
+      pipe({x, i * .5f, 8.f + i * 2}, {x, i * .5f + .92f, 8.f + i * 2}, .035,
+           4);
+  }
+  box({-7, 0, 20}, {14, 3, 12}, 1, 1, 3);
+  quad({-7, 3.005, 20}, X * 14, Z * 12, 3, 1.1, 2);
+  box({-7, 0, 36}, {14, 7, 13}, 2, 1, 3);
+  quad({-7, 7.005, 36}, X * 14, Z * 13, 3, 1, 2);
+  id = 30;
+  box({-2, g.lift - .32f, 32}, {4, .32, 4}, 5, 1.5, 2);
+  for (float x : {-2.f, 1.9f}) {
+    pipe({x, g.lift + 1, 32}, {x, g.lift + 1, 36}, .06, 6);
+    for (int z : {32, 34, 36})
+      pipe({x, g.lift, float(z)}, {x, g.lift + 1, float(z)}, .045, 6);
+  }
+  id = 0;
+  for (int s : {-1, 1}) {
+    float x = s * 7;
+    quad({x, 0, -1}, Z * 33, Y * 8, 1, 1, 3);
+    quad({x * .998f, 3, -1}, Z * 20, Y * 3, 12, .95, 3);
+    quad({x * .995f, 5, 20}, Z * 12, Y * 2, 13, 1, 2);
+    for (int z = 0; z <= 32; z += 4) {
+      box({x * .96f - .16f, 0, float(z)}, {.32, 8, .35}, 0, 1, 2);
+      pipe({x * .91f, 0, float(z)}, {x * .91f, 8, float(z)}, .105, 4);
+    }
+    for (int i = 0; i < 3; i++)
+      pipe({x * .83f, 7 - i * .38f, 0}, {x * .83f, 7 - i * .38f, 32}, .145, 4);
+    box({s < 0 ? -7.f : 2.f, 0, 32}, {5, 10, 4}, 7, .9, 3);
+    pipe({s * 1.98f, 3, 34}, {s * 1.98f, 12, 34}, .12, 4);
+    pipe({s * 6.7f, 8, 36}, {s * 6.7f, 8, 48}, .06, 4);
+    for (int z = 36; z <= 48; z += 2)
+      pipe({s * 6.7f, 7, float(z)}, {s * 6.7f, 8, float(z)}, .045, 4);
+    for (int i = 0; i < 8; i++) {
+      float f = 10 + (i * 13 % 7);
+      box({s * 19.f, -2, 20.f + i * 5}, {6, f, 5}, 2, 1, 3);
+      quad({s < 0 ? -12.99f : 18.99f, 5, 20.f + i * 5}, Z * 5, Y * (f - 8), 13,
+           1, 2);
+      pipe({s * 11.f, 0, 23.f + i * 7}, {s * 11.f, f + 6, 23.f + i * 7}, .82,
+           2);
+    }
+  }
+  quad({-7, 0, -1}, X * 14, Y * 8, 2, 1, 3);
+  quad({-7, 8, -1}, X * 14, Z * 33, 7, .7, 3);
+  for (int i = 1; i < 32; i += 5) {
+    box({-7, 7.4f, float(i)}, {14, .6, .25}, 4, 1, 2);
+    box({-1.5, 7.31f, float(i)}, {3, .09, .38}, 12, 2.6);
+  }
+  for (int i = 0; i < 5; i++) {
+    float x = 3.5f + i % 2 * 1.7f, z = 5 + i * 2.7f;
+    pipe({x, 0, z}, {x, 4, z}, .76, 7);
+    for (float h : {.2f, 2.f, 3.7f})
+      pipe({x, h, z}, {x, h + .12f, z}, .79, 6);
+    pipe({x, 4, z}, {x, 8, z}, .2, 4);
+  }
+  for (int i = 0; i < 9; i++) {
+    float x = -22.f + i * 5;
+    box({x, 0, 54}, {5, 12.f + i % 4, 6}, 2, 1, 3);
+    quad({x, 8, 53.99}, X * 5, Y * 4, 13, 1, 2);
+  }
+  for (float x : {-4.f, 4.f}) {
+    pipe({x, 7, 46}, {x, 19, 46}, .15, 4);
+    for (int i = 0; i < 7; i++)
+      pipe({x - 1, 13.f + i * .8f, 46}, {x + 1, 13.f + i * .8f, 46}, .06, 9);
+  }
+  terminal(panel, true);
+  terminal(exitPort, false);
+  for (int i = 0; i < 5; i++)
+    if (!(g.loot >> i & 1)) {
+      V p = items[i] + Y * (.28f + .06f * sin(clockTime * 3));
+      box(p - V{.26, 0, .15}, {.52, .32, .3}, i % 2 ? 11 : 6, 1.6);
+      if (i % 2) {
+        quad(p + V{-.14, .11, -.16}, X * .28, Y * .09, 12, 2);
+        quad(p + V{-.045, .02, -.161}, X * .09, Y * .28, 12, 2);
+      }
+    }
+  for (int i = 0; i < 4; i++)
+    guard(g.guards[i], i);
+  marking = true;
+  for (auto h : g.hits)
+    if (h.n.len() > .1) {
+      V a = h.n.cross(abs(h.n.y) > .9 ? X : Y).unit() * .095f, b = h.n.cross(a);
+      id = h.object;
+      quad(h.p + (id == 30 ? Y * g.lift : V{}) - (a + b) * .5f, a, b, h.t, .25);
+    }
+  id = 0;
+  marking = false;
 }
-struct Hit{int target,t;V p,n;};
+struct Hit {
+  int target, t;
+  V p, n;
+};
 Hit target;
-float reloadTime,flash;
-void scene(){
- for(int y=0;y<H;y++)fill_n(pixels+y*W,W,rgb(90+y*.45,125+y*.32,145+y*.21));
- fill_n(depth,N,0);fill_n(ids,N,0);
- cam=g.p+Y*(1.57f+.035f*sin(bob));
- yaw=g.angle;pitch=g.look+kick*.05f;forward=Z.pitch(pitch).yaw(yaw);rightAxis=X.yaw(yaw);upAxis=Y.pitch(pitch).yaw(yaw);world();
- V ray=Z.pitch(pitch).yaw(yaw);
- target={ids[mid],mats[mid],cam+ray*(1/max(.001f,depth[mid])-.012f),normals[mid]};
- if(!playing)return;viewmodel=true;id=0;
- V p{.155f+.008f*sin(bob*.5f),-.151f-.075f*reloadTime+.007f*cos(bob)+.025f*kick,.39f-.055f*kick};
- pipe(p+V{.07,-.2,-.22},p+V{0,-.075,-.015},.062,8);
- pipe(p+V{.02,-.12,-.09},p+V{0,-.042,0},.063,10);
- box(p+V{-.035,-.14,0},{.07,.14,.074},9);
- box(p+V{-.04,-.027,-.037},{.08,.052,.29},9,1.55);
- pipe(p+Y*.02f-Z*.045f,p+Y*.02f+Z*.31f,.037,9,1.7);
- for(int s:{-1,1})box(p+V{s*.025f-.006f,.045,-.03},{.012,.023,.025},4,1.6);
- box(p+V{-.005,.055,.21},{.01,.016,.01},6,1.7);
- box(p+V{-.039,-.02,-.05},{.078,.062,.016},9,.6);
- box(p+V{-.023,-.009,-.052},{.046,.038,.01},14,.65);
- for(int s:{-1,1}){
- box(p+V{s*.025f-.007f,.044,-.047},{.014,.024,.02},9);
- box(p+V{s*.025f-.003f,.055,-.048},{.006,.006,.002},12,2.4);
- for(int j=0;j<8;j++)box(p+V{s*.041f-.002f,-.017,-.027f+.009f*j},{.004,.05,.004},9,.58);
- }
- if(flash>0)pipe(p+Z*.32f,p+Z*.45f,.076,12,3);
- viewmodel=false;
+float reloadTime, flash;
+void scene() {
+  for (int y = 0; y < H; y++)
+    fill_n(pixels + y * W, W, rgb(90 + y * .45, 125 + y * .32, 145 + y * .21));
+  fill_n(depth, N, 0);
+  fill_n(ids, N, 0);
+  cam = g.p + Y * (1.57f + .035f * sin(bob));
+  yaw = g.angle;
+  pitch = g.look + kick * .05f;
+  cameraAxis = Z.pitch(pitch).yaw(yaw);
+  rightAxis = X.yaw(yaw);
+  upAxis = Y.pitch(pitch).yaw(yaw);
+  world();
+  V ray = Z.pitch(pitch).yaw(yaw);
+  target = {ids[mid], mats[mid],
+            cam + ray * (1 / max(.001f, depth[mid]) - .012f), normals[mid]};
+  if (!playing)
+    return;
+  viewmodel = true;
+  id = 0;
+  V p{.155f + .008f * sin(bob * .5f),
+      -.151f - .075f * reloadTime + .007f * cos(bob) + .025f * kick,
+      .39f - .055f * kick};
+  pipe(p + V{.07, -.2, -.22}, p + V{0, -.075, -.015}, .062, 8);
+  pipe(p + V{.02, -.12, -.09}, p + V{0, -.042, 0}, .063, 10);
+  box(p + V{-.035, -.14, 0}, {.07, .14, .074}, 9);
+  box(p + V{-.04, -.027, -.037}, {.08, .052, .29}, 9, 1.55);
+  pipe(p + Y * .02f - Z * .045f, p + Y * .02f + Z * .31f, .037, 9, 1.7);
+  for (int s : {-1, 1})
+    box(p + V{s * .025f - .006f, .045, -.03}, {.012, .023, .025}, 4, 1.6);
+  box(p + V{-.005, .055, .21}, {.01, .016, .01}, 6, 1.7);
+  box(p + V{-.039, -.02, -.05}, {.078, .062, .016}, 9, .6);
+  box(p + V{-.023, -.009, -.052}, {.046, .038, .01}, 14, .65);
+  for (int s : {-1, 1}) {
+    box(p + V{s * .025f - .007f, .044, -.047}, {.014, .024, .02}, 9);
+    box(p + V{s * .025f - .003f, .055, -.048}, {.006, .006, .002}, 12, 2.4);
+    for (int j = 0; j < 8; j++)
+      box(p + V{s * .041f - .002f, -.017, -.027f + .009f * j},
+          {.004, .05, .004}, 9, .58);
+  }
+  if (flash > 0)
+    for (int i = 0; i < 8; i++) {
+      V d = X.roll(i * pi / 4);
+      tri({p + Z * .315f, .5, .5}, {p + Z * .32f + d * .041f, .1, 0},
+          {p + Z * .45f + d * (i % 2 ? .071f : .145f) + Y * .045f, .8, .8}, 12,
+          3);
+    }
+  viewmodel = false;
 }
 SDL_AudioDeviceID device;
-int volume=6,sensitivity=5;
-void sound(float hz,float duration,float noise=0){
- if(!device||SDL_GetQueuedAudioSize(device)>24000)return;
- vector<short>a(int(duration*44100));
- for(int i=0;i<a.size();i++){
- float f=float(i)/a.size();
- a[i]=2200*volume*(1-f)*(1-f)*((1-noise)*sin(hz*i*.00014248f*(1-.32f*f))+noise*(rand()%201-100)*.01f);
- }
- SDL_QueueAudio(device,a.data(),a.size()*2);
+int volume = 6, sensitivity = 5;
+void sound(float hz, float duration, float noise = 0) {
+  if (!device || SDL_GetQueuedAudioSize(device) > 24000)
+    return;
+  vector<short> a(int(duration * 44100));
+  for (int i = 0; i < a.size(); i++) {
+    float f = float(i) / a.size();
+    a[i] = 2200 * volume * (1 - f) * (1 - f) *
+           ((1 - noise) * sin(hz * i * .00014248f * (1 - .32f * f)) +
+            noise * (rand() % 201 - 100) * .01f);
+  }
+  SDL_QueueAudio(device, a.data(), a.size() * 2);
 }
-string savePath,notice;
-float noticeTime,cool;
-bool playing=false,running=true,session=false;
-int screen,selection;
-void announce(string s){notice=s;noticeTime=3;sound(950,.15);}
-void saveGame(){
- ofstream f(savePath,ios::binary);f.write("PHR2",4);f.write((char*)&g,sizeof g);
- announce(f?"CHECKPOINT STORED":"SAVE FAILED");
+string savePath, notice;
+float noticeTime, cool;
+bool running = true, session = false;
+int screen, selection;
+void announce(string s) {
+  notice = s;
+  noticeTime = 3;
+  sound(950, .15);
 }
-void menu(int n){screen=n;selection=0;playing=false;SDL_SetRelativeMouseMode(SDL_FALSE);}
-void resume(){playing=session=true;SDL_SetRelativeMouseMode(SDL_TRUE);}
-void restore(){
- ifstream f(savePath,ios::binary);char header[4];State tmp;
- if(f.read(header,4)&&string(header,4)=="PHR2"&&f.read((char*)&tmp,sizeof tmp)){
- g=tmp;reloadTime=kick=hurt=cool=flash=0;resume();announce("CHECKPOINT RESTORED");
- }else announce("NO CHECKPOINT");
+void saveGame() {
+  ofstream f(savePath, ios::binary);
+  f.write("PHR2", 4);
+  f.write((char *)&g, sizeof g);
+  announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
-void reload(){
- if(g.reserve&&g.ammo<12&&!reloadTime){reloadTime=1;sound(410,.15,.55);}
+void menu(int n) {
+  screen = n;
+  selection = 0;
+  playing = false;
+  SDL_SetRelativeMouseMode(SDL_FALSE);
 }
-void fire(){
- if(cool>0||reloadTime)return;
- if(!g.ammo){reload();cool=.3;sound(200,.045);return;}
- --g.ammo;cool=.21;flash=.06;kick=1;sound(165,.21,.74);
- auto [object,t,p,n]=target;
- if(object>=100){
- auto&e=g.guards[(object-100)/2];e.hp-=object%2?999:29;
- if(e.hp<=0)announce(object%2?"HEADSHOT":"WARDEN DOWN");
- return;
- }
- if(object==11||object==12){g.damage|=1<<(object-11);announce("RELAY DAMAGED   /   MANUAL BYPASS");}
- if(object!=99&&n.len()>.1f&&depth[mid]>0){
- g.hits[g.holes++%256]={p-(object==30?Y*g.lift:V{}),n,t<4?0:9,object};
- }
+void resume() {
+  playing = session = true;
+  SDL_SetRelativeMouseMode(SDL_TRUE);
 }
-bool nearLift(V p){return p.z>=32&&p.z<=36&&abs(p.x)<1.8;}
-float ground(V p){
- if(p.z>=36)return 7;
- if(p.z>=32)return g.lift;
- if(p.z>=20)return 3;
- if(p.x>=-6&&p.x<=0&&p.z>8)return (p.z-8)*.25f;
- return 0;
+void restore() {
+  ifstream f(savePath, ios::binary);
+  char header[4];
+  State tmp;
+  if (f.read(header, 4) && string(header, 4) == "PHR2" &&
+      f.read((char *)&tmp, sizeof tmp)) {
+    g = tmp;
+    reloadTime = kick = hurt = cool = flash = 0;
+    resume();
+    announce("CHECKPOINT RESTORED");
+  } else
+    announce("NO CHECKPOINT");
 }
-bool valid(V p){
- if(abs(p.x)>6.34||p.z<-.45||p.z>48||ground(p)>p.y+.18f)return false;
- if(p.z>=32&&p.z<36&&abs(p.x)>1.72)return false;
- for(V q:{panel,exitPort})if(abs(p.x-q.x)<.82&&abs(p.z-q.z-.3)<.78)return false;
- for(int i=0;i<5;i++)if((V{3.5f+i%2*1.7f,0,5+i*2.7f}-V{p.x,0,p.z}).len()<1.03)return false;
- return true;
+void reload() {
+  if (g.reserve && g.ammo < 12 && !reloadTime) {
+    reloadTime = 1;
+    sound(410, .15, .55);
+  }
 }
-string prompt(){
- if((g.p-panel).len()<2&&g.stage==0)return g.damage?"E   /   BYPASS RELAY":"E   /   RESTORE POWER";
- if(nearLift(g.p)&&g.stage==1)return "E   /   ASCEND";
- if((g.p-exitPort).len()<2&&g.stage==3)return "E   /   TRANSMIT";
- return "";
+void fire() {
+  if (cool > 0 || reloadTime)
+    return;
+  if (!g.ammo) {
+    reload();
+    cool = .3;
+    sound(200, .045);
+    return;
+  }
+  --g.ammo;
+  cool = .21;
+  flash = .06;
+  kick = 1;
+  sound(165, .21, .74);
+  auto [object, t, p, n] = target;
+  if (object >= 100) {
+    auto &e = g.guards[(object - 100) / 2];
+    e.hp -= object % 2 ? 999 : 29;
+    if (e.hp <= 0)
+      announce(object % 2 ? "HEADSHOT" : "WARDEN DOWN");
+    return;
+  }
+  if (object == 11 || object == 12) {
+    g.damage |= 1 << (object - 11);
+    announce("RELAY DAMAGED   /   MANUAL BYPASS");
+  }
+  if (object != 99 && n.len() > .1f && depth[mid] > 0) {
+    g.hits[g.holes++ % 256] = {p - (object == 30 ? Y * g.lift : V{}), n,
+                               t < 4 ? 0 : 9, object};
+  }
 }
-void use(){
- if(prompt().empty())return;
- if(!g.stage){g.stage=1;saveGame();announce("POWER ONLINE   /   LIFT ENABLED");}
- else if(g.stage==1){g.stage=2;sound(95,.5,.18);}
- else{g.stage=4;session=false;menu(3);}
+bool nearLift(V p) { return p.z >= 32 && p.z <= 36 && abs(p.x) < 1.8; }
+float ground(V p) {
+  if (p.z >= 36)
+    return 7;
+  if (p.z >= 32)
+    return g.lift;
+  if (p.z >= 20)
+    return 3;
+  if (p.x >= -6 && p.x <= 0 && p.z > 8)
+    return (p.z - 8) * .25f;
+  return 0;
 }
-void update(float dt){
- const auto*k=SDL_GetKeyboardState(nullptr);
- auto down=[&](SDL_Scancode s){return int(k[s]);};
- V dir=V{float(down(SDL_SCANCODE_D)-down(SDL_SCANCODE_A)),0,float(down(SDL_SCANCODE_W)-down(SDL_SCANCODE_S))}.unit().yaw(g.angle);
- V motion=dir*(dt*(k[SDL_SCANCODE_LSHIFT]?6:4));
- if(g.stage==2){
- float delta=min(7-g.lift,dt*1.5f);g.lift+=delta;g.p.y+=delta;motion={};
- if(g.lift>=7){g.stage=3;saveGame();announce("ROOFTOP   /   SIGNAL LOCKED");}
- }
- for(V d:{X*motion.x,Z*motion.z}){
- V q=g.p+d;
- if(valid(q)&&!(g.stage>=2&&q.z<32))g.p=q;
- }
- g.vy-=18*dt;g.p.y+=g.vy*dt;
- if(g.p.y<=ground(g.p)){
- g.p.y=ground(g.p);g.vy=0;
- float prev=bob;bob+=motion.len()*3;
- if(int(prev/pi)!=int(bob/pi))sound(89,.08,.32);
- if(k[SDL_SCANCODE_SPACE])g.vy=6;
- }
- for(int i=0;i<5;i++)if(!(g.loot>>i&1)&&(items[i]-g.p).len()<1){
- if(i%2){if(g.hp>=100)continue;g.hp=min(100,g.hp+35);announce("MED KIT   +35");}
- else{g.reserve+=18;announce("AMMUNITION   +18");}
- g.loot|=1<<i;
- }
- for(auto&e:g.guards){
- if(e.hp<=0){e.fall=min(1.f,e.fall+dt*2.7f);continue;}
- V d=g.p-e.p;
- if(abs(d.y)>1.8||d.len()>14)continue;
- bool visible=true;
- for(int i=1;i<20;i++)if(!valid(e.p+d*(i*.05f)))visible=false;
- if(!visible)continue;
- if(d.len()>3){
- V q=e.p+V{d.x,0,d.z}.unit()*(dt*1.3f);
- if(valid(q)&&abs(ground(q)-e.p.y)<.08f){e.p=q;e.p.y=ground(q);e.phase+=dt*6;}
- }
- if((e.delay-=dt)<=0){
- e.delay=1.7f;hurt=1;g.hp-=6;sound(110,.18,.66);
- if(g.hp<=0){session=false;menu(4);return;}
- }
- }
- if(reloadTime>0&&(reloadTime-=dt)<=0){
- int count=min(12-g.ammo,g.reserve);g.reserve-=count;g.ammo+=count;reloadTime=0;sound(260,.09,.6);
- }
- kick=max(0.f,kick-dt*7);hurt=max(0.f,hurt-dt*2);cool-=dt;flash-=dt;
+bool valid(V p) {
+  if (abs(p.x) > 6.34 || p.z < -.45 || p.z > 48 || ground(p) > p.y + .18f)
+    return false;
+  if (p.z >= 32 && p.z < 36 && abs(p.x) > 1.72)
+    return false;
+  for (V q : {panel, exitPort})
+    if (abs(p.x - q.x) < .82 && abs(p.z - q.z - .3) < .78)
+      return false;
+  for (int i = 0; i < 5; i++)
+    if ((V{3.5f + i % 2 * 1.7f, 0, 5 + i * 2.7f} - V{p.x, 0, p.z}).len() < 1.03)
+      return false;
+  return true;
 }
-constexpr U cream=0xfff3efd7,cyan=0xff6dffdc,amber=0xffffad43,ink=0xff0a171d;
-void rect(int x,int y,int w,int h,U c){
- for(int j=max(0,y);j<min(H,y+h);j++)if(x<W&&x+w>0)fill(pixels+j*W+max(0,x),pixels+j*W+min(W,x+w),c);
+string prompt() {
+  if ((g.p - panel).len() < 2 && g.stage == 0)
+    return g.damage ? "E   /   BYPASS RELAY" : "E   /   RESTORE POWER";
+  if (nearLift(g.p) && g.stage == 1)
+    return "E   /   ASCEND";
+  if ((g.p - exitPort).len() < 2 && g.stage == 3)
+    return "E   /   TRANSMIT";
+  return "";
 }
-void label(int x,int y,string s,float scale,U color=cream,float slant=0){
- struct F{float x,y,z;U col;};F data[4096];
- int n=stb_easy_font_print(0,0,s.data(),nullptr,data,sizeof data);
- for(int i=0;i<n;i++){
- F*a=data+i*4;float l=a->x,r=l,t=a->y,b=t;
- for(int j=1;j<4;j++){l=min(l,a[j].x);r=max(r,a[j].x);t=min(t,a[j].y);b=max(b,a[j].y);}
- for(int j=int(t*scale);j<int(b*scale);j++)rect(x+l*scale-j*slant,y+j,max(1,int(r*scale)-int(l*scale)),1,color);
- }
+void use() {
+  if (prompt().empty())
+    return;
+  if (!g.stage) {
+    g.stage = 1;
+    saveGame();
+    announce("POWER ONLINE   /   LIFT ENABLED");
+  } else if (g.stage == 1) {
+    g.stage = 2;
+    sound(95, .5, .18);
+  } else {
+    g.stage = 4;
+    session = false;
+    menu(3);
+  }
 }
-vector<string> choices(){
- if(screen==1)return {"MOUSE   /   "+to_string(sensitivity),"VOLUME   /   "+to_string(volume),"TOGGLE FULLSCREEN","CONTROLS","BACK"};
- if(screen==2)return {"BACK"};
- if(screen==3||screen==4)return {"LOAD GAME","NEW GAME","MAIN MENU"};
- vector<string> r={"CONTINUE","NEW GAME","LOAD GAME","OPTIONS","CREDITS","QUIT"};
- if(session)r.insert(r.begin()+1,"SAVE GAME");return r;
+void update(float dt) {
+  const auto *k = SDL_GetKeyboardState(nullptr);
+  auto down = [&](SDL_Scancode s) { return int(k[s]); };
+  V dir = V{float(down(SDL_SCANCODE_D) - down(SDL_SCANCODE_A)), 0,
+            float(down(SDL_SCANCODE_W) - down(SDL_SCANCODE_S))}
+              .unit()
+              .yaw(g.angle);
+  V motion = dir * (dt * (k[SDL_SCANCODE_LSHIFT] ? 6 : 4));
+  if (g.stage == 2) {
+    float delta = min(7 - g.lift, dt * 1.5f);
+    g.lift += delta;
+    g.p.y += delta;
+    motion = {};
+    if (g.lift >= 7) {
+      g.stage = 3;
+      saveGame();
+      announce("ROOFTOP   /   SIGNAL LOCKED");
+    }
+  }
+  for (V d : {X * motion.x, Z * motion.z}) {
+    V q = g.p + d;
+    if (valid(q) && !(g.stage >= 2 && q.z < 32))
+      g.p = q;
+  }
+  g.vy -= 18 * dt;
+  g.p.y += g.vy * dt;
+  if (g.p.y <= ground(g.p)) {
+    g.p.y = ground(g.p);
+    g.vy = 0;
+    float prev = bob;
+    bob += motion.len() * 3;
+    if (int(prev / pi) != int(bob / pi))
+      sound(89, .08, .32);
+    if (k[SDL_SCANCODE_SPACE])
+      g.vy = 6;
+  }
+  for (int i = 0; i < 5; i++)
+    if (!(g.loot >> i & 1) && (items[i] - g.p).len() < 1) {
+      if (i % 2) {
+        if (g.hp >= 100)
+          continue;
+        g.hp = min(100, g.hp + 35);
+        announce("MED KIT   +35");
+      } else {
+        g.reserve += 18;
+        announce("AMMUNITION   +18");
+      }
+      g.loot |= 1 << i;
+    }
+  for (auto &e : g.guards) {
+    if (e.hp <= 0) {
+      e.fall = min(1.f, e.fall + dt * 2.7f);
+      continue;
+    }
+    V d = g.p - e.p;
+    if (abs(d.y) > 1.8 || d.len() > 14)
+      continue;
+    bool visible = true;
+    for (int i = 1; i < 20; i++)
+      if (!valid(e.p + d * (i * .05f)))
+        visible = false;
+    if (!visible)
+      continue;
+    if (d.len() > 3) {
+      V q = e.p + V{d.x, 0, d.z}.unit() * (dt * 1.3f);
+      if (valid(q) && abs(ground(q) - e.p.y) < .08f) {
+        e.p = q;
+        e.p.y = ground(q);
+        e.phase += dt * 6;
+      }
+    }
+    if ((e.delay -= dt) <= 0) {
+      e.delay = 1.7f;
+      hurt = 1;
+      g.hp -= 6;
+      sound(110, .18, .66);
+      if (g.hp <= 0) {
+        session = false;
+        menu(4);
+        return;
+      }
+    }
+  }
+  if (reloadTime > 0 && (reloadTime -= dt) <= 0) {
+    int count = min(12 - g.ammo, g.reserve);
+    g.reserve -= count;
+    g.ammo += count;
+    reloadTime = 0;
+    sound(260, .09, .6);
+  }
+  kick = max(0.f, kick - dt * 7);
+  hurt = max(0.f, hurt - dt * 2);
+  cool -= dt;
+  flash -= dt;
 }
-SDL_Window*window;
-void activate(){
- auto s=choices()[selection];sound(620,.06);
- if(s=="CONTINUE"&&session)resume();
- else if(s=="CONTINUE"||s=="LOAD GAME")restore();
- else if(s=="SAVE GAME")saveGame();
- else if(s=="NEW GAME"){g=State{};kick=cool=reloadTime=flash=hurt=0;resume();saveGame();announce("INCOMING   /   RECONNECT THE UPLINK");}
- else if(s=="OPTIONS")menu(1);
- else if(s=="QUIT")running=false;
- else if(s=="CREDITS"||s=="CONTROLS")menu(2);
- else if(s.starts_with("MOUSE"))sensitivity=sensitivity%10+1;
- else if(s.starts_with("VOLUME"))volume=(volume+1)%11;
- else if(s.starts_with("TOGGLE"))SDL_SetWindowFullscreen(window,SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN?0:SDL_WINDOW_FULLSCREEN_DESKTOP);
- else menu(0);
+constexpr U cream = 0xfff3efd7, cyan = 0xff6dffdc, amber = 0xffffad43,
+            ink = 0xff0a171d;
+void rect(int x, int y, int w, int h, U c) {
+  for (int j = max(0, y); j < min(H, y + h); j++)
+    if (x < W && x + w > 0)
+      fill(pixels + j * W + max(0, x), pixels + j * W + min(W, x + w), c);
 }
-void overlay(){
- if(!playing){
- for(int j=0;j<H;j++)for(int i=0;i<W;i++){
- U&c=pixels[j*W+i];c=shade(c,(.18f+.78f*i/W)*(j%3?.97f:.73f));c|=0x00091016;
- }
- rect(44,42,80,4,cyan);rect(128,42,220,1,cream);
- label(46,56,"01   /   NORTH COAST   +   EXCHANGE",1.5,cyan);
- label(57,86,"PHREAK",7,ink,.24);label(55,83,"PHREAK",7,cream,.24);
- label(46,151,screen==3?"SIGNAL SENT   /   LEVEL COMPLETE":screen==4?"CARRIER LOST":screen==1?"SYSTEM OPTIONS":session?"LINK SUSPENDED":"CHAPTER 01   /   DEAD AIR",2,amber);
- auto r=choices();
- for(int i=0;i<r.size();i++){
- int y=191+i*29;
- if(i==selection){rect(44,y-5,253,24,cyan);for(int k=0;k<4;k++)rect(301+k*6,y-5,4,24,cyan);}
- label(57,y,r[i],1.8,i==selection?ink:cream);
- }
- if(screen==2){
- label(45,240,"WASD MOVE    SHIFT RUN    SPACE JUMP",2);
- label(45,268,"MOUSE AIM / FIRE    R RELOAD    E USE",2);
- label(45,296,"F5 SAVE    F9 LOAD    ESC PAUSE",2);
- label(45,349,"PHREAK   /   SDL2   +   STB   +   CGLTF",1.7,cyan);
- }
- label(46,416,"[ UP / DOWN ] SELECT       [ ENTER ] CONNECT",1.5);
- }else{
- if(hurt>0){rect(0,0,W,6,0xffdb5432);rect(0,H-6,W,6,0xffdb5432);}
- for(int s:{-1,1}){rect(399+7*s,225,4,1,cream);rect(400,224+7*s,1,4,cream);}
- string objectives[]={"01   /   CLIMB RAMP   >   RESTORE RELAY","02   /   BOARD FREIGHT LIFT","03   /   ASCENDING","04   /   TRANSMIT FROM ROOF"};
- rect(18,18,382,24,ink);rect(18,18,5,24,amber);label(32,25,objectives[g.stage],1.5,cream);
- rect(18,390,150,40,ink);label(30,401,"+ "+to_string(g.hp),3,cyan);rect(28,425,g.hp,2,cyan);
- rect(620,390,161,40,ink);label(632,401,to_string(g.ammo)+" / "+to_string(g.reserve),2.7,amber);
- label(300,310,reloadTime?"RELOADING":prompt(),2,amber);
- }
- if(noticeTime>0)label(390,415,notice,1.4,cyan);
+void label(int x, int y, string s, float scale, U color = cream,
+           float slant = 0) {
+  float pen = x;
+  for (unsigned char c : s) {
+    if (c < 32 || c > 126)
+      continue;
+    for (int j = 0; j < 12; j++)
+      for (int i = 0; i < 12; i++)
+        if (glyphs[(c / 16 * 12 + j) * 192 + c % 16 * 12 + i]) {
+          for (int row = int(j * scale); row < int((j + 1) * scale); row++)
+            rect(int(pen - row * slant) + int(i * scale), y + row,
+                 int((i + 1) * scale) - int(i * scale), 1, color);
+        }
+    char sample[2] = {char(c), 0};
+    pen += stb_easy_font_width(sample) * scale;
+  }
 }
-int main(int argc,char**argv){
- SDL_SetMainReady();
- bool test=argc>1&&string(argv[1])=="--test";
- char*base=SDL_GetBasePath();if(base){filesystem::current_path(base);SDL_free(base);}
- if(!load()){fprintf(stderr,"Error reading game assets\n");return 1;}
- if(test){
- for(int i=0;i<3;i++){
- g.p=i==2?V{-2,3,21}:V{0,0,2};g.angle=i==1?.1f:0;
- playing=i;scene();overlay();for(auto&c:pixels)c=SDL_SwapBE32((c<<8)|255);
- stbi_write_png(("frame"+to_string(i)+".png").c_str(),W,H,4,pixels,W*4);
- }
- g.p={0,3,27};g.angle=0;g.look=0;scene();if(target.target!=11)return 5;
- fire();if(g.damage!=1)return 6;
- g.p={0,3,28};use();g.p={0,3,33};use();if(g.stage!=2)return 2;
- g.p={0,7,45};g.stage=3;use();if(g.stage!=4)return 3;
- g=State{};g.p={1,0,6};g.look=.018;scene();if(target.target!=101)return 7;
- cool=0;fire();if(g.guards[0].hp>0)return 8;
- g.p={0,7,37};g.angle=.4;g.stage=3;playing=true;scene();overlay();
- for(auto&c:pixels)c=SDL_SwapBE32((c<<8)|255);
- stbi_write_png("roof.png",W,H,4,pixels,W*4);
- return 0;
- }
- if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER))return 1;
- char*dir=SDL_GetPrefPath("NorthCoast","PHREAK");if(!dir)return 1;savePath=string(dir)+"checkpoint.dat";SDL_free(dir);
+vector<string> choices() {
+  if (screen == 1)
+    return {"MOUSE   /   " + to_string(sensitivity),
+            "VOLUME   /   " + to_string(volume), "TOGGLE FULLSCREEN",
+            "CONTROLS", "BACK"};
+  if (screen == 2)
+    return {"BACK"};
+  if (screen == 3 || screen == 4)
+    return {"LOAD GAME", "NEW GAME", "MAIN MENU"};
+  vector<string> r = {"CONTINUE", "NEW GAME", "LOAD GAME",
+                      "OPTIONS",  "CREDITS",  "QUIT"};
+  if (session)
+    r.insert(r.begin() + 1, "SAVE GAME");
+  return r;
+}
+SDL_Window *window;
+void activate() {
+  auto s = choices()[selection];
+  sound(620, .06);
+  if (s == "CONTINUE" && session)
+    resume();
+  else if (s == "CONTINUE" || s == "LOAD GAME")
+    restore();
+  else if (s == "SAVE GAME")
+    saveGame();
+  else if (s == "NEW GAME") {
+    g = State{};
+    kick = cool = reloadTime = flash = hurt = 0;
+    resume();
+    saveGame();
+    announce("INCOMING   /   RECONNECT THE UPLINK");
+  } else if (s == "OPTIONS")
+    menu(1);
+  else if (s == "QUIT")
+    running = false;
+  else if (s == "CREDITS" || s == "CONTROLS")
+    menu(2);
+  else if (s.starts_with("MOUSE"))
+    sensitivity = sensitivity % 10 + 1;
+  else if (s.starts_with("VOLUME"))
+    volume = (volume + 1) % 11;
+  else if (s.starts_with("TOGGLE"))
+    SDL_SetWindowFullscreen(window,
+                            SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN
+                                ? 0
+                                : SDL_WINDOW_FULLSCREEN_DESKTOP);
+  else
+    menu(0);
+}
+void overlay() {
+  if (!playing) {
+    for (int j = 0; j < H; j++)
+      for (int i = 0; i < W; i++) {
+        U &c = pixels[j * W + i];
+        c = shade(c, (.18f + .78f * i / W) * (j % 3 ? .97f : .73f));
+        c |= 0x00091016;
+      }
+    rect(44, 42, 80, 4, cyan);
+    rect(128, 42, 220, 1, cream);
+    label(46, 56, "01   /   NORTH COAST   +   EXCHANGE", 1.5, cyan);
+    label(57, 86, "PHREAK", 7, ink, .24);
+    label(55, 83, "PHREAK", 7, cream, .24);
+    label(46, 151,
+          screen == 3   ? "SIGNAL SENT   /   LEVEL COMPLETE"
+          : screen == 4 ? "CARRIER LOST"
+          : screen == 1 ? "SYSTEM OPTIONS"
+          : session     ? "LINK SUSPENDED"
+                        : "CHAPTER 01   /   DEAD AIR",
+          2, amber);
+    auto r = choices();
+    for (int i = 0; i < r.size(); i++) {
+      int y = 191 + i * 29;
+      if (i == selection) {
+        rect(44, y - 5, 253, 24, cyan);
+        for (int k = 0; k < 4; k++)
+          rect(301 + k * 6, y - 5, 4, 24, cyan);
+      }
+      label(57, y, r[i], 1.8, i == selection ? ink : cream);
+    }
+    if (screen == 2) {
+      label(45, 240, "WASD MOVE    SHIFT RUN    SPACE JUMP", 2);
+      label(45, 268, "MOUSE AIM / FIRE    R RELOAD    E USE", 2);
+      label(45, 296, "F5 SAVE    F9 LOAD    ESC PAUSE", 2);
+      label(45, 349, "PHREAK   /   SDL2   +   STB   +   CGLTF", 1.7, cyan);
+    }
+    label(46, 416, "[ UP / DOWN ] SELECT       [ ENTER ] CONNECT", 1.5);
+  } else {
+    if (hurt > 0) {
+      rect(0, 0, W, 6, 0xffdb5432);
+      rect(0, H - 6, W, 6, 0xffdb5432);
+    }
+    for (int s : {-1, 1}) {
+      rect(399 + 7 * s, 225, 4, 1, cream);
+      rect(400, 224 + 7 * s, 1, 4, cream);
+    }
+    string objectives[] = {"01   /   CLIMB RAMP   >   RESTORE RELAY",
+                           "02   /   BOARD FREIGHT LIFT", "03   /   ASCENDING",
+                           "04   /   TRANSMIT FROM ROOF"};
+    rect(18, 18, 382, 24, ink);
+    rect(18, 18, 5, 24, amber);
+    label(32, 25, objectives[g.stage], 1.5, cream);
+    rect(18, 390, 150, 40, ink);
+    label(30, 401, "+ " + to_string(g.hp), 3, cyan);
+    rect(28, 425, g.hp, 2, cyan);
+    rect(620, 390, 161, 40, ink);
+    label(632, 401, to_string(g.ammo) + " / " + to_string(g.reserve), 2.7,
+          amber);
+    label(300, 310, reloadTime ? "RELOADING" : prompt(), 2, amber);
+  }
+  if (noticeTime > 0)
+    label(390, 415, notice, 1.4, cyan);
+}
+int main(int argc, char **argv) {
+  SDL_SetMainReady();
+  bool test = argc > 1 && string(argv[1]) == "--test";
+  char *base = SDL_GetBasePath();
+  if (base) {
+    filesystem::current_path(base);
+    SDL_free(base);
+  }
+  if (!load()) {
+    fprintf(stderr, "Error reading game assets\n");
+    return 1;
+  }
+  if (test) {
+    SDL_Init(SDL_INIT_EVENTS);
+    for (int i = 0; i < 3; i++) {
+      g.p = i == 2 ? V{-2, 3, 21} : V{0, 0, 2};
+      g.angle = i == 1 ? .1f : 0;
+      playing = i;
+      scene();
+      overlay();
+      for (auto &c : pixels)
+        c = SDL_SwapBE32((c << 8) | 255);
+      stbi_write_png(("frame" + to_string(i) + ".png").c_str(), W, H, 4, pixels,
+                     W * 4);
+    }
+    g.p = {0, 3, 27};
+    g.angle = 0;
+    g.look = -.09f;
+    scene();
+    if (target.target != 11)
+      return 5;
+    fire();
+    if (g.damage != 1)
+      return 6;
+    savePath = "test-checkpoint.dat";
+    g.p = {0, 3, 28};
+    use();
+    g = State{};
+    restore();
+    if (g.stage != 1 || g.damage != 1)
+      return 9;
+    g.p = {0, 3, 33};
+    use();
+    if (g.stage != 2)
+      return 2;
+    for (int i = 0; i < 300; i++)
+      update(.01f);
+    if (g.stage != 3 || abs(g.p.y - 7) > .01f)
+      return 10;
+    filesystem::remove(savePath);
+    g.p = {0, 7, 45};
+    use();
+    if (g.stage != 4)
+      return 3;
+    g = State{};
+    g.p = {1, 0, 6};
+    g.look = .018;
+    kick = 0;
+    scene();
+    if (target.target != 101)
+      return 7;
+    cool = 0;
+    fire();
+    if (g.guards[0].hp > 0)
+      return 8;
+    flash = 0;
+    noticeTime = 0;
+    g.p = {0, 7, 37};
+    g.angle = .4;
+    g.stage = 3;
+    playing = true;
+    scene();
+    overlay();
+    for (auto &c : pixels)
+      c = SDL_SwapBE32((c << 8) | 255);
+    stbi_write_png("roof.png", W, H, 4, pixels, W * 4);
+    return 0;
+  }
+  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER))
+    return 1;
+  char *dir = SDL_GetPrefPath("NorthCoast", "PHREAK");
+  if (!dir)
+    return 1;
+  savePath = string(dir) + "checkpoint.dat";
+  SDL_free(dir);
 #ifdef _WIN32
- SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER,"direct3d11",SDL_HINT_OVERRIDE);
+  SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, "direct3d11",
+                          SDL_HINT_OVERRIDE);
 #elif defined(__APPLE__)
- SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER,"metal",SDL_HINT_OVERRIDE);
+  SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, "metal", SDL_HINT_OVERRIDE);
 #endif
- window=SDL_CreateWindow("PHREAK / DEAD AIR",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1280,720,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
- auto renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
- if(!renderer){SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Renderer",SDL_GetError(),window);return 1;}
- SDL_RenderSetLogicalSize(renderer,W,H);
- SDL_RendererInfo info{};SDL_GetRendererInfo(renderer,&info);
- #ifdef _WIN32
- if(string(info.name)!="direct3d11")return 2;
- #elif defined(__APPLE__)
- if(string(info.name)!="metal")return 2;
- #endif
- auto tex=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,W,H);
- SDL_AudioSpec spec{};spec.freq=44100;spec.channels=1;spec.format=AUDIO_S16SYS;spec.samples=512;
- if(!SDL_InitSubSystem(SDL_INIT_AUDIO)){device=SDL_OpenAudioDevice(nullptr,0,&spec,nullptr,0);if(device)SDL_PauseAudioDevice(device,0);}
- auto last=SDL_GetPerformanceCounter();
- while(running){
- auto now=SDL_GetPerformanceCounter();float dt=min(.08f,float(now-last)/SDL_GetPerformanceFrequency());last=now;clockTime+=dt;noticeTime-=dt;
- SDL_Event ev;bool shoot=false;
- while(SDL_PollEvent(&ev)){
- if(ev.type==SDL_QUIT)running=false;
- if(ev.type==SDL_WINDOWEVENT&&ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST&&playing)menu(0);
- if(ev.type==SDL_MOUSEMOTION){
- if(playing){g.angle+=ev.motion.xrel*sensitivity*.00036f;g.look=clamp(g.look-ev.motion.yrel*sensitivity*.00036f,-1.48f,1.48f);}
- else if(ev.motion.x<325&&ev.motion.y>=186&&ev.motion.y<186+29*choices().size())selection=(ev.motion.y-186)/29;
- }
- if(ev.type==SDL_MOUSEBUTTONDOWN&&ev.button.button==SDL_BUTTON_LEFT){
- if(playing)shoot=true;
- else if(ev.button.x>=44&&ev.button.x<325&&ev.button.y>=186&&ev.button.y<186+29*choices().size()){selection=(ev.button.y-186)/29;activate();}
- }
- if(ev.type!=SDL_KEYDOWN||ev.key.repeat)continue;
- auto key=ev.key.keysym.sym;
- if(key==SDLK_ESCAPE){if(playing||screen)menu(0);else if(session)resume();}
- else if(!playing){
- int count=choices().size();
- if(key==SDLK_DOWN||key==SDLK_UP){selection=(selection+(key==SDLK_UP?count-1:1))%count;sound(560,.05);}
- if(key==SDLK_RETURN)activate();
- }else{
- if(key==SDLK_e)use();
- if(key==SDLK_r)reload();
- if(key==SDLK_F5)saveGame();
- if(key==SDLK_F9)restore();
- }
- }
- if(playing)for(float remaining=dt;remaining>0&&playing;remaining-=.01f)update(min(.01f,remaining));
- scene();if(playing&&shoot)fire();overlay();
- SDL_UpdateTexture(tex,nullptr,pixels,W*4);SDL_RenderClear(renderer);SDL_RenderCopy(renderer,tex,nullptr,nullptr);SDL_RenderPresent(renderer);
- }
- SDL_Quit();return 0;
+  window = SDL_CreateWindow("PHREAK / DEAD AIR", SDL_WINDOWPOS_CENTERED,
+                            SDL_WINDOWPOS_CENTERED, 1280, 720,
+                            SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+  auto renderer = SDL_CreateRenderer(
+      window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+  if (!renderer) {
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Renderer", SDL_GetError(),
+                             window);
+    return 1;
+  }
+  SDL_RenderSetLogicalSize(renderer, W, H);
+  SDL_RendererInfo info{};
+  SDL_GetRendererInfo(renderer, &info);
+#ifdef _WIN32
+  if (string(info.name) != "direct3d11")
+    return 2;
+#elif defined(__APPLE__)
+  if (string(info.name) != "metal")
+    return 2;
+#endif
+  auto tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+                               SDL_TEXTUREACCESS_STREAMING, W, H);
+  SDL_AudioSpec spec{};
+  spec.freq = 44100;
+  spec.channels = 1;
+  spec.format = AUDIO_S16SYS;
+  spec.samples = 512;
+  if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+    device = SDL_OpenAudioDevice(nullptr, 0, &spec, nullptr, 0);
+    if (device)
+      SDL_PauseAudioDevice(device, 0);
+  }
+  auto last = SDL_GetPerformanceCounter();
+  while (running) {
+    auto now = SDL_GetPerformanceCounter();
+    float dt = min(.08f, float(now - last) / SDL_GetPerformanceFrequency());
+    last = now;
+    clockTime += dt;
+    noticeTime -= dt;
+    SDL_Event ev;
+    bool shoot = false;
+    while (SDL_PollEvent(&ev)) {
+      if (ev.type == SDL_QUIT)
+        running = false;
+      if (ev.type == SDL_WINDOWEVENT &&
+          ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST && playing)
+        menu(0);
+      if (ev.type == SDL_MOUSEMOTION) {
+        if (playing) {
+          g.angle += ev.motion.xrel * sensitivity * .00036f;
+          g.look = clamp(g.look - ev.motion.yrel * sensitivity * .00036f,
+                         -1.48f, 1.48f);
+        } else if (ev.motion.x < 325 && ev.motion.y >= 186 &&
+                   ev.motion.y < 186 + 29 * choices().size())
+          selection = (ev.motion.y - 186) / 29;
+      }
+      if (ev.type == SDL_MOUSEBUTTONDOWN &&
+          ev.button.button == SDL_BUTTON_LEFT) {
+        if (playing)
+          shoot = true;
+        else if (ev.button.x >= 44 && ev.button.x < 325 && ev.button.y >= 186 &&
+                 ev.button.y < 186 + 29 * choices().size()) {
+          selection = (ev.button.y - 186) / 29;
+          activate();
+        }
+      }
+      if (ev.type != SDL_KEYDOWN || ev.key.repeat)
+        continue;
+      auto key = ev.key.keysym.sym;
+      if (key == SDLK_ESCAPE) {
+        if (playing || screen)
+          menu(0);
+        else if (session)
+          resume();
+      } else if (!playing) {
+        int count = choices().size();
+        if (key == SDLK_DOWN || key == SDLK_UP) {
+          selection = (selection + (key == SDLK_UP ? count - 1 : 1)) % count;
+          sound(560, .05);
+        }
+        if (key == SDLK_RETURN)
+          activate();
+      } else {
+        if (key == SDLK_e)
+          use();
+        if (key == SDLK_r)
+          reload();
+        if (key == SDLK_F5)
+          saveGame();
+        if (key == SDLK_F9)
+          restore();
+      }
+    }
+    if (playing)
+      for (float remaining = dt; remaining > 0 && playing; remaining -= .01f)
+        update(min(.01f, remaining));
+    scene();
+    if (playing && shoot)
+      fire();
+    overlay();
+    SDL_UpdateTexture(tex, nullptr, pixels, W * 4);
+    SDL_RenderClear(renderer);
+    SDL_RenderCopy(renderer, tex, nullptr, nullptr);
+    SDL_RenderPresent(renderer);
+  }
+  SDL_Quit();
+  return 0;
 }
