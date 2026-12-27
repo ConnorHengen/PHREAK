@@ -1,5 +1,25 @@
 // The concession and public address receiver share a steel plinth.
 V kiosk() { return g.level ? route(5, mission().path[1].x > 0 ? -2.15f : 2.15f) : V{2.45f, 0, -14.7f}; }
+// The service handset has a private return line independent of the TV.
+constexpr unsigned callLogged=1u<<30;
+struct Resident { const char *name, *first, *reply; };
+constexpr Resident tenants[]={
+ {"MRS VENN / RENT CONTROL","MY FLAT WAS HERE BEFORE THE DOCK","SHUTTER SWITCH IS ON YOUR LEFT"},
+ {"NIX / TUNNEL BUSKER","THE ECHO SINGS A VERSE AHEAD","SEN HAS A RECORDING OF IT"},
+ {"DOC ZERO / NIGHT DENTIST","THEY ALL GREW THE SAME TOOTH","VALE KEEPS THE ORIGINAL"},
+ {"DOT / PIRATE RADIO","WE HAVE NINE THOUSAND LISTENERS","MAKE IT TEN THOUSAND"},
+ {"FERM / MASTER BREWER","THE YEAST APPLIED FOR CITIZENSHIP","DRAIN THE TANKS BEFORE IT VOTES"},
+ {"LIN TWO / TRAM INSPECTOR","I PUNCHED MY OWN TICKET TWICE","THE OTHER LIN CUT THE CABLE"},
+ {"GUS / CLOUD TECH","THE SNOW IS ON A METER","BASU CAN SPOOF THE BEACON"},
+ {"SISTER STATIC / NIGHT NURSE","ALL THE BEDS ARE STILL WARM","THE WING WOKE UP AT ONCE"},
+ {"PIP / BULB COLLECTOR","THE TRANSMITTER EATS THE LIGHT","GROUND IT BEFORE YOU LEAVE"},
+ {"NELL / TANK CLEANER","THEY TAP BACK THROUGH THE GLASS","KEEP YOUR FIRE OFF THE TANKS"}
+};
+bool handset(){
+  V d=g.p-kiosk();
+  return !g.transit && abs(d.x)<1.55f && d.z<0 && d.z>-1.8f &&
+         abs(d.y)<1 && (g.sold || d.x<-.72f);
+}
 bool shopping() {
   V d = g.p - kiosk();
   return !g.sold && !g.transit && d.z < 0 && d.len() < 2.15f;
@@ -53,6 +73,9 @@ void plazaWorld() {
   quad(a + V{.04f, .08f, -.02f}, X * 1.34f, Y * 2, medical() ? 137 : 136,
        g.sold ? .42f : 1.35f);
   box(a + V{.12f, .04f, -.04f}, {1.18f, .04f, .05f}, g.sold ? 4 : 15, 2);
+  box(a+V{-.08f,1.04f,-.09f},{.21f,.51f,.11f},4);
+  box(a+V{-.03f,1.11f,-.15f},{.1f,.33f,.09f},6);
+  box(a+V{-.04f,1.48f,-.11f},{.13f,.035f,.04f},g.survey[g.level]&callLogged?4:15,2);
   id = 600;
   box(a + V{-.12f, 2.15f, .04f}, {1.66f, 1.22f, .65f}, 4);
   quad(a + V{-.04f, 2.22f, .015f}, X * 1.5f, Y * 1.08f, channel(), 1.55);

@@ -115,6 +115,8 @@ void draw() {
     label(84,156,g.level?mission().task[clamp(g.step,0,2)]:dock[!g.open?0:!g.feed?1:!g.stage?2:3],1.7f);
     label(84,218,"LAST CONTACT",2,cyan);
     label(84,258,g.level && g.step?mission().message:"NO TRANSMISSION",1.55f);
+    if(g.survey[g.level]&callLogged)
+      label(84,287,tenants[g.level].name,1.45f,cyan);
     label(84,315,g.secret==2?"LOCAL RECORDS   RECOVERED":"LOCAL RECORDS   MISSING",1.65f,amber);
   }
 }

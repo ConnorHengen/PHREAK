@@ -1,4 +1,12 @@
 void action() {
+  if(handset()){
+    auto &contact=tenants[g.level];
+    bool repeat=(g.survey[g.level]&callLogged)!=0;
+    g.survey[g.level]|=callLogged;
+    announce(repeat?contact.reply:contact.first);
+    soundAt(kiosk(),462,.25f,.38f);
+    return;
+  }
   if (shopping()) {
     if (!g.credits) {
       announce("NO CREDIT   /   TAKE A WARDEN DOWN");

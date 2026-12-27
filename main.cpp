@@ -1478,6 +1478,8 @@ bool valid(V p) {
 string prompt() {
   if (handTime > 0 || cut > 0 || hacking)
     return "";
+  if(handset())
+    return string("E   /   CALL   ")+tenants[g.level].name;
   if (shopping())
     return string("E   /   ") + (medical() ? "MED KIT" : "HOT FIZZ") +
            "   1 CR   /   " + to_string(g.credits) + " CR";
@@ -1769,7 +1771,14 @@ void update(float dt) {
     if (kind == 1 && d.len() < 9 && e.phase < .001f)
       sound(78, .43f, .53f, -d.unit().dot(X.yaw(g.angle)));
     if (d.len() > (marksman ? 12.f : spitter ? 7.f : kind == 1 ? 1.1f : 3.f)) {
-      V q = e.p + V{d.x, 0, d.z}.unit() *
+      V pursuit=V{d.x, 0, d.z}.unit();
+      // Healthy hunters arc around a target before closing for a bite.
+      if(g.level && kind==1 && !spitter && !inj.limp && d.len()>3 && d.len()<9){
+        V flank=pursuit.yaw(slot%2?.58f:-.58f);
+        V probe=e.p+flank*.45f;
+        if(valid(probe) && abs(ground(probe)-e.p.y)<.16f) pursuit=flank;
+      }
+      V q = e.p + pursuit *
                       (dt * (inj.limp    ? .55f
                              : kind == 1 ? (g.level == 2 && used() ? 1.1f
                                             : d.len() < 4          ? 3.8f
@@ -1779,6 +1788,14 @@ void update(float dt) {
         e.p = q;
         e.p.y = ground(q);
         e.phase += dt * (kind == 1 ? 10 : 6);
+      }
+    }
+    if(g.level && marksman && !inj.limp && d.len()<5 && e.delay>.65f){
+      V retreat=e.p-V{d.x,0,d.z}.unit()*(dt*1.2f);
+      if(valid(retreat) && abs(ground(retreat)-e.p.y)<.08f){
+        e.p=retreat;
+        e.p.y=ground(retreat);
+        e.phase+=dt*6;
       }
     }
     if (kind == 1 && d.len() > (spitter ? 9.f : 1.65f))
@@ -2263,6 +2280,9 @@ int main(int argc, char **argv) {
     action();
     if (!g.sold || g.hp <= 45 || g.credits != 1 || shopping())
       return 162;
+    if(!handset()) return 181;
+    action();
+    if(!(g.survey[0]&callLogged)) return 182;
     impact({600, 138, kiosk() + Y * 2.6f, Z});
     if (channel() != 139)
       return 163;
