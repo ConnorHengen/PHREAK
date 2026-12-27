@@ -66,7 +66,7 @@ void ambience() {
       mixer.hiss +=
           min(g.leaks[i], 1.f) * max(0.f, 1.f - (plume(i) - g.p).len() / 14);
   mixer.gain = volume * (playing ? 1.f : .45f);
-  mixer.wind = outside(g.p) ? 1 + .23f * g.level : .08f;
+  mixer.wind = (outside(g.p) || draft(g.p)) ? 1 + .23f * g.level : .08f;
   mixer.pulse = playing ? max(g.cold, max(0.f, 1 - g.hp / 55.f)) : 0;
   mixer.motor =
       g.stage == 2 ? 2.f : clamp(1.f - abs(g.p.z - 12) / 15, 0.f, 1.f);

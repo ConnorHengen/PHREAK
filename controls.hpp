@@ -6,6 +6,33 @@ struct Pad {
   SDL_GameController *handle = nullptr;
   bool active = false, trigger = false;
   int sensitivity = 5;
+  bool vibration = true;
+  Uint64 hitUntil = 0;
+  void stop() {
+    if (handle && SDL_GameControllerHasRumble(handle))
+      SDL_GameControllerRumble(handle, 0, 0, 0);
+    hitUntil = 0;
+  }
+  void pulse(int kind) {
+    if (!vibration || !handle || !SDL_GameControllerHasRumble(handle))
+      return;
+    struct Pattern {
+      Uint16 low, high;
+      Uint32 ms;
+    };
+    static constexpr Pattern profile[] = {{20500, 42000, 92},
+                                          {9500, 26000, 55},
+                                          {52000, 51000, 185},
+                                          {62500, 39000, 265},
+                                          {24000, 9500, 140}};
+    auto p = profile[kind];
+    auto now = SDL_GetTicks64();
+    if (kind == 3)
+      hitUntil = now + p.ms;
+    else if (now < hitUntil)
+      return;
+    SDL_GameControllerRumble(handle, p.low, p.high, p.ms);
+  }
   struct Stick {
     float x, y;
   };
@@ -23,6 +50,7 @@ struct Pad {
         handle = SDL_GameControllerOpen(i);
   }
   void close() {
+    stop();
     if (handle)
       SDL_GameControllerClose(handle);
     handle = nullptr;

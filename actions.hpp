@@ -3,6 +3,9 @@ void enterLevel(int level) {
   auto old = g;
   g = State{};
   g.level = level;
+  g.evidence = old.evidence;
+  for (auto &s : shards)
+    s.life = 0;
   g.open = g.feed = 1;
   g.weapon = old.weapon;
   g.ammo = old.ammo;
@@ -26,6 +29,22 @@ void enterLevel(int level) {
   announce(mission().name);
 }
 void action() {
+  if (nearPanel() && !used()) {
+    caption = 4;
+    g.evidence |= 1u << g.level;
+    if (!g.level)
+      for (auto &leak : g.leaks)
+        leak = 15;
+    if (g.level == 1)
+      g.hp = 100;
+    if (g.level == 3)
+      g.cold = 0;
+    typing = true;
+    handTime = .7f;
+    saveGame();
+    announce(room().result);
+    return;
+  }
   int i = nearbyGun();
   if (i >= 0) {
     int gun = gunType(i);
@@ -51,7 +70,14 @@ void action() {
       handTime = .48f;
       g.step++;
       saveGame();
-      announce(mission().message);
+      if (g.level == 1 && (g.evidence & 1))
+        announce("SEN  /  I HEARD THE PURGE");
+      else if (g.level == 2 && (g.evidence & 2))
+        announce("VALE  /  SEN SENT YOU");
+      else if (g.level == 3 && (g.evidence & 4))
+        announce("KIM  /  THEY STOPPED SCREAMING");
+      else
+        announce(mission().message);
     } else if (g.step == 1) {
       hacking = true;
       hackIndex = 0;
@@ -67,16 +93,24 @@ void action() {
   }
 }
 void survival(float dt) {
+  if (!inRoom(g.p))
+    caption = 4;
+  else
+    caption = max(0.f, caption - dt);
   cut = max(0.f, cut - dt);
   if (hacking)
     handTime = .7f + .2f * sin(clockTime * 6);
   else
     handTime = max(0.f, handTime - dt);
-  bool exposed = outside(g.p);
-  g.cold = clamp(g.cold + dt * (exposed ? .016f + .004f * g.level : -.055f),
+  bool exposed = outside(g.p) || draft(g.p);
+  g.cold = clamp(g.cold + dt * (exposed ? (g.level == 3 && used()
+                                               ? .008f
+                                               : .016f + .004f * g.level)
+                                        : -.055f),
                  0.f, 1.f);
   if (g.cold >= 1) {
     if ((g.coldTick -= dt) <= 0) {
+      pad.pulse(4);
       g.hp -= 5;
       hurt = .84f;
       g.coldTick = 1;

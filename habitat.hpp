@@ -3,6 +3,7 @@ void surface(V a, V b, V c, V d, int mat, float l = 1) {
   tri({a, 0, v}, {b, u, v}, {c, u, 0}, mat, l);
   tri({a, 0, v}, {c, u, 0}, {d, 0, 0}, mat, l);
 }
+#include "annex.hpp"
 #include "landmarks.hpp"
 void habitat() {
   landmarks();
@@ -14,6 +15,10 @@ void habitat() {
     surface(l, r, R, L, a.h ? (g.level == 2 ? 61 : 5) : 48, a.h ? .94f : 1.25f);
     for (int side : {-1, 1}) {
       V p = side < 0 ? l : r, q = side < 0 ? L : R;
+      if (i == room().span && side == room().side) {
+        surface(p + Y * 3.5f, q + Y * 3.5f, q + Y * a.h, p + Y * a.h, 7);
+        continue;
+      }
       if (!a.h) {
         V peak = p + Y * (5 + 3 * sin(i * 5.f + side)) + X * (side * 4.f);
         V end = q + Y * (5 + 3 * sin((i + 1) * 5.f + side)) + X * (side * 4.f);
@@ -30,16 +35,15 @@ void habitat() {
           pipe(p + w - Y * h, q + w - Y * h, .086f, 4);
         for (int j = 0; j < 3; j++) {
           V start = p + (q - p) * ((j + .2f) / 3) - X * (side * .16f);
-          quad(start + Y * .54f, (q - p) * .19f, Y * 1.8f,
-               g.level == 2 ? 53 : 62, .94f);
+          glass(i * 6 + (side > 0 ? 3 : 0) + j, start + Y * .54f,
+                (q - p) * .19f, Y * 1.8f);
         }
       }
     }
     if (a.h) {
       surface(l + Y * a.h, r + Y * a.h, R + Y * a.h, L + Y * a.h, 7, .42);
       pipe(l + Y * a.h, r + Y * a.h, .18f, 4);
-      box(route(a.z) + V{-1, a.h - .38f, 0}, {2, .18, .35}, i % 3 ? 12 : 63,
-          1.8f + .4f * sin(clockTime * 14));
+      lamp(54 + i, route(a.z) + V{-1, a.h - .38f, 0}, {2, .18, .35});
     }
     if (i == 0 || a.h != m.path[i - 1].h) {
       for (int side : {-1, 1}) {

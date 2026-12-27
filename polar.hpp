@@ -137,3 +137,9 @@ int codeLength() { return 3 + g.level; }
 bool codeBit(int i) {
   return ((0b110100101011001011u >> (6 * (g.level - 1) + i)) & 1) != 0;
 }
+bool draft(V v) {
+  for (int i = 0; i < 54; i++)
+    if (g.fixtures[i] && (g.breaches[i] - v - Y * 1.45f).len() < 3.8f)
+      return true;
+  return false;
+}

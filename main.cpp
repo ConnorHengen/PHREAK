@@ -97,8 +97,14 @@ struct State {
     float age = 0, left = 0;
     bool active = false;
   } bodies[4]{};
+  bool fixtures[64]{};
+  V breaches[64]{};
+  float fear = 0, alarm = 0;
+  unsigned evidence = 0;
 } g;
 #include "polar.hpp"
+
+#include "evidence.hpp"
 struct Point {
   V p;
   float u, v;
@@ -109,6 +115,7 @@ bool viewmodel, marking;
 float printAngle;
 V cameraAxis, rightAxis, upAxis;
 U blurred[65536];
+U detail[65536];
 void raster(Point a, Point b, Point c, int t, float light, V norm) {
   auto project = [](Point q) {
     float w = 1 / q.p.z;
@@ -143,7 +150,16 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 64) {
+      if (t >= 96) {
+        color =
+            evidenceAtlas[((t - 96) / 4 * 64 + 1 + int((v - floor(v)) * 62)) *
+                              256 +
+                          (t - 96) % 4 * 64 + 1 + int((u - floor(u)) * 62)];
+      } else if (t >= 80) {
+        int tx = 1 + int((u - floor(u)) * 62),
+            ty = 1 + int((v - floor(v)) * 62);
+        color = detail[((t - 80) / 4 * 64 + ty) * 256 + (t - 80) % 4 * 64 + tx];
+      } else if (t >= 64) {
         auto a = treadMap + 4 * (clamp(int(v * 127), 0, 127) * 128 +
                                  (t - 64) * 64 + clamp(int(u * 63), 0, 63));
         if (a[3] >= 127)
@@ -220,7 +236,7 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
         intensity +=
             cone * cone * (g.level ? .37f : 1.7f) / (1 + .025f * z * z);
       }
-      if (id >= 100) {
+      if (id >= 100 && id < 228) {
         int enemy = (id - 100) / 32, bone = (id - 100) % 32;
         auto &inj = g.injury[enemy];
         if (inj.count) {
@@ -250,7 +266,7 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
                         (g.level && outside(cam) ? .00062f * (g.level + 1)
                                                  : .00038f));
       U src = shade(color, intensity * (1 - fog), fog);
-      if (t >= 64) {
+      if (t == 64 || t == 65) {
         U old = pixels[index];
         auto mix = [&](int shift) {
           return ((src >> shift) & 255) * coverage +
@@ -334,6 +350,18 @@ bool load() {
   treadMap = stbi_load("assets/tread.png", &w, &h, &n, 4);
   if (!treadMap || w != 128 || h != 128)
     return false;
+  auto props = stbi_load("assets/evidence.png", &w, &h, &n, 3);
+  if (!props || w != 256 || h != 256)
+    return false;
+  for (int i = 0; i < 65536; i++)
+    evidenceAtlas[i] = rgb(props[3 * i], props[3 * i + 1], props[3 * i + 2]);
+  stbi_image_free(props);
+  auto extra = stbi_load("assets/crew.png", &w, &h, &n, 3);
+  if (!extra || w != 256 || h != 256)
+    return false;
+  for (int i = 0; i < 65536; i++)
+    detail[i] = rgb(extra[3 * i], extra[3 * i + 1], extra[3 * i + 2]);
+  stbi_image_free(extra);
   auto ice = stbi_load("assets/arctic.png", &w, &h, &n, 3);
   if (!ice || w != 256 || h != 256)
     return false;
@@ -421,11 +449,18 @@ void guard(Guard &e, int index) {
   bool alien = role(index) == 1, scientist = role(index) == 2;
   float breath = sin(clockTime * 3 + index) * .009f * (1 - e.fall);
   float swipe = alien ? clamp((e.delay - 1.18f) * 3, 0.f, 1.f) : 0;
+  float shield = scientist ? min(1.f, g.fear) : 0;
+  float lunge = alien && e.hp > 0 ? max(0.f, 1 - abs(e.delay - .18f) * 4) : 0;
   if (e.hp > 0)
     state.facing = atan2(cam.x - e.p.x, cam.z - e.p.z);
   auto world = [&](V p) {
     if (body.active)
       return bones[index][attachment].point(p);
+    p.y -= shield * .23f * clamp(p.y, 0.f, 1.f);
+    if (alien) {
+      p.z += .14f * max(0.f, p.y - .85f) + .19f * swipe;
+      p.y -= lunge * .14f * min(1.f, p.y);
+    }
     p.y += breath * max(0.f, p.y - .8f);
     p.y += .022f * abs(sin(e.phase));
     p.z -= state.flinch * .1f * max(0.f, p.y - .9f);
@@ -459,7 +494,13 @@ void guard(Guard &e, int index) {
                 (p - origin).roll(-s * (.66f + .65f * e.fall)).yaw(-s * 1.43f);
         }
         if (b >= base && b < base + 4) {
-          float lower = scientist ? 1.18f : alien ? .84f - swipe : 0;
+          float lower =
+              scientist ? 1.12f - shield * 1.87f - (g.step && s > 0 ? .91f : 0)
+              : alien   ? .66f - swipe * 1.1f + .29f * step
+                        : 0;
+          if (alien)
+            p = pivot[base + 1] +
+                (p - pivot[base + 1]).yaw(s * (.52f - .41f * swipe));
           p = pivot[base + 1] +
               (p - pivot[base + 1])
                   .pitch(-lower + .19f * step + .12f * state.flinch);
@@ -497,12 +538,16 @@ void guard(Guard &e, int index) {
     if ((b == 7 || b == 15) && tile == 8)
       material = index % 2 ? 9 : 0;
     if (alien || scientist) {
+      bool leg = (b >= 10 && b < 14) || b >= 18;
+      bool glove = b == 9 || b == 17;
+      int skin = alien   ? (b == 2             ? 89
+                            : leg && tile == 9 ? 90
+                                               : 88)
+                 : leg   ? 82
+                 : glove ? 83
+                         : 81;
       if (b != 5)
-        tri(points[0], points[1], points[2],
-            alien                            ? 56
-            : b < 10 || (b >= 14 && b <= 17) ? 52
-                                             : 32,
-            alien ? 1.07f : .89f);
+        tri(points[0], points[1], points[2], skin, alien ? 1.18f : 1.04f);
       continue;
     }
     tri(points[0], points[1], points[2], 32 + material,
@@ -530,20 +575,55 @@ void guard(Guard &e, int index) {
           tri(b, c, d, tile, power);
         }
     };
-    orb({0, 1.67, 0}, {size, size * 1.15f, size}, alien ? 56 : 43, 1.12);
-    for (int s : {-1, 1})
-      orb({size * s * .43f, 1.66f, size * .86f},
-          {size * .39f, size * (alien ? .42f : .19f), size * .19f}, 57, .62f);
-    if (scientist) {
-      orb({0, 1.75, 0}, {.13, .079, .129}, 33, 1);
-      orb({0, 1.609, .10}, {.092, .062, .046}, 52, .9f);
-      pipe(world({0, 1.4, 0}), world({0, 1.585, 0}), .078, 33);
+    if (alien) {
+      float blink =
+          1 - .94f * max(0.f, 1 - abs(remainder(clockTime + index, 3.7f)) * 12);
+      orb({0, 1.69, 0}, {size, .246, .19}, 88, 1.12);
+      orb({0, 1.56, .09}, {.12, .106, .12}, 88, 1.04);
+      for (int sign : {-1, 1}) {
+        orb({sign * .091f, 1.677, .156}, {.077f, .092f * blink, .047f}, 91,
+            1.19);
+        orb({sign * .03f, 1.62, .193}, {.007, .01, .01}, 57, .7);
+        orb({sign * .188f, 1.65, .008}, {.033, .063, .038}, 89, 1.1);
+      }
+      orb({0, 1.551, .205}, {.052, .008f + .024f * swipe, .01}, 57, .45);
       region(2);
-      quad(world({-.151, 1.03, .143}),
-           world({.151, 1.03, .143}) - world({-.151, 1.03, .143}), Y * .41f, 58,
-           1.45);
-    } else
-      orb({0, 1.555f, .162f}, {.04, .009, .015}, 57, .5);
+      orb({0, 1.28, .1}, {.162, .168, .069}, 89, 1.35);
+      for (int sign : {-1, 1}) {
+        region(sign < 0 ? 7 : 15);
+        orb({sign * .208f, 1.41, 0}, {.1, .092, .105}, 90, 1.4);
+        region(sign < 0 ? 9 : 17);
+        auto &hand = bones[index][attachment];
+        for (int finger = -1; finger <= 1; finger++) {
+          V root = pivot[attachment] + V{sign * .087f, finger * .028f, 0};
+          V end = root + V{sign * .128f, finger * .019f, .02};
+          pipe(hand.point(root), hand.point(end), .009f, 90);
+          pipe(hand.point(end), hand.point(end + V{sign * .036f, -.025, .024}),
+               .006, 91);
+        }
+      }
+    } else {
+      orb({0, 1.648, 0}, {.133, .157, .128}, 81, 1.09);
+      orb({0, 1.751, 0}, {.129, .088, .13}, 87, 1.08);
+      pipe(world({0, 1.41, 0}), world({0, 1.57, 0}), .088, 87);
+      quad(world({-.108, 1.54, .126}),
+           world({.108, 1.54, .126}) - world({-.108, 1.54, .126}), Y * .215f,
+           84, 1.3);
+      orb({0, 1.58, .141}, {.039, .039, .022}, 85, 1.24);
+      region(2);
+      quad(world({-.168, 1.01, .149}),
+           world({.168, 1.01, .149}) - world({-.168, 1.01, .149}), Y * .428f,
+           80, 1.18);
+      for (int sign : {-1, 1}) {
+        orb({sign * .183f, 1.39, .001}, {.095, .095, .099}, 81, 1.13);
+        region(sign < 0 ? 9 : 17);
+        auto &hand = bones[index][attachment];
+        pipe(hand.point(pivot[attachment]),
+             hand.point(pivot[attachment] + X * (sign * .1f)), .047, 83, 1.4);
+      }
+      region(0);
+      orb({0, .978, 0}, {.187, .129, .134}, 81, 1.18);
+    }
     id = 0;
     return;
   }
@@ -596,12 +676,14 @@ void terminal(V p, bool relay) {
   id = 0;
 }
 #include "cold.hpp"
+#include "fixtures.hpp"
 #include "habitat.hpp"
 #include "steam.hpp"
 #include "targeting.hpp"
 #include "yard.hpp"
 void world() {
   id = 0;
+  annex();
   if (g.level)
     habitat();
   else {
@@ -628,10 +710,20 @@ void world() {
     id = 0;
     for (int s : {-1, 1}) {
       float x = s * 7;
-      quad({x, 0, -1}, Z * 33, Y * 8, 1, 1, 3);
-      quad({x * .998f, 3, -1}, Z * 20, Y * 3, 12, .95, 3);
+      if (s < 0)
+        quad({x, 0, -1}, Z * 33, Y * 8, 1, 1, 3);
+      else {
+        quad({x, 0, -1}, Z * 2, Y * 8, 1, 1, 3);
+        quad({x, 3.5f, 1}, Z * 17, Y * 4.5f, 1, 1, 3);
+        quad({x, 0, 18}, Z * 14, Y * 8, 1, 1, 3);
+      }
+      for (int j = 0; j < 8; j++)
+        glass(j + (s > 0 ? 8 : 0), {x * .998f, 3, -1 + j * 2.5f}, Z * 2.49f,
+              Y * 3);
       quad({x * .995f, 5, 20}, Z * 12, Y * 2, 13, 1, 2);
       for (int z = 0; z <= 32; z += 4) {
+        if (s > 0 && (z == 4 || z == 16))
+          continue;
         box({x * .96f - .16f, 0, float(z)}, {.32, 8, .35}, 0, 1, 2);
         pipe({x * .91f, 0, float(z)}, {x * .91f, 8, float(z)}, .105, 4);
       }
@@ -656,7 +748,7 @@ void world() {
     quad({-7, 8, -1}, X * 14, Z * 33, 7, .7, 3);
     for (int i = 1; i < 32; i += 5) {
       box({-7, 7.4f, float(i)}, {14, .6, .25}, 4, 1, 2);
-      box({-1.5, 7.31f, float(i)}, {3, .09, .38}, 12, 2.6);
+      lamp(54 + i / 5, {-1.5, 7.30f, float(i)}, {3, .09, .38});
     }
     for (int i = 0; i < 5; i++) {
       float x = 3.5f + i % 2 * 1.7f, z = 5 + i * 2.7f;
@@ -747,6 +839,8 @@ void scene() {
   rightAxis = X.yaw(yaw);
   upAxis = Y.pitch(pitch).yaw(yaw);
   world();
+  fixtureLight();
+  drawShards();
   targeting.observe();
   snowfall();
   vapor();
@@ -844,11 +938,12 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHR6", 4);
+  f.write("PHR8", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
 void menu(int n) {
+  pad.stop();
   targeting = {};
   screen = n;
   selection = 0;
@@ -864,13 +959,16 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
+      (string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
+       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
        string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
        string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
                            : header[3] == '4' ? offsetof(State, level)
                            : header[3] == '5' ? offsetof(State, bodies)
+                           : header[3] == '6' ? offsetof(State, fixtures)
+                           : header[3] == '7' ? offsetof(State, evidence)
                                               : sizeof tmp)) {
     if (header[3] == '2') {
       tmp.open = tmp.feed = 1;
@@ -927,6 +1025,9 @@ void fire() {
     return;
   }
   --g.ammo;
+  pad.pulse(g.weapon);
+  g.alarm = 3;
+  g.fear = 1;
   const auto &gun = guns[g.weapon];
   cool = gun.cycle;
   flash = .054f;
@@ -942,6 +1043,17 @@ void fire() {
 float ground(V);
 void impact(Hit hit) {
   auto [object, t, p, n] = hit;
+  if (object >= 300 && object < 364) {
+    int slot = object - 300;
+    if (!g.fixtures[slot]) {
+      g.fixtures[slot] = true;
+      g.breaches[slot] = p;
+      fixtureBurst(p, n, slot >= 54);
+      sound(slot >= 54 ? 350 : 1330, .38f, .81f);
+      announce(slot >= 54 ? "LIGHT OFFLINE" : "BREACH   /   COLD AIR");
+    }
+    return;
+  }
   if (object >= 50 && object < 55) {
     g.leaks[object - 50] = 9;
     sound(1800, .52, .97f);
@@ -954,8 +1066,11 @@ void impact(Hit hit) {
     return;
   }
   if (object >= 100) {
-    if (role((object - 100) / 32) == 2)
+    if (role((object - 100) / 32) == 2) {
+      g.fear = 2;
+      announce("HOLD FIRE   /   LAB CREW");
       return;
+    }
     int index = (object - 100) / 32, joint = (object - 100) % 32;
     auto &e = g.guards[index];
     auto &inj = g.injury[index];
@@ -1023,6 +1138,8 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if (annexCollision(p))
+    return true;
   if (g.level)
     return routeValid(p);
   if (abs(p.x) > 6.34 || blockedDock(p) || p.z > 48 || ground(p) > p.y + .18f)
@@ -1040,6 +1157,8 @@ bool valid(V p) {
 string prompt() {
   if (handTime > 0 || cut > 0 || hacking)
     return "";
+  if (nearPanel() && !used())
+    return string("E   /   ") + room().action;
   int loot = nearbyGun();
   if (loot >= 0)
     return string("E   /   TAKE ") + guns[gunType(loot)].name;
@@ -1098,6 +1217,9 @@ void use() {
 }
 #include "actions.hpp"
 void update(float dt) {
+  scatter(dt);
+  g.fear = max(0.f, g.fear - dt);
+  g.alarm = max(0.f, g.alarm - dt);
   survival(dt);
   if (hacking || cut > 0)
     return;
@@ -1208,7 +1330,7 @@ void update(float dt) {
       continue;
     }
     V d = g.p - e.p;
-    if (abs(d.y) > (g.level ? 3.2f : 1.8f) || d.len() > 14)
+    if (abs(d.y) > (g.level ? 3.2f : 1.8f) || d.len() > (g.alarm > 0 ? 22 : 14))
       continue;
     bool visible = !concealed(g.p + Y * 1.5f, e.p + Y * 1.5f);
     for (int i = 1; i < 20; i++)
@@ -1218,12 +1340,16 @@ void update(float dt) {
       e.phase *= max(0.f, 1 - 4 * dt);
       continue;
     }
+
     if (kind == 1 && d.len() < 9 && e.phase < .001f)
       sound(78, .43f, .53f, -d.unit().dot(X.yaw(g.angle)));
     if (d.len() > (kind == 1 ? 1.1f : 3.f)) {
-      V q = e.p + V{d.x, 0, d.z}.unit() * (dt * (inj.limp    ? .55f
-                                                 : kind == 1 ? 2.75f
-                                                             : 1.3f));
+      V q = e.p + V{d.x, 0, d.z}.unit() *
+                      (dt * (inj.limp    ? .55f
+                             : kind == 1 ? (g.level == 2 && used() ? 1.1f
+                                            : d.len() < 4          ? 3.8f
+                                                                   : 2.5f)
+                                         : 1.3f));
       if (valid(q) && abs(ground(q) - e.p.y) < .08f) {
         e.p = q;
         e.p.y = ground(q);
@@ -1235,6 +1361,7 @@ void update(float dt) {
     if ((e.delay -= dt) <= 0) {
       e.delay = inj.arm ? 2.8f : 1.7f;
       hurt = 1;
+      pad.pulse(3);
       g.hp -= kind == 1 ? 14 : 6;
       sound(110, .18, .66, -d.unit().dot(X.yaw(g.angle)) * .8f);
       if (g.hp <= 0) {
@@ -1285,6 +1412,7 @@ vector<string> choices() {
     return {"MOUSE   /   " + to_string(sensitivity),
             "STICK   /   " + to_string(pad.sensitivity),
             "VOLUME   /   " + to_string(volume),
+            string("VIBRATION  /  ") + (pad.vibration ? "ON" : "OFF"),
             "TOGGLE FULLSCREEN",
             "CONTROLS",
             "BACK"};
@@ -1332,7 +1460,13 @@ void activate() {
     sensitivity = sensitivity % 10 + 1;
   else if (s.starts_with("STICK"))
     pad.sensitivity = pad.sensitivity % 10 + 1;
-  else if (s.starts_with("VOLUME"))
+  else if (s.starts_with("VIBRATION")) {
+    pad.vibration = !pad.vibration;
+    if (!pad.vibration)
+      pad.stop();
+    else
+      pad.pulse(0);
+  } else if (s.starts_with("VOLUME"))
     volume = (volume + 1) % 11;
   else if (s.starts_with("TOGGLE"))
     SDL_SetWindowFullscreen(window,
@@ -1394,6 +1528,26 @@ void overlay() {
       }
       label(57, y, r[i], 1.8, i == selection ? ink : cream);
     }
+    if (screen == 3) {
+      bezel(412, 113, 354, 192);
+      label(430, 136, "FLIGHT 07   /   LAST CONTACT", 1.65, cyan);
+      label(430, 172,
+            g.evidence & 8 ? "KIM   /   I SEE THE FLARE"
+                           : "KIM   /   NO REPLY FROM BASE",
+            1.48);
+      label(430, 201,
+            g.evidence & 4 ? "VALE   /   THE WARD IS STILL"
+                           : "VALE   /   KEEP IT OFF THE SHIP",
+            1.48);
+      label(430, 230,
+            g.evidence & 2 ? "SEN   /   TRAUMA KIT RECOVERED"
+                           : "SEN   /   MED BAY UNTOUCHED",
+            1.48);
+      label(430, 265,
+            (g.evidence & 12) == 12 ? "PILOT   /   CLEARED TO LAND"
+                                    : "PILOT   /   HOLDING OFFSHORE",
+            1.52, amber);
+    }
     if (screen == 2) {
       label(45, 240, "WASD MOVE    SHIFT RUN    SPACE JUMP", 2);
       label(45, 268, "MOUSE AIM / FIRE    R RELOAD    E USE", 2);
@@ -1418,6 +1572,11 @@ void overlay() {
             1.5);
   } else {
     frost();
+    if (inRoom(g.p) && !cut && !hacking && caption > 0) {
+      bezel(178, 85, 444, 61);
+      label(193, 98, room().name, 1.7, amber);
+      label(193, 121, used() ? room().result : room().inscription, 1.48, cream);
+    }
     if (hacking) {
       bezel(195, 96, 410, 122);
       label(216, 116, "LAB 07  /  MIRROR THE SIGNAL", 1.7, cyan);
@@ -1438,7 +1597,11 @@ void overlay() {
       label(98, 230, path[g.level - 1], 2);
     }
     rect(535, 18, 240, 23, ink);
-    label(542, 24, outside(g.p) ? "EXPOSED" : "HEATED", 1.4, cyan);
+    label(542, 24,
+          outside(g.p) ? "EXPOSED"
+          : draft(g.p) ? "DRAFT"
+                       : "HEATED",
+          1.4, cyan);
     rect(630, 25, 135, 7, 0xff304156);
     rect(630, 25, int(135 * g.cold), 7, cream);
     if (g.level && !cut) {
@@ -1522,9 +1685,18 @@ int main(int argc, char **argv) {
   }
   if (test) {
     SDL_Init(SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER);
-    int virtualIndex = SDL_JoystickAttachVirtual(
-        SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX,
-        SDL_CONTROLLER_BUTTON_MAX, 0);
+    static Uint16 motors[2]{};
+    SDL_VirtualJoystickDesc desc{};
+    desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+    desc.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+    desc.naxes = SDL_CONTROLLER_AXIS_MAX;
+    desc.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
+    desc.Rumble = [](void *, Uint16 low, Uint16 high) {
+      motors[0] = low;
+      motors[1] = high;
+      return 0;
+    };
+    int virtualIndex = SDL_JoystickAttachVirtualEx(&desc);
     if (virtualIndex >= 0)
       pad.handle = SDL_GameControllerOpen(virtualIndex);
     if (!pad.handle)
@@ -1539,6 +1711,19 @@ int main(int argc, char **argv) {
     SDL_JoystickUpdate();
     if (pad.move().x < .8f || !pad.shot() || pad.shot())
       return 23;
+    pad.pulse(1);
+    if (motors[0] != 9500)
+      return 92;
+    pad.pulse(3);
+    pad.pulse(0);
+    if (motors[0] != 62500)
+      return 93;
+    pad.stop();
+    pad.vibration = false;
+    pad.pulse(2);
+    if (motors[0] != 0)
+      return 94;
+    pad.vibration = true;
     pad.close();
     SDL_JoystickDetachVirtual(virtualIndex);
     savePath = "test-checkpoint.dat";
@@ -1940,6 +2125,74 @@ int main(int argc, char **argv) {
     for (auto &c : pixels)
       c = SDL_SwapBE32((c << 8) | 255);
     stbi_write_png("roof.png", W, H, 4, pixels, W * 4);
+    g = State{};
+    g.p = {-5, 0, 2};
+    g.angle = -pi / 2;
+    g.look = .86f;
+    scene();
+    record("window.png");
+    if (target.target < 300 || target.target >= 354)
+      return 95;
+    impact(target);
+    if (!draft(g.p))
+      return 96;
+    scene();
+    record("breach.png");
+    g.angle = 0;
+    g.look = atan2(7.30f - 1.57f, 3.f);
+    g.p = {0, 0, 3};
+    scene();
+    if (target.target < 354 || target.target >= 364)
+      return 97;
+    impact(target);
+    saveGame();
+    g = State{};
+    restore();
+    filesystem::remove(savePath);
+    if (!g.fixtures[55])
+      return 98;
+    for (int l = 0; l < 4; l++) {
+      g = State{};
+      g.level = l;
+      g.shutter = 4;
+      g.open = g.feed = 1;
+      for (int i = 0; i < 4; i++)
+        g.guards[i].p = {0, 0, 100};
+      for (float t : {.17f, .83f})
+        for (float x = -.7f; x < 1.3f; x += .05f)
+          if (!valid(local(x, t)))
+            return 100 + l;
+      for (float t = .17f; t < .84f; t += .01f)
+        if (!valid(local(1, t)))
+          return 104 + l;
+      g.p = local(1, .25f);
+      g.angle = atan2(devicePos().x - g.p.x, devicePos().z - g.p.z);
+      g.look = -.16f;
+      caption = 3;
+      noticeTime = handTime = 0;
+      scene();
+      overlay();
+      record(("annex" + to_string(l) + ".png").c_str());
+      g.p = local(room().depth - 1.4f, .48f);
+      if (prompt().empty())
+        return 108 + l;
+      action();
+      if (!used())
+        return 112 + l;
+      if (l == 0 && g.leaks[2] < 14)
+        return 116;
+      if (l == 3) {
+        screen = 3;
+        playing = false;
+        scene();
+        overlay();
+        record("epilogue.png");
+      }
+      restore();
+      if (!used())
+        return 117;
+      filesystem::remove(savePath);
+    }
     return 0;
   }
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER))

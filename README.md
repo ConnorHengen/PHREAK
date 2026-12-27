@@ -33,7 +33,7 @@ Use arrows and Enter or the mouse in menus. WASD moves, Shift runs, Space jumps,
 ## Implementation and limits
 
 * C++20, custom 800×450 CPU triangle rasterizer with SDL Direct3D 11 presentation on Windows and Metal on Mac. The backend is checked at startup. Geometry uses software depth, perspective-correct UVs and a material and entity buffer for aiming. No external game engine.
-* Five 256×256 PNG atlases for Arctic assets, patrol, the loading dock, equipment and industrial materials, the last with sixteen 64×64 cells, plus a 192×96 glyph atlas. The world and weapon use the same material set. The HUD uses atlas glyphs and solid vector bars. Impact marks recycle after 256 hits. Lift marks travel with the platform. Edges can overhang thin surfaces.
+* Seven 256×256 PNG atlases for station props, crew, Arctic assets, patrol, the loading dock, equipment and industrial materials, the last with sixteen 64×64 cells, plus a 192×96 glyph atlas. The world and weapon use the same material set. The HUD uses atlas glyphs and solid vector bars. Impact marks recycle after 256 hits. Lift marks travel with the platform. Edges can overhang thin surfaces.
 * Warden is a T-pose GLB with 22 Mixamo-style joints and rigid single-joint weights. Its PNG reference is relative. Keep joint order and bind axes when editing. Locomotion, aiming and falls are procedural. The first-person player has a weapon and hand representation only.
 * The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. The four short levels use authored collisions and chapter transitions. Both consoles independently track display, keyboard and breaker damage.
 * Optional offline C++ tools regenerate the rig and console font from the project root. The rig tool requires nlohmann json.hpp 3.11.3 on its include path. Prebuilt assets are included.
@@ -72,3 +72,16 @@ The optional rig generator accepts a hands argument to export assets/glove.glb. 
 Hold LT/L2 while facing a visible hostile within 19 degrees and 28 metres. Flick the right stick toward another visible enemy to switch, centering it between flicks. Cyan brackets mark the selected chest. Release LT/L2 to free look. Mouse aim remains manual. Scientists, dead enemies, cover and steam are excluded. Lock selection uses the previous rendered world pass.
 
 A 14-point constrained ragdoll starts from the animated pose on death. Hits transfer directional impulses and bodies collide with the authored collision bounds. PHR6 saves preserve body positions and velocities. Older checkpoints still load, with their existing fallen enemies retaining the old pose.
+
+## Station stories and feedback
+
+Look for lit signs over paired doorways. Each chapter has an optional passage that loops back into the main route. The wall panel in each room is single use and creates a checkpoint. Decisions carry across chapter transitions and affect subsequent conversations and the final radio report.
+
+* Dead Air — Enter Pump 3 along the right-hand wall to vent the tank row. Steam interrupts sight lines.
+* Rift Access — Check the Med Bay on the left after the ice tunnel for a trauma kit.
+* Live Culture — Search the Isolation ward on the right for a control that slows the aliens in this chapter.
+* Whiteout — Find Rescue on the left in the heated station. Contact the pilot to reduce the rate of heat loss.
+
+Shooting marked windowpanes lets freezing air into the immediate area. Shooting ceiling fixtures reduces local illumination. The PHR8 checkpoint stores broken panels and room decisions. Gunfire extends hostile detection range for three seconds. Scientists recoil from gunfire, then gesture after you speak with them.
+
+Options → Vibration toggles SDL controller rumble for this session. Weapon patterns vary by gun. Damage pulses take priority over shooting. Cold damage has a separate short pulse. Availability depends on the controller, driver and connection. Smoke tests use a virtual controller rumble callback. The game remains single-player.
