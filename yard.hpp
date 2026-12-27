@@ -26,7 +26,7 @@ void station(V p, int code, bool active) {
 }
 void yard() {
   if (cam.z < 8) {
-    quad({-7, 0, -22}, X * 14, Z * 21, 25, 1, 4);
+    quad({-7, 0, -22}, X * 14, Z * 21, 48, 1, 4);
     quad({-7, 0, -22}, X * 14, Y * 6, 7, 1, 3);
     for (int side : {-1, 1}) {
       float x = side * 7;
@@ -69,17 +69,4 @@ void yard() {
   id = 0;
   station(gateSwitch, 41, g.open);
   station(feeder, 42, g.feed);
-}
-void weather() {
-  if (cam.z > -1 && cam.z < 36)
-    return;
-  for (int i = 0; i < 460; i++) {
-    int y = (i * 71 + int(clockTime * (220 + i % 190))) % H;
-    int x = (i * 317 + int(clockTime * 75)) % W;
-    for (int j = 0; j < 3 + i % 6 && y + j < H && x + j / 5 < W; j++) {
-      int k = (y + j) * W + x + j / 5;
-      if (depth[k] < .35f)
-        pixels[k] = shade(pixels[k], .77f, .27f);
-    }
-  }
 }

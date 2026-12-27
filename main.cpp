@@ -84,7 +84,16 @@ struct State {
   Injury injury[4]{};
   Stain stains[48]{};
   int stainCount = 0;
+  int level = 0, step = 0, taken = 0;
+  float cold = 0, coldTick = 0;
+  struct Print {
+    V p;
+    float angle, life;
+    int side;
+  } prints[80]{};
+  unsigned footsteps = 0;
 } g;
+#include "polar.hpp"
 struct Point {
   V p;
   float u, v;
@@ -92,6 +101,7 @@ struct Point {
 int id;
 bool playing = false;
 bool viewmodel, marking;
+float printAngle;
 V cameraAxis, rightAxis, upAxis;
 U blurred[65536];
 void raster(Point a, Point b, Point c, int t, float light, V norm) {
@@ -125,10 +135,28 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
             v = (a.v * k + b.v * i + c.v * j) * z;
       int tx = t % 4 * 64 + 2 + int((u - floor(u)) * 60),
           ty = t / 4 * 64 + 2 + int((v - floor(v)) * 60);
-      float intensity = light;
+      float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 32) {
+      if (t >= 64) {
+        auto a = treadMap + 4 * (clamp(int(v * 127), 0, 127) * 128 +
+                                 (t - 64) * 64 + clamp(int(u * 63), 0, 63));
+        if (a[3] >= 127)
+          continue;
+        V n{(a[0] - 128) / 127.f, (a[2] - 128) / 127.f, (a[1] - 128) / 127.f};
+        coverage = clamp(light, 0.f, 1.f);
+        intensity =
+            .54f + .003f * a[3] + .4f * n.yaw(printAngle).dot(V{-.6, .64, .36});
+        color = 0xffa5bfd6;
+      } else if (t >= 48) {
+        color =
+            arctic[((t - 48) / 4 * 64 + 1 + int((v - floor(v)) * 62)) * 256 +
+                   (t - 48) % 4 * 64 + 1 + int((u - floor(u)) * 62)];
+        if (t == 48)
+          intensity = .99f;
+        if (t == 63)
+          intensity *= 1.6f;
+      } else if (t >= 32) {
         int sx = (t - 32) % 4 * 64 + 1 + int((u - floor(u)) * 62);
         int sy = (t - 32) / 4 * 64 + 1 + int((v - floor(v)) * 62);
         color = patrol[sy * 256 + sx];
@@ -157,7 +185,7 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
         V world = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
                          upAxis * ((225 - y) / lens)) *
                             z;
-        if (world.z < 32) {
+        if (!g.level && world.z < 32) {
           float pool = abs(remainder(world.z - 1, 5.f));
           float edge = max(0.f, 1 - abs(world.x) * .145f);
           intensity *=
@@ -173,11 +201,19 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
             intensity *= min(1.f, .36f + delta.dot(delta) * 1.8f);
           }
       }
-      if (g.lamp && !viewmodel) {
+      if (g.level && !viewmodel && !outside(cam) && t != 63 && t != 16) {
+        intensity *= .46f + .32f * abs(sin((cam.z + z * cameraAxis.z) * .24f));
+      }
+      if (t == 56) {
+        color = rgb((color >> 16 & 255) * .58f, (color >> 8 & 255) * 1.12f,
+                    (color & 255) * .72f);
+      }
+      if (g.lamp && !viewmodel && t < 64) {
         float cone =
             max(0.f, 1.f - ((x - 400) * (x - 400) + (y - 225) * (y - 225)) /
                                (lens * lens * .17f));
-        intensity += cone * cone * 2.4f / (1 + .025f * z * z);
+        intensity +=
+            cone * cone * (g.level ? .37f : 1.7f) / (1 + .025f * z * z);
       }
       if (id >= 100) {
         int enemy = (id - 100) / 32, bone = (id - 100) % 32;
@@ -204,8 +240,21 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
           }
         }
       }
-      float fog = min(.96f, z * z * .00038f);
-      pixels[index] = shade(color, intensity * (1 - fog), fog);
+      float fog =
+          min(.96f, z * z *
+                        (g.level && outside(cam) ? .00062f * (g.level + 1)
+                                                 : .00038f));
+      U src = shade(color, intensity * (1 - fog), fog);
+      if (t >= 64) {
+        U old = pixels[index];
+        auto mix = [&](int shift) {
+          return ((src >> shift) & 255) * coverage +
+                 ((old >> shift) & 255) * (1 - coverage);
+        };
+        pixels[index] = rgb(mix(16), mix(8), mix(0));
+        continue;
+      }
+      pixels[index] = src;
       depth[index] = w;
       ids[index] = id;
       mats[index] = t;
@@ -272,8 +321,20 @@ struct Vertex {
 vector<Vertex> mesh;
 V pivot[22];
 unsigned char *glyphs;
+#include "gloves.hpp"
 bool load() {
   int w, h, n;
+  if (!readGlove())
+    return false;
+  treadMap = stbi_load("assets/tread.png", &w, &h, &n, 4);
+  if (!treadMap || w != 128 || h != 128)
+    return false;
+  auto ice = stbi_load("assets/arctic.png", &w, &h, &n, 3);
+  if (!ice || w != 256 || h != 256)
+    return false;
+  for (int i = 0; i < 65536; i++)
+    arctic[i] = rgb(ice[i * 3], ice[i * 3 + 1], ice[i * 3 + 2]);
+  stbi_image_free(ice);
   auto suit = stbi_load("assets/patrol.png", &w, &h, &n, 3);
   if (!suit || w != 256 || h != 256)
     return false;
@@ -349,9 +410,13 @@ bool load() {
 }
 void guard(Guard &e, int index) {
   auto &state = g.injury[index];
+  bool alien = role(index) == 1, scientist = role(index) == 2;
+  float breath = sin(clockTime * 3 + index) * .009f * (1 - e.fall);
+  float swipe = alien ? clamp((e.delay - 1.18f) * 3, 0.f, 1.f) : 0;
   if (e.hp > 0)
     state.facing = atan2(cam.x - e.p.x, cam.z - e.p.z);
   auto world = [&](V p) {
+    p.y += breath * max(0.f, p.y - .8f);
     p.y += .022f * abs(sin(e.phase));
     p.z -= state.flinch * .1f * max(0.f, p.y - .9f);
     return e.p + p.pitch(e.fall * 1.50f).yaw(state.facing) +
@@ -379,6 +444,12 @@ void guard(Guard &e, int index) {
         else
           p = origin +
               (p - origin).roll(-s * (.66f + .65f * e.fall)).yaw(-s * 1.43f);
+      }
+      if (b >= base && b < base + 4) {
+        float lower = scientist ? 1.18f : alien ? .84f - swipe : 0;
+        p = pivot[base + 1] +
+            (p - pivot[base + 1])
+                .pitch(-lower + .19f * step + .12f * state.flinch);
       }
       return world(p);
     };
@@ -409,6 +480,15 @@ void guard(Guard &e, int index) {
       material = 8;
     if ((b == 7 || b == 15) && tile == 8)
       material = index % 2 ? 9 : 0;
+    if (alien || scientist) {
+      if (b != 5)
+        tri(points[0], points[1], points[2],
+            alien                            ? 56
+            : b < 10 || (b >= 14 && b <= 17) ? 52
+                                             : 32,
+            alien ? 1.07f : .89f);
+      continue;
+    }
     tri(points[0], points[1], points[2], 32 + material,
         tile == 12 ? 2.1f : 1.55f);
   }
@@ -416,6 +496,41 @@ void guard(Guard &e, int index) {
     quad(world(p), world(p + X * w) - world(p), world(p + Y * h) - world(p),
          32 + m, 1.35f);
   };
+  if (alien || scientist) {
+    region(5);
+    float size = alien ? .21f : .119f;
+    auto orb = [&](V c, V radii, int tile, float power) {
+      auto vertex = [&](int j, int i) {
+        float a = i * pi / 6, b = (j - 4) * pi / 8;
+        return Point{world(c + V{cos(a) * cos(b) * radii.x, sin(b) * radii.y,
+                                 sin(a) * cos(b) * radii.z}),
+                     i / 12.f, j / 8.f};
+      };
+      for (int i = 0; i < 12; i++)
+        for (int j = 0; j < 8; j++) {
+          auto a = vertex(j, i), b = vertex(j, i + 1), c = vertex(j + 1, i),
+               d = vertex(j + 1, i + 1);
+          tri(a, b, c, tile, power);
+          tri(b, c, d, tile, power);
+        }
+    };
+    orb({0, 1.67, 0}, {size, size * 1.15f, size}, alien ? 56 : 43, 1.12);
+    for (int s : {-1, 1})
+      orb({size * s * .43f, 1.66f, size * .86f},
+          {size * .39f, size * (alien ? .42f : .19f), size * .19f}, 57, .62f);
+    if (scientist) {
+      orb({0, 1.75, 0}, {.13, .079, .129}, 33, 1);
+      orb({0, 1.609, .10}, {.092, .062, .046}, 52, .9f);
+      pipe(world({0, 1.4, 0}), world({0, 1.585, 0}), .078, 33);
+      region(2);
+      quad(world({-.151, 1.03, .143}),
+           world({.151, 1.03, .143}) - world({-.151, 1.03, .143}), Y * .41f, 58,
+           1.45);
+    } else
+      orb({0, 1.555f, .162f}, {.04, .009, .015}, 57, .5);
+    id = 0;
+    return;
+  }
   region(2);
   face({-.145, 1.09, .129}, .29, .29, 8);
   region(0);
@@ -436,10 +551,17 @@ void guard(Guard &e, int index) {
     quad(basis.point({x - .059f, .447, .099}), basis.x * .118f, basis.y * .132f,
          33, 1.4f);
   }
+  if (e.hp <= 0) {
+    id = 0;
+    return;
+  }
   region(9);
   if (e.hp > 0 && e.delay > 1.59f)
     pipe(world({0, 1.30f, .86f}), world({0, 1.30f, 1.02f}), .093f, 12, 3);
-  pipe(world({0, 1.30f, .45f}), world({0, 1.30f, .86f}), .043f, 42);
+  pipe(world({0, 1.30f, .45f}),
+       world({0, 1.30f, gunType(index) == 0 ? .68f : .86f}), .043f, 42);
+  if (gunType(index) == 2)
+    pipe(world({0, 1.23f, .45f}), world({0, 1.23f, .86f}), .036f, 43);
   pipe(world({0, 1.26f, .57f}), world({0, 1.08f, .61f}), .037f, 33);
   id = 0;
 }
@@ -457,104 +579,113 @@ void terminal(V p, bool relay) {
   }
   id = 0;
 }
+#include "cold.hpp"
+#include "habitat.hpp"
 #include "steam.hpp"
 #include "yard.hpp"
 void world() {
   id = 0;
-  box({-7, -.35, -1}, {14, .35, 21}, 3, 1, 2);
-  quad({-6, 0, 8}, {6, 0, 0}, {0, 3, 12}, 5, 1.3, 2);
-  for (float x : {-6.f, -.16f}) {
-    quad({x, 0, 8}, X * .16, {0, 3, 12}, 6, 1, .8);
-    pipe({x, .92, 8}, {x, 3.92, 20}, .045, 4);
-    for (int i = 0; i <= 6; i++)
-      pipe({x, i * .5f, 8.f + i * 2}, {x, i * .5f + .92f, 8.f + i * 2}, .035,
-           4);
-  }
-  box({-7, 0, 20}, {14, 3, 12}, 1, 1, 3);
-  quad({-7, 3.005, 20}, X * 14, Z * 12, 3, 1.1, 2);
-  box({-7, 0, 36}, {14, 7, 13}, 2, 1, 3);
-  quad({-7, 7.005, 36}, X * 14, Z * 13, 3, 1, 2);
-  id = 30;
-  box({-2, g.lift - .32f, 32}, {4, .32, 4}, 5, 1.5, 2);
-  for (float x : {-2.f, 1.9f}) {
-    pipe({x, g.lift + 1, 32}, {x, g.lift + 1, 36}, .06, 6);
-    for (int z : {32, 34, 36})
-      pipe({x, g.lift, float(z)}, {x, g.lift + 1, float(z)}, .045, 6);
-  }
-  id = 0;
-  for (int s : {-1, 1}) {
-    float x = s * 7;
-    quad({x, 0, -1}, Z * 33, Y * 8, 1, 1, 3);
-    quad({x * .998f, 3, -1}, Z * 20, Y * 3, 12, .95, 3);
-    quad({x * .995f, 5, 20}, Z * 12, Y * 2, 13, 1, 2);
-    for (int z = 0; z <= 32; z += 4) {
-      box({x * .96f - .16f, 0, float(z)}, {.32, 8, .35}, 0, 1, 2);
-      pipe({x * .91f, 0, float(z)}, {x * .91f, 8, float(z)}, .105, 4);
+  if (g.level)
+    habitat();
+  else {
+    box({-7, -.35, -1}, {14, .35, 21}, 3, 1, 2);
+    quad({-6, 0, 8}, {6, 0, 0}, {0, 3, 12}, 5, 1.3, 2);
+    for (float x : {-6.f, -.16f}) {
+      quad({x, 0, 8}, X * .16, {0, 3, 12}, 6, 1, .8);
+      pipe({x, .92, 8}, {x, 3.92, 20}, .045, 4);
+      for (int i = 0; i <= 6; i++)
+        pipe({x, i * .5f, 8.f + i * 2}, {x, i * .5f + .92f, 8.f + i * 2}, .035,
+             4);
     }
-    for (int i = 0; i < 3; i++)
-      pipe({x * .83f, 7 - i * .38f, 0}, {x * .83f, 7 - i * .38f, 32}, .145, 4);
-    box({s < 0 ? -7.f : 2.f, 0, 32}, {5, 10, 4}, 7, .9, 3);
-    pipe({s * 1.98f, 3, 34}, {s * 1.98f, 12, 34}, .12, 4);
-    pipe({s * 6.7f, 8, 36}, {s * 6.7f, 8, 48}, .06, 4);
-    for (int z = 36; z <= 48; z += 2)
-      pipe({s * 6.7f, 7, float(z)}, {s * 6.7f, 8, float(z)}, .045, 4);
-    for (int i = 0; i < 8; i++) {
-      float f = 10 + (i * 13 % 7);
-      box({s * 19.f, -2, 20.f + i * 5}, {6, f, 5}, 2, 1, 3);
-      quad({s < 0 ? -12.99f : 18.99f, 5, 20.f + i * 5}, Z * 5, Y * (f - 8), 13,
-           1, 2);
-      pipe({s * 11.f, 0, 23.f + i * 7}, {s * 11.f, f + 6, 23.f + i * 7}, .82,
-           2);
+    box({-7, 0, 20}, {14, 3, 12}, 1, 1, 3);
+    quad({-7, 3.005, 20}, X * 14, Z * 12, 3, 1.1, 2);
+    box({-7, 0, 36}, {14, 7, 13}, 2, 1, 3);
+    quad({-7, 7.005, 36}, X * 14, Z * 13, 48, 1, 2);
+    id = 30;
+    box({-2, g.lift - .32f, 32}, {4, .32, 4}, 5, 1.5, 2);
+    for (float x : {-2.f, 1.9f}) {
+      pipe({x, g.lift + 1, 32}, {x, g.lift + 1, 36}, .06, 6);
+      for (int z : {32, 34, 36})
+        pipe({x, g.lift, float(z)}, {x, g.lift + 1, float(z)}, .045, 6);
     }
-  }
-  yard();
-  quad({-7, 8, -1}, X * 14, Z * 33, 7, .7, 3);
-  for (int i = 1; i < 32; i += 5) {
-    box({-7, 7.4f, float(i)}, {14, .6, .25}, 4, 1, 2);
-    box({-1.5, 7.31f, float(i)}, {3, .09, .38}, 12, 2.6);
-  }
-  for (int i = 0; i < 5; i++) {
-    float x = 3.5f + i % 2 * 1.7f, z = 5 + i * 2.7f;
-    id = 50 + i;
-    pipe({x, 0, z}, {x, 4, z}, .76, 7);
-    for (float h : {.2f, 2.f, 3.7f})
-      pipe({x, h, z}, {x, h + .12f, z}, .79, 6);
-    pipe({x, 4, z}, {x, 8, z}, .2, 4);
     id = 0;
-  }
-  for (int i = 0; i < 9; i++) {
-    float x = -22.f + i * 5;
-    box({x, 0, 54}, {5, 12.f + i % 4, 6}, 2, 1, 3);
-    quad({x, 8, 53.99}, X * 5, Y * 4, 13, 1, 2);
-  }
-  for (float x : {-4.f, 4.f}) {
-    pipe({x, 7, 46}, {x, 19, 46}, .15, 4);
-    for (int i = 0; i < 7; i++)
-      pipe({x - 1, 13.f + i * .8f, 46}, {x + 1, 13.f + i * .8f, 46}, .06, 9);
-  }
-  // The relay feeds two exhaust fans above the lift bay.
-  for (float side : {-1.f, 1.f}) {
-    V hub{side * 4.f, 6.2f, 31.84f};
-    pipe(hub, hub + Z * .13f, 1.1f, 9, .48f);
-    for (int i = 0; i < 6; i++) {
-      float angle = i * pi / 3 + (g.stage ? clockTime * side * 3 : 0);
-      V blade = X.roll(angle), edge = Y.roll(angle);
-      quad(hub - Z * .02f - edge * .14f, blade * 1.02f, edge * .28f, 7, 1.7f);
-    }
-    pipe(hub - Z * .12f, hub, .23f, 4);
-    box(hub + V{-.35, -1.38, 0}, {.7, .12, .1}, g.stage ? 15 : 12, 2);
-  }
-  terminal(panel, true);
-  terminal(exitPort, false);
-  for (int i = 0; i < 5; i++)
-    if (!(g.loot >> i & 1)) {
-      V p = items[i] + Y * (.28f + .06f * sin(clockTime * 3));
-      box(p - V{.26, 0, .15}, {.52, .32, .3}, i % 2 ? 11 : 6, 1.6);
-      if (i % 2) {
-        quad(p + V{-.14, .11, -.16}, X * .28, Y * .09, 12, 2);
-        quad(p + V{-.045, .02, -.161}, X * .09, Y * .28, 12, 2);
+    for (int s : {-1, 1}) {
+      float x = s * 7;
+      quad({x, 0, -1}, Z * 33, Y * 8, 1, 1, 3);
+      quad({x * .998f, 3, -1}, Z * 20, Y * 3, 12, .95, 3);
+      quad({x * .995f, 5, 20}, Z * 12, Y * 2, 13, 1, 2);
+      for (int z = 0; z <= 32; z += 4) {
+        box({x * .96f - .16f, 0, float(z)}, {.32, 8, .35}, 0, 1, 2);
+        pipe({x * .91f, 0, float(z)}, {x * .91f, 8, float(z)}, .105, 4);
+      }
+      for (int i = 0; i < 3; i++)
+        pipe({x * .83f, 7 - i * .38f, 0}, {x * .83f, 7 - i * .38f, 32}, .145,
+             4);
+      box({s < 0 ? -7.f : 2.f, 0, 32}, {5, 10, 4}, 7, .9, 3);
+      pipe({s * 1.98f, 3, 34}, {s * 1.98f, 12, 34}, .12, 4);
+      pipe({s * 6.7f, 8, 36}, {s * 6.7f, 8, 48}, .06, 4);
+      for (int z = 36; z <= 48; z += 2)
+        pipe({s * 6.7f, 7, float(z)}, {s * 6.7f, 8, float(z)}, .045, 4);
+      for (int i = 0; i < 8; i++) {
+        float f = 10 + (i * 13 % 7);
+        box({s * 19.f, -2, 20.f + i * 5}, {6, f, 5}, 2, 1, 3);
+        quad({s < 0 ? -12.99f : 18.99f, 5, 20.f + i * 5}, Z * 5, Y * (f - 8),
+             13, 1, 2);
+        pipe({s * 11.f, 0, 23.f + i * 7}, {s * 11.f, f + 6, 23.f + i * 7}, .82,
+             2);
       }
     }
+    yard();
+    quad({-7, 8, -1}, X * 14, Z * 33, 7, .7, 3);
+    for (int i = 1; i < 32; i += 5) {
+      box({-7, 7.4f, float(i)}, {14, .6, .25}, 4, 1, 2);
+      box({-1.5, 7.31f, float(i)}, {3, .09, .38}, 12, 2.6);
+    }
+    for (int i = 0; i < 5; i++) {
+      float x = 3.5f + i % 2 * 1.7f, z = 5 + i * 2.7f;
+      id = 50 + i;
+      pipe({x, 0, z}, {x, 4, z}, .76, 7);
+      for (float h : {.2f, 2.f, 3.7f})
+        pipe({x, h, z}, {x, h + .12f, z}, .79, 6);
+      pipe({x, 4, z}, {x, 8, z}, .2, 4);
+      id = 0;
+    }
+    for (int i = 0; i < 9; i++) {
+      float x = -22.f + i * 5;
+      box({x, 0, 54}, {5, 12.f + i % 4, 6}, 2, 1, 3);
+      quad({x, 8, 53.99}, X * 5, Y * 4, 13, 1, 2);
+    }
+    for (float x : {-4.f, 4.f}) {
+      pipe({x, 7, 46}, {x, 19, 46}, .15, 4);
+      for (int i = 0; i < 7; i++)
+        pipe({x - 1, 13.f + i * .8f, 46}, {x + 1, 13.f + i * .8f, 46}, .06, 9);
+    }
+    // The relay feeds two exhaust fans above the lift bay.
+    for (float side : {-1.f, 1.f}) {
+      V hub{side * 4.f, 6.2f, 31.84f};
+      pipe(hub, hub + Z * .13f, 1.1f, 9, .48f);
+      for (int i = 0; i < 6; i++) {
+        float angle = i * pi / 3 + (g.stage ? clockTime * side * 3 : 0);
+        V blade = X.roll(angle), edge = Y.roll(angle);
+        quad(hub - Z * .02f - edge * .14f, blade * 1.02f, edge * .28f, 7, 1.7f);
+      }
+      pipe(hub - Z * .12f, hub, .23f, 4);
+      box(hub + V{-.35, -1.38, 0}, {.7, .12, .1}, g.stage ? 15 : 12, 2);
+    }
+    terminal(panel, true);
+    terminal(exitPort, false);
+    for (int i = 0; i < 5; i++)
+      if (!(g.loot >> i & 1)) {
+        V p = items[i] + Y * (.28f + .06f * sin(clockTime * 3));
+        box(p - V{.26, 0, .15}, {.52, .32, .3}, i % 2 ? 11 : 6, 1.6);
+        if (i % 2) {
+          quad(p + V{-.14, .11, -.16}, X * .28, Y * .09, 12, 2);
+          quad(p + V{-.045, .02, -.161}, X * .09, Y * .28, 12, 2);
+        }
+      }
+  }
+  tracks();
+  weaponDrops();
   for (int i = 0; i < 4; i++)
     guard(g.guards[i], i);
   for (auto &st : g.stains)
@@ -599,7 +730,7 @@ void scene() {
   rightAxis = X.yaw(yaw);
   upAxis = Y.pitch(pitch).yaw(yaw);
   world();
-  weather();
+  snowfall();
   vapor();
   particles();
   auto &gun = guns[g.weapon];
@@ -628,8 +759,11 @@ void scene() {
           .025f * kick,
       .39f - .055f * kick};
   p.y -= drawTime * .62f + (g.weapon == 1 ? .032f * zoom : 0);
-  pipe(p + V{.07, -.2, -.22}, p + V{0, -.075, -.015}, .062, 8);
-  pipe(p + V{.02, -.12, -.09}, p + V{0, -.042, 0}, .063, 10);
+  gloves(p, reloadTime);
+  if (handTime > 0) {
+    viewmodel = false;
+    return;
+  }
   box(p + V{-.035, -.14, 0}, {.07, .14, .074}, 9);
   if (g.weapon == 2) {
     for (int sign : {-1, 1}) {
@@ -692,7 +826,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHR4", 4);
+  f.write("PHR5", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -711,10 +845,11 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
-       string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
+       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
+                           : header[3] == '4' ? offsetof(State, level)
                                               : sizeof tmp)) {
     if (header[3] == '2') {
       tmp.open = tmp.feed = 1;
@@ -722,10 +857,14 @@ void restore() {
     }
     if (tmp.weapon < 0 || tmp.weapon >= 3)
       return;
-    if (header[3] != '4') {
+    if (header[3] < '4') {
       tmp.loaded[0] = tmp.ammo;
       tmp.stock[0] = tmp.reserve;
     }
+    if (tmp.level < 0 || tmp.level > 3 || tmp.step < 0 || tmp.step > 2)
+      return;
+    hacking = false;
+    handTime = cut = 0;
     g = tmp;
     for (auto &d : drops)
       d = {};
@@ -793,6 +932,8 @@ void impact(Hit hit) {
     return;
   }
   if (object >= 100) {
+    if (role((object - 100) / 32) == 2)
+      return;
     int index = (object - 100) / 32, joint = (object - 100) % 32;
     auto &e = g.guards[index];
     auto &inj = g.injury[index];
@@ -842,6 +983,8 @@ void impact(Hit hit) {
 }
 bool nearLift(V p) { return p.z >= 32 && p.z <= 36 && abs(p.x) < 1.8; }
 float ground(V p) {
+  if (g.level)
+    return section(p.z).y;
   if (p.z >= 36)
     return 7;
   if (p.z >= 32)
@@ -853,6 +996,8 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if (g.level)
+    return routeValid(p);
   if (abs(p.x) > 6.34 || blockedDock(p) || p.z > 48 || ground(p) > p.y + .18f)
     return false;
   if (p.z >= 32 && p.z < 36 && abs(p.x) > 1.72)
@@ -866,6 +1011,19 @@ bool valid(V p) {
   return true;
 }
 string prompt() {
+  if (handTime > 0 || cut > 0 || hacking)
+    return "";
+  int loot = nearbyGun();
+  if (loot >= 0)
+    return string("E   /   TAKE ") + guns[gunType(loot)].name;
+  if (g.level) {
+    if ((g.p - goal()).len() > 2.4f)
+      return "";
+    return !g.step       ? "E   /   TALK"
+           : g.step == 1 ? "E   /   INJECT CODE"
+                         : "E   /   LINK";
+  }
+
   if (!g.open && (g.p - gateSwitch).len() < 2)
     return g.broken & 1 ? "E   /   CRANK SHUTTER" : "E   /   OPEN BAY 07";
   if (!g.feed && (g.p - feeder).len() < 2)
@@ -880,6 +1038,7 @@ string prompt() {
     return g.damage & 56 ? "E   /   PATCH SIGNAL" : "E   /   TRANSMIT";
   return "";
 }
+void enterLevel(int);
 void use() {
   if (prompt().empty())
     return;
@@ -907,12 +1066,14 @@ void use() {
     g.stage = 2;
     sound(95, .5, .18);
   } else {
-    g.stage = 4;
-    session = false;
-    menu(3);
+    enterLevel(1);
   }
 }
+#include "actions.hpp"
 void update(float dt) {
+  survival(dt);
+  if (hacking || cut > 0)
+    return;
   drawTime = max(0.f, drawTime - dt);
   jumpBuffer = max(0.f, jumpBuffer - dt);
   for (auto &d : drops)
@@ -968,8 +1129,16 @@ void update(float dt) {
     g.vy = 0;
     float prev = bob;
     bob += motion.len() * 3;
-    if (int(prev / pi) != int(bob / pi))
-      sound(89, .08, .32);
+    if (int(prev / pi) != int(bob / pi)) {
+      bool snow = outside(g.p);
+      sound(snow ? 168 : 89, .1, snow ? .89f : .32f);
+      if (snow) {
+        int foot = g.footsteps % 2;
+        V pos = g.p + X.yaw(g.angle) * (foot ? .108f : -.108f);
+        pos.y = ground(pos) + .021f;
+        g.prints[g.footsteps++ % 80] = {pos, g.angle, 1, foot};
+      }
+    }
     if (jumpBuffer > 0 && g.stage != 2) {
       g.vy = 6.35f;
       jumpBuffer = 0;
@@ -978,7 +1147,7 @@ void update(float dt) {
     }
   }
   for (int i = 0; i < 5; i++)
-    if (!(g.loot >> i & 1) && (items[i] - g.p).len() < 1) {
+    if (!g.level && !(g.loot >> i & 1) && (items[i] - g.p).len() < 1) {
       if (i % 2) {
         if (g.hp >= 100)
           continue;
@@ -988,6 +1157,8 @@ void update(float dt) {
         g.reserve += guns[g.weapon].capacity * 3 / 2;
         announce("AMMO   /   " + string(guns[g.weapon].name));
       }
+      typing = false;
+      handTime = .36f;
       g.loot |= 1 << i;
     }
   for (auto &e : g.guards) {
@@ -997,27 +1168,40 @@ void update(float dt) {
       e.fall = min(1.f, e.fall + dt * 2.7f);
       continue;
     }
+    int kind = role(&e - g.guards);
+    if (kind == 2) {
+      e.phase = clockTime * .9f;
+      continue;
+    }
     V d = g.p - e.p;
-    if (abs(d.y) > 1.8 || d.len() > 14)
+    if (abs(d.y) > (g.level ? 3.2f : 1.8f) || d.len() > 14)
       continue;
     bool visible = !concealed(g.p + Y * 1.5f, e.p + Y * 1.5f);
     for (int i = 1; i < 20; i++)
       if (!valid(e.p + d * (i * .05f)))
         visible = false;
-    if (!visible)
+    if (!visible) {
+      e.phase *= max(0.f, 1 - 4 * dt);
       continue;
-    if (d.len() > 3) {
-      V q = e.p + V{d.x, 0, d.z}.unit() * (dt * (inj.limp ? .55f : 1.3f));
+    }
+    if (kind == 1 && d.len() < 9 && e.phase < .001f)
+      sound(78, .43f, .53f, -d.unit().dot(X.yaw(g.angle)));
+    if (d.len() > (kind == 1 ? 1.1f : 3.f)) {
+      V q = e.p + V{d.x, 0, d.z}.unit() * (dt * (inj.limp    ? .55f
+                                                 : kind == 1 ? 2.75f
+                                                             : 1.3f));
       if (valid(q) && abs(ground(q) - e.p.y) < .08f) {
         e.p = q;
         e.p.y = ground(q);
-        e.phase += dt * 6;
+        e.phase += dt * (kind == 1 ? 10 : 6);
       }
     }
+    if (kind == 1 && d.len() > 1.65f)
+      continue;
     if ((e.delay -= dt) <= 0) {
       e.delay = inj.arm ? 2.8f : 1.7f;
       hurt = 1;
-      g.hp -= 6;
+      g.hp -= kind == 1 ? 14 : 6;
       sound(110, .18, .66, -d.unit().dot(X.yaw(g.angle)) * .8f);
       if (g.hp <= 0) {
         session = false;
@@ -1094,13 +1278,15 @@ void activate() {
     g = State{};
     for (auto &d : drops)
       d = {};
+    hacking = false;
+    handTime = cut = 0;
     jumpBuffer = drawTime = 0;
     crouch = false;
     zoom = 0;
     kick = cool = reloadTime = flash = hurt = 0;
     resume();
     saveGame();
-    announce("INCOMING   /   RECONNECT THE UPLINK");
+    announce("HACK THE POLAR RESEARCH NET");
   } else if (s == "OPTIONS")
     menu(1);
   else if (s == "QUIT")
@@ -1129,6 +1315,7 @@ void bezel(int x, int y, int w, int h) {
   rect(x + 6, y + 6, w - 12, h - 12, ink);
   rect(x + 12, y + 4, w / 3, 2, cyan);
 }
+#include "glyph.hpp"
 void overlay() {
   if (!playing) {
     for (int j = 0; j < H; j++)
@@ -1147,7 +1334,7 @@ void overlay() {
     }
     rect(44, 42, 80, 4, cyan);
     rect(128, 42, 220, 1, cream);
-    label(46, 56, "01   /   NORTH COAST EXCHANGE", 1.5, cyan);
+    label(46, 56, "01   /   ARCTIC LAB 07", 1.5, cyan);
     for (int y = 0; y < 64; y++)
       for (int x = 0; x < 256; x++)
         if (title[y * 256 + x] > 75) {
@@ -1176,16 +1363,61 @@ void overlay() {
       label(45, 240, "WASD MOVE    SHIFT RUN    SPACE JUMP", 2);
       label(45, 268, "MOUSE AIM / FIRE    R RELOAD    E USE", 2);
       label(45, 296, "F LIGHT    F5 SAVE    F9 LOAD    ESC PAUSE", 2);
-      label(45, 320, "A USE   X RELOAD   Y JUMP   B CROUCH   LT AIM   RT FIRE",
-            1.5);
+      for (int i = 0; i < 4; i++) {
+        icon(55 + i * 140, 323, i, playstation());
+        label(74 + i * 140, 318,
+              array<string, 4>{"JUMP", "CROUCH", "RELOAD", "USE"}[i], 1.5);
+      }
       label(45, 342, "1-3 / WHEEL / BUMPERS   SWITCH WEAPON", 1.5);
       label(45, 369, "PHREAK   /   SDL2   +   STB   +   CGLTF", 1.7, cyan);
     }
-    label(46, 416,
-          pad.active ? "D-PAD  SELECT      A  CONNECT     B  BACK"
-                     : "[ UP / DOWN ] SELECT       [ ENTER ] CONNECT",
-          1.5);
+    if (pad.active) {
+      icon(60, 418, 0, playstation());
+      label(80, 413, "CONNECT", 1.5);
+      icon(196, 418, 1, playstation());
+      label(215, 413, "BACK", 1.5);
+    } else
+      label(46, 416,
+            pad.active ? "D-PAD  SELECT      A  CONNECT     B  BACK"
+                       : "[ UP / DOWN ] SELECT       [ ENTER ] CONNECT",
+            1.5);
   } else {
+    frost();
+    if (hacking) {
+      bezel(195, 96, 410, 122);
+      label(216, 116, "LAB 07  /  MIRROR THE SIGNAL", 1.7, cyan);
+      for (int i = 0; i < codeLength(); i++) {
+        label(230 + 57 * i, 151, codeBit(i) ? "UP" : "DN", 2,
+              i < hackIndex    ? cyan
+              : i == hackIndex ? amber
+                               : cream);
+      }
+      label(214, 189, "ARROWS / D-PAD     MATCH IN ORDER", 1.55);
+    }
+    if (cut > 0) {
+      bezel(66, 162, 668, 116);
+      label(98, 185, mission().name, 2.4, cyan);
+      const char *path[] = {"ROOF HATCH   >   SERVICE RIFT",
+                            "BORE LIFT   >   ISOLATION LAB",
+                            "AIRLOCK   >   RESCUE ARRAY"};
+      label(98, 230, path[g.level - 1], 2);
+    }
+    rect(535, 18, 240, 23, ink);
+    label(542, 24, outside(g.p) ? "EXPOSED" : "HEATED", 1.4, cyan);
+    rect(630, 25, 135, 7, 0xff304156);
+    rect(630, 25, int(135 * g.cold), 7, cream);
+    if (g.level && !cut) {
+      V delta = goal() - g.p;
+      float bearing = remainder(atan2(delta.x, delta.z) - g.angle, 2 * pi);
+      label(22, 52,
+            string(mission().name) + "   " + to_string(int(delta.len())) + " M",
+            1.45, cyan);
+      label(390 + clamp(int(140 * bearing), -300, 300), 70,
+            bearing < -.08f  ? "<<"
+            : bearing > .08f ? ">>"
+                             : "V",
+            2, amber);
+    }
     if (hurt > 0) {
       rect(0, 0, W, 6, 0xffdb5432);
       rect(0, H - 6, W, 6, 0xffdb5432);
@@ -1200,7 +1432,8 @@ void overlay() {
     rect(18, 18, 382, 24, ink);
     rect(18, 18, 5, 24, amber);
     label(32, 25,
-          !g.open   ? "BAY 07   /   PANEL LEFT OF SHUTTER"
+          g.level   ? mission().task[g.step]
+          : !g.open ? "BAY 07   /   PANEL LEFT OF SHUTTER"
           : !g.feed ? "FEED   /   END OF RIGHT TANK ROW"
                     : objectives[g.stage],
           1.5, cream);
@@ -1212,12 +1445,20 @@ void overlay() {
     label(632, 401, to_string(g.ammo) + " / " + to_string(g.reserve), 2.7,
           amber);
     auto hint = prompt();
-    if (pad.active && !hint.empty())
-      hint[0] = 'A';
+    if (pad.active && !hint.empty() && !reloadTime) {
+      icon(302, 316, 3, playstation());
+      hint[0] = ' ';
+    }
+    if (pad.active && !g.level && !g.open) {
+      icon(40, 78, 0, playstation());
+      label(60, 72, "JUMP", 1.5);
+      icon(132, 78, 3, playstation());
+      label(152, 72, "USE", 1.5);
+    }
     label(300, 310, reloadTime ? "RELOADING" : hint, 2, amber);
   }
-  if (noticeTime > 0)
-    label(390, 415, notice, 1.4, cyan);
+  if (noticeTime > 0 && !cut && !hacking)
+    label(214, 414, notice, 1.48, cyan);
 }
 int main(int argc, char **argv) {
   SDL_SetMainReady();
@@ -1324,7 +1565,8 @@ int main(int argc, char **argv) {
       return 6;
     savePath = "test-checkpoint.dat";
     g.p = {0, 3, 28};
-    use();
+    action();
+    handTime = 0;
     g = State{};
     restore();
     if (g.stage != 1 || g.damage != 1)
@@ -1341,7 +1583,7 @@ int main(int argc, char **argv) {
     if (g.damage != 7)
       return 26;
     g.p = {0, 3, 33};
-    use();
+    action();
     if (g.stage != 2)
       return 2;
     for (int i = 0; i < 300; i++)
@@ -1350,9 +1592,133 @@ int main(int argc, char **argv) {
       return 10;
     filesystem::remove(savePath);
     g.p = {0, 7, 45};
-    use();
-    if (g.stage != 4)
+    action();
+    if (g.level != 1)
       return 3;
+    if (pad.key(SDL_CONTROLLER_BUTTON_A, true) != SDLK_SPACE ||
+        pad.key(SDL_CONTROLLER_BUTTON_Y, true) != SDLK_e ||
+        !sony(SDL_CONTROLLER_TYPE_PS5) || sony(SDL_CONTROLLER_TYPE_XBOXONE))
+      return 61;
+    for (int level = 1; level <= 3; level++) {
+      if (g.level != level)
+        return 62;
+      for (auto &e : g.guards)
+        if (!valid(e.p)) {
+          fprintf(stderr, "spawn %d %f %f\n", level, e.p.x, e.p.z);
+          return 63;
+        }
+      // Sweep reachable intervals at quarter-metre spacing, from entry to exit.
+      array<bool, 241> reachable{};
+      reachable[120] = true;
+      for (float z = 2; z < mission().path[9].z - 2.5f; z += .25f) {
+        array<bool, 241> next{};
+        for (int i = 1; i < 240; i++) {
+          V q{(i - 120) * .25f, section(z).y, z};
+          next[i] = valid(q) &&
+                    (reachable[i] || reachable[i - 1] || reachable[i + 1]);
+        }
+        reachable = next;
+        if (none_of(next.begin(), next.end(), [](bool b) { return b; }))
+          return 64;
+      }
+      for (int step = 0; step < 3; step++) {
+        cut = handTime = noticeTime = 0;
+        V destination = goal();
+        g.p = destination - Z * 1.53f;
+        g.p.y = ground(g.p);
+        if (!valid(g.p)) {
+          g.p = destination - X * 1.6f;
+          g.p.y = ground(g.p);
+        }
+        if (!valid(g.p) || prompt().empty()) {
+          fprintf(stderr, "goal %d %d\n", level, step);
+          return 65;
+        }
+        g.angle = atan2(destination.x - g.p.x, destination.z - g.p.z);
+        g.look = -.21;
+        if (!step) {
+          auto prev = g;
+          g.p = route(level == 3 ? 81 : level == 2 ? 8 : 5);
+          g.angle = level == 2 ? 0 : level == 3 ? -1.16f : -.45f;
+          g.look = level == 3 ? .67f : .11f;
+          scene();
+          overlay();
+          record(("vista" + to_string(level) + ".png").c_str());
+          g = prev;
+          scene();
+          overlay();
+          record(("scientist" + to_string(level) + ".png").c_str());
+        }
+        if (step == 1) {
+          auto saved = g;
+          int alien = role(1) == 1 ? 1 : 2;
+          g.p = g.guards[alien].p - Z * 3;
+          g.p.y = ground(g.p);
+          g.angle = 0;
+          g.look = -.14f;
+          scene();
+          overlay();
+          record(("sector" + to_string(level) + ".png").c_str());
+          g = saved;
+        }
+        action();
+        if (step == 1) {
+          if (!hacking)
+            return 71;
+          scene();
+          overlay();
+          record("typing.png");
+          hackKey(!codeBit(0));
+          if (hackIndex)
+            return 72;
+          for (int j = 0; j < codeLength(); j++)
+            hackKey(codeBit(j));
+          if (hacking || g.step != 2)
+            return 73;
+        }
+      }
+    }
+    if (screen != 3)
+      return 66;
+    resume();
+    g = State{};
+    cut = handTime = noticeTime = 0;
+    g.guards[0].hp = 0;
+    g.p = g.guards[0].p;
+    if (nearbyGun() != 0)
+      return 67;
+    action();
+    if (nearbyGun() != -1 || g.weapon != 1)
+      return 68;
+    g.p = {0, 0, -8};
+    survival(45);
+    if (g.cold < .7f)
+      return 69;
+    for (int i = 0; i < 8; i++)
+      g.prints[i] = {
+          {i % 2 ? .12f : -.12f, .02f, -7.5f + i * .48f}, 0, 1, i % 2};
+    g.look = -.7f;
+    scene();
+    overlay();
+    record("exposure.png");
+    g.cold = 0;
+    pad.active = true;
+    scene();
+    overlay();
+    record("xbox.png");
+    pad.active = false;
+    g.cold = .72f;
+    for (int i = 0; i < 4; i++) {
+      icon(170 + 150 * i, 185, i, false);
+      icon(170 + 150 * i, 260, i, true);
+    }
+    record("glyphs.png");
+    g.p = {0, 0, 3};
+    survival(16);
+    if (g.cold > .01f)
+      return 70;
+    handTime = drawTime = noticeTime = 0;
+    filesystem::remove(savePath);
     // A jump is consumed once, even across multiple simulation steps.
     g = State{};
     jumpBuffer = .14f;
@@ -1520,13 +1886,15 @@ int main(int argc, char **argv) {
       if (ev.type == SDL_CONTROLLERAXISMOTION && abs(ev.caxis.value) > 9000)
         pad.active = true;
       if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_KEYDOWN ||
-          ev.type == SDL_MOUSEMOTION)
+          (ev.type == SDL_MOUSEMOTION && (ev.motion.xrel || ev.motion.yrel)))
         pad.active = false;
       if (ev.type == SDL_QUIT)
         running = false;
       if (ev.type == SDL_WINDOWEVENT &&
           ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST && playing)
         menu(0);
+      if (ev.type == SDL_MOUSEMOTION && (hacking || cut > 0) && playing)
+        continue;
       if (ev.type == SDL_MOUSEMOTION) {
         if (playing) {
           g.angle += ev.motion.xrel * sensitivity * .00036f * (1 - .55f * zoom);
@@ -1557,6 +1925,14 @@ int main(int argc, char **argv) {
         key = ev.key.keysym.sym;
       else
         continue;
+      if (playing && hacking) {
+        if (key == SDLK_ESCAPE || key == SDLK_c) {
+          hacking = false;
+          handTime = 0;
+        } else if (key == SDLK_UP || key == SDLK_DOWN)
+          hackKey(key == SDLK_UP);
+        continue;
+      }
       if (key == SDLK_ESCAPE) {
         if (playing || screen)
           menu(0);
@@ -1583,8 +1959,8 @@ int main(int argc, char **argv) {
         }
         if (key == SDLK_c)
           crouch = !crouch;
-        if (key == SDLK_e)
-          use();
+        if (key == SDLK_e && !prompt().empty())
+          action();
         if (key == SDLK_r)
           reload();
         if (key == SDLK_F5)
@@ -1603,7 +1979,7 @@ int main(int argc, char **argv) {
         (pad.trigger ||
          (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)))
       shoot = true;
-    if (playing && shoot)
+    if (playing && shoot && !handTime && !hacking && !cut)
       fire();
     overlay();
     ambience();

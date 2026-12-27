@@ -9,7 +9,8 @@ struct Mixer {
   Voice voices[16]{};
   int next = 0;
   unsigned rng = 47;
-  float hiss = 0, wind = 0, motor = 0, fan = 0, gain = 0, pan = 0, low = 0;
+  float pulse = 0, hiss = 0, wind = 0, motor = 0, fan = 0, gain = 0, pan = 0,
+        low = 0;
   double phase = 0;
   float randomSample() {
     rng = 1664525 * rng + 1013904223;
@@ -25,6 +26,9 @@ struct Mixer {
       float air = hiss * n * 270 + (low * 2600 + n * 110) * wind;
       float hum = sin(phase * 50) * motor * 185 +
                   fan * (sin(phase * 97) * 100 + low * 400);
+      float beat = fmod(phase, 3.14159265);
+      hum += pulse * 740 * sin(beat * 39) *
+             (exp(-beat * 9) + exp(-abs(beat - .93) * 11));
       float l = air + hum * (1 - pan), r = air + hum * (1 + pan);
       for (auto &v : voices)
         if (v.age < v.total) {
@@ -62,7 +66,8 @@ void ambience() {
       mixer.hiss +=
           min(g.leaks[i], 1.f) * max(0.f, 1.f - (plume(i) - g.p).len() / 14);
   mixer.gain = volume * (playing ? 1.f : .45f);
-  mixer.wind = g.p.z < -1 || g.p.z > 36 ? 1 : .08f;
+  mixer.wind = outside(g.p) ? 1 + .23f * g.level : .08f;
+  mixer.pulse = playing ? max(g.cold, max(0.f, 1 - g.hp / 55.f)) : 0;
   mixer.motor =
       g.stage == 2 ? 2.f : clamp(1.f - abs(g.p.z - 12) / 15, 0.f, 1.f);
   mixer.fan = g.stage ? clamp(1.f - abs(g.p.z - 32) / 12, 0.f, 1.f) : 0;

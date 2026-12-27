@@ -1,0 +1,139 @@
+// Survey cross sections: z, centreline, elevation, half width, roof height (0
+// outside).
+struct Section {
+  float z, x, y, r, h;
+};
+struct Pillar {
+  float x, z, r, h;
+};
+struct Mission {
+  const char *name;
+  const char *task[3];
+  const char *message;
+  Section path[10];
+  Pillar props[5];
+  float spawns[4];
+  int roles[4];
+};
+constexpr Mission missions[] = {
+    {"02 / RIFT ACCESS",
+     {"FIND DR SEN AT THE ICE WINCH", "HACK THE BORE ELEVATOR",
+      "ENTER QUARANTINE"},
+     "SEN  /  THEY COPY OUR VOICES",
+     {{0, 0, 0, 3, 0},
+      {9, -2, 0, 6, 0},
+      {17, -7, -2, 4, 0},
+      {26, -4, -4, 7, 5},
+      {36, 4, -4, 5, 4},
+      {44, 9, -5, 3, 4},
+      {54, 6, -8, 6, 6},
+      {68, -4, -8, 9, 7},
+      {75, -6, -8, 5, 4},
+      {82, -5, -8, 3, 4}},
+     {{-5, 11, 1, 3},
+      {0, 27, 1.6, 4},
+      {3, 33, 1.1, 3},
+      {6, 56, 2, 5},
+      {-6, 67, 1.4, 6}},
+     {26, 17, 48, 70},
+     {2, 1, 1, 0}},
+    {"03 / LIVE CULTURE",
+     {"GET THE GENOME KEY FROM DR VALE", "ERASE THE SPECIMEN ARCHIVE",
+      "UNSEAL THE SURFACE LOCK"},
+     "VALE  /  THE SAMPLES ARE AWAKE",
+     {{0, 0, 0, 3, 4},
+      {8, 1, 0, 4, 4},
+      {16, 2, 0, 10, 7},
+      {29, 3, 0, 10, 7},
+      {39, -6, 2, 4, 4},
+      {48, -12, 2, 7, 5},
+      {59, -9, 2, 8, 6},
+      {69, 0, 4, 5, 5},
+      {77, 4, 4, 6, 5},
+      {84, 4, 4, 3, 4}},
+     {{0, 16, 2, 5},
+      {6, 23, 2, 5},
+      {-11, 46, 2, 5},
+      {-7, 55, 2, 5},
+      {-1, 69, 1.4, 4}},
+     {21, 11, 42, 66},
+     {2, 0, 1, 1}},
+    {"04 / WHITEOUT",
+     {"RECOVER THE PILOT ACCESS CODE", "REPOINT THE RESCUE DISH",
+      "SEND THE DISTRESS BURST"},
+     "KIM  /  LAST FLIGHT INBOUND",
+     {{0, 0, 0, 4, 4},
+      {10, 0, 0, 5, 0},
+      {24, 7, 3, 9, 0},
+      {37, 14, 5, 5, 0},
+      {49, 10, 5, 6, 5},
+      {60, 3, 5, 4, 0},
+      {72, -4, 7, 7, 0},
+      {85, -12, 10, 11, 0},
+      {96, -9, 10, 6, 0},
+      {106, -7, 10, 4, 5}},
+     {{1, 20, 1, 5},
+      {14, 33, 1.3, 6},
+      {9, 47, 1, 4},
+      {-4, 76, 2, 8},
+      {-8, 87, 1, 5}},
+     {48, 19, 67, 91},
+     {2, 1, 0, 1}}};
+auto &mission() { return missions[clamp(g.level - 1, 0, 2)]; }
+Section section(float z) {
+  auto *p = mission().path;
+  int i = 0;
+  while (i < 8 && z >= p[i + 1].z)
+    i++;
+  auto a = p[i], b = p[i + 1];
+  float t = clamp((z - a.z) / (b.z - a.z), 0.f, 1.f);
+  return {z, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t,
+          a.r + (b.r - a.r) * t, a.h};
+}
+V route(float z, float dx = 0) {
+  auto a = section(z);
+  return {a.x + dx, a.y, z};
+}
+bool outside(V p) {
+  return g.level ? section(p.z).h == 0 : p.z < -1 || p.z >= 36;
+}
+int role(int i) { return g.level ? mission().roles[i] : 0; }
+int gunType(int i) { return (i + 1 + g.level) % 3; }
+V consoleAt(int step) {
+  auto a = mission().path[step == 1 ? 7 : 9];
+  return route(a.z - (step == 1 ? 0 : 2), step == 1 ? 2 : 0);
+}
+V goal() { return g.step ? consoleAt(g.step) : g.guards[0].p; }
+bool routeValid(V p) {
+  auto a = section(p.z);
+  if (p.z < .5f || p.z > mission().path[9].z - .5f ||
+      abs(p.x - a.x) > a.r - .48f || p.y + .2f < a.y)
+    return false;
+  for (auto o : mission().props)
+    if (hypot(p.x - o.x, p.z - o.z) < o.r + .35f)
+      return false;
+  for (int i : {1, 2}) {
+    V q = consoleAt(i);
+    if (abs(q.x - p.x) < .8 && abs(q.z + .3f - p.z) < .65)
+      return false;
+  }
+  return true;
+}
+int nearbyGun() {
+  for (int i = 0; i < 4; i++)
+    if (!role(i) && g.guards[i].hp <= 0 && !(g.taken >> i & 1) &&
+        (g.guards[i].p - g.p).len() < 1.9f)
+      return i;
+  return -1;
+}
+float handTime = 0;
+bool typing = false;
+unsigned char *treadMap;
+U arctic[65536];
+bool hacking = false;
+int hackIndex = 0;
+float cut = 0;
+int codeLength() { return 3 + g.level; }
+bool codeBit(int i) {
+  return ((0b110100101011001011u >> (6 * (g.level - 1) + i)) & 1) != 0;
+}
