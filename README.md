@@ -1,6 +1,6 @@
 # PHREAK / Dead Air
 
-A four-chapter C++ FPS prototype set at Arctic Research Station 07. You play a hacker trying to recover the station network. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
+A nine-chapter C++ FPS prototype set at Arctic Research Station 07. You play a hacker trying to recover the station network. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
 
 ## macOS
 
@@ -28,20 +28,20 @@ CMake downloads checksum-pinned SDL 2.32.8 and Jolt Physics 5.3.0 on first confi
 
 ## Controls
 
-Use arrows and Enter or the mouse in menus. WASD moves, Shift runs, Space jumps, mouse aims, left click fires, R reloads and E interacts. Walk over supplies to collect them. Escape pauses. F5 and F9 save and load one local slot shared with autosaves. New Game overwrites it. Saves are local to the current build.
+Use arrows and Enter or the mouse in menus. WASD moves, Shift runs, Space jumps, mouse aims, left click fires, hold Left Ctrl for precision aim, R or right click reloads and E interacts. Walk over supplies to collect them. Escape pauses. F5 and F9 save and load one local slot shared with autosaves. New Game overwrites it. Saves are local to the current build.
 
 ## Implementation and limits
 
 * C++20, custom 800×450 CPU triangle rasterizer with SDL Direct3D 11 presentation on Windows and Metal on Mac. The backend is checked at startup. Geometry uses software depth, perspective-correct UVs and a material and entity buffer for aiming. No external game engine.
 * Seven 256×256 PNG atlases for station props, crew, Arctic assets, patrol, the loading dock, equipment and industrial materials, the last with sixteen 64×64 cells, plus a 192×96 glyph atlas. The world and weapon use the same material set. The HUD uses atlas glyphs and solid vector bars. Impact marks recycle after 256 hits. Lift marks travel with the platform. Edges can overhang thin surfaces.
 * Warden is a T-pose GLB with 22 Mixamo-style joints and rigid single-joint weights. Its PNG reference is relative. Keep joint order and bind axes when editing. Locomotion, aiming and falls are procedural. The first-person player has a weapon and hand representation only.
-* The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. The four short levels use authored collisions and chapter transitions. Both consoles independently track display, keyboard and breaker damage.
+* The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. The nine sectors use authored collisions and chapter transitions. Both consoles independently track display, keyboard and breaker damage.
 * Optional offline C++ tools regenerate the rig and console font from the project root. The rig tool requires nlohmann json.hpp 3.11.3 on its include path. Prebuilt assets are included.
 * Third-party code includes Jolt Physics (MIT, see vendor/Jolt-LICENSE.txt), SDL2 (zlib), cgltf (MIT), stb_image, stb_image_write and stb_easy_font (MIT or public domain). See source headers for notices.
 
 ## Input and visual update
 
-SDL GameController supports one mapped controller at a time. Connect by USB or Bluetooth. Left stick moves, stick click held sprints, right stick looks. LT aims and RT fires once per squeeze. South jumps, west reloads, north interacts and east toggles crouch. Start pauses. Use D-pad up/down, south to confirm and east to back out. Xbox prompts use A for jump and Y for use. SDL-recognized PlayStation pads show Cross and Triangle. Unknown mappings default to Xbox glyphs. Keyboard additions are C for crouch and right mouse for precision aim. Options provides independent stick sensitivity. Disconnect pauses gameplay.
+SDL GameController supports one mapped controller at a time. Connect by USB or Bluetooth. Left stick moves, stick click held sprints, right stick looks. LT aims and RT fires once per squeeze. South jumps, west reloads, north interacts and east toggles crouch. Start pauses. Use D-pad up/down, south to confirm and east to back out. Xbox prompts use A for jump and Y for use. SDL-recognized PlayStation pads show Cross and Triangle. Unknown mappings default to Xbox glyphs. Keyboard additions are C for crouch and Left Ctrl for precision aim. Options provides independent stick sensitivity. Disconnect pauses gameplay.
 
 The equipment atlas pairs intact and destroyed fronts. The upper pair shares a UV split at the keyboard. The lower pair supplies the breaker cabinet. Each station stores three bits in the checkpoint. The relay powers exhaust fans and lighting. The Orbitron title mask uses the Google Fonts face under the included SIL OFL. The smoke test uses a virtual SDL controller and renders live.png and broken.png.
 
@@ -61,11 +61,11 @@ The smoke test checks the jump arc, switching, shot consumption, pellet hits, li
 
 ## Arctic chapters
 
-The rooftop link leads into Rift Access. Meet Dr Sen, override the bore lift and enter quarantine. In Live Culture, get Dr Vale’s genome key and purge the specimen archive. In Whiteout, contact Kim, repoint the dish and send the distress burst. Follow the cyan distance and amber bearing indicator. At a console, use Up and Down or the D-pad to match the sequence. An incorrect input restarts it. Escape or controller B/Circle disconnects.
+The rooftop link leads into Rift Access. Meet Dr Sen, override the bore lift and enter quarantine. In Live Culture, get Dr Vale’s genome key and purge the specimen archive. After Last Light, contact Kim in Whiteout, repoint the dish and send the distress burst. Follow the cyan distance and amber bearing indicator. At a console, use Up and Down or the D-pad to match the sequence. An incorrect input restarts it. Escape or controller B/Circle disconnects.
 
 Green aliens charge at close range. Scientists are friendly and provide access. Use E, Y or Triangle near a fallen armed guard to equip their gun and recover a magazine. You still start with all three weapon classes. Chapters carry ammunition forward and autosave on entry. Heated sections reverse cold buildup. A full exposure meter costs five health per second. The last 80 snow prints use rotated tangent normals and fade faster in stronger storms. They do not displace terrain.
 
-The optional rig generator accepts a hands argument to export assets/glove.glb. Both hands instance this 17-joint glove with procedural finger curls. The tread generator writes assets/tread.png. The four levels share a CPU renderer, with hand-authored sloped sections and individual props in the three later levels. The smoke test checks route continuity at quarter-metre intervals and separately exercises objective interactions, glyph selection, loot, cold and warming.
+The optional rig generator accepts a hands argument to export assets/glove.glb. Both hands instance this 17-joint glove with procedural finger curls. The tread generator writes assets/tread.png. All nine levels share a CPU renderer, with hand-authored sloped sections and individual props in the later levels. The smoke test checks route continuity at quarter-metre intervals and separately exercises objective interactions, glyph selection, loot, cold and warming.
 
 ## Target tracking and ragdolls
 
@@ -94,8 +94,24 @@ Seven cargo bodies run at 90 Hz in a local Jolt simulation. Cargo stays inside t
 
 ## Continuous play
 
-Use the last terminal in each of the first three sectors, walk around it, then follow the striped sill into the airlock. You can turn back until you reach the inner trigger. When the rear door seals, the game prepares the next sector's guards and simulation using resident map data. The closed cabin preserves your position relative to the doors, view direction, health, exposure, weapon and ammo across the handoff. Travel between sectors is one-way. After the final transmission, wait for the pilot's response and interact with the terminal again when ready to evacuate.
+Use the last terminal in each of the first eight sectors, walk around it, then follow the striped sill into the airlock. You can turn back until you reach the inner trigger. When the rear door seals, the game prepares the next sector's guards and simulation using resident map data. The closed cabin preserves your position relative to the doors, view direction, health, exposure, weapon and ammo across the handoff. Travel between sectors is one-way. After the final transmission, wait for the pilot's response and interact with the terminal again when ready to evacuate.
 
-Search the open locker in each signed side room. Four hidden records vaults contain field reports and spare ammunition. In the med bay and isolation wing, reading the log unlocks a second exit behind the control station. Doors use the same E, Y or Triangle interaction as terminals.
+Search the open locker in each signed side room. Nine hidden records vaults contain field reports and spare ammunition. In the med bay, isolation wing and five middle sectors, reading the log unlocks a second exit behind the control station. Doors use the same E, Y or Triangle interaction as terminals.
 
 The audio mixer crossfades two original loops as you move between shelter and threat volumes. The airlock and secret panels use a pneumatic seal sample. The CRT sweep uses local glass coordinates, leaving the housing and broken display static. PHRA checkpoints include airlock and records-room state and can load PHR9 and older saves.
+
+## Between Live Culture and Whiteout
+
+| Sector | Contact | Required side objective | Optional supply route |
+|---|---|---|---|
+| 04 Brine Works | Ortiz | Open the brine valve | Inspection sump |
+| 05 The Span | Lin | Arm the cable brake | Winch shelter |
+| 06 Echo Weather | Basu | Isolate the return | Listening post |
+| 07 Night Shift | Reed | Transfer oxygen | Laundry |
+| 08 Last Light | Okafor | Disconnect bus B | Spare transformer |
+
+Talk to the contact and follow the bearing indicator to the side panel before hacking the main terminal. Each supply route rejoins the main path and grants up to 20 health and a spare magazine. Watch for red targeting beams from marksmen, dodge the crested aliens’ projectiles and shoot the sentries before their warning tone ends.
+
+For an older checkpoint already in Whiteout, load a save from Live Culture or earlier, or start a new run to reach the inserted sectors. Whiteout keeps its original internal save ID.
+
+The four pipe finishes in assets/pipe.png are generated by tools/pipe.cpp. The horizontal axis follows the cylinder length, with a separate radial mapping for the end caps.

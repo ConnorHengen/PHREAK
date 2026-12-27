@@ -16,7 +16,20 @@ constexpr Annex rooms[] = {
     {2, 1, 98, 7, "ISOLATION", "LAST ENTRY / IT LEARNED MY BADGE CODE",
      "VENT SEDATIVE", "SPECIMENS SLOWED"},
     {4, -1, 99, 5, "RESCUE", "MANIFEST / LEAVE A SEAT FOR SEN",
-     "RADIO THE PILOT", "HEAT PACKS ONLINE"}};
+     "RADIO THE PILOT", "HEAT PACKS ONLINE"},
+    {4, 1, 97, 7, "DESALINATION", "FILTERS / ORGANIC RESIDUE",
+     "OPEN BRINE VALVE", "INTAKE DRAINED"},
+    {4, -1, 99, 6, "BRAKE HOUSE", "CABLE LOAD / 13 PASSENGERS", "ARM THE BRAKE",
+     "CABLE BRAKE ARMED"},
+    {4, 1, 98, 8, "SIGNAL LAB", "ECHO DELAY / NEGATIVE", "ISOLATE THE RETURN",
+     "ECHO CAPTURED"},
+    {4, -1, 96, 7, "INFIRMARY", "BED 12 / NO PULSE", "TRANSFER OXYGEN",
+     "WARD STABLE"},
+    {4, 1, 97, 6, "BUS B", "SURGE / DISCONNECT FIRST", "PULL THE BREAKER",
+     "CIRCUIT SAFE"}};
+bool needsPanel() {
+  return g.level >= 4 && g.step == 1 && !(g.evidence & (1u << g.level));
+}
 const Annex &room() { return rooms[g.level]; }
 float startZ() { return g.level ? mission().path[room().span].z : 1; }
 float endZ() { return g.level ? mission().path[room().span + 1].z : 18; }
@@ -37,7 +50,7 @@ bool inRoom(V v) {
   return v.z > startZ() && v.z < endZ() &&
          (v.x - wallX(v.z)) * room().side > .15f;
 }
-bool bypass() { return g.level == 1 || g.level == 2; }
+bool bypass() { return g.level == 1 || g.level == 2 || g.level >= 4; }
 bool annexCollision(V p) {
   if (p.z < startZ() || p.z > endZ())
     return false;

@@ -19,7 +19,12 @@ void action() {
     const char *logs[] = {"LOG 01   /   SEN FOUND A SECOND SIGNAL",
                           "LOG 02   /   THE ICE REPEATS OUR CALLS",
                           "LOG 03   /   VALE DESTROYED THE ORIGINAL",
-                          "LOG 04   /   THE PILOT NEVER TOOK OFF"};
+                          "LOG 04   /   THE PILOT NEVER TOOK OFF",
+                          "ORTIZ   /   THE STRAIN SURVIVES SALT",
+                          "LIN   /   CHECK THE EMPTY CARS",
+                          "BASU   /   THE ECHO CAME FIRST",
+                          "REED   /   BED 12 IS EMPTY AGAIN",
+                          "OKAFOR   /   DO NOT GIVE THEM A BEARING"};
     announce(logs[g.level]);
     return;
   }
@@ -31,6 +36,10 @@ void action() {
     if (!g.level)
       for (auto &leak : g.leaks)
         leak = 15;
+    if (g.level >= 4) {
+      g.hp = min(100, g.hp + 35);
+      g.reserve += guns[g.weapon].capacity;
+    }
     if (g.level == 1)
       g.hp = 100;
     if (g.level == 3)
@@ -95,11 +104,12 @@ void survival(float dt) {
   else
     handTime = max(0.f, handTime - dt);
   bool exposed = outside(g.p) || draft(g.p);
-  g.cold = clamp(g.cold + dt * (exposed ? (g.level == 3 && used()
-                                               ? .008f
-                                               : .016f + .004f * g.level)
-                                        : -.055f),
-                 0.f, 1.f);
+  g.cold =
+      clamp(g.cold + dt * (exposed ? (g.level == 3 && used()
+                                          ? .008f
+                                          : .016f + .004f * min(3, g.level))
+                                   : -.055f),
+            0.f, 1.f);
   if (g.cold >= 1) {
     if ((g.coldTick -= dt) <= 0) {
       pad.pulse(4);

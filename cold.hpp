@@ -14,7 +14,7 @@ void tracks() {
 void snowfall() {
   if (!outside(cam))
     return;
-  int storm = 1 + g.level;
+  int storm = 1 + min(g.level, 3);
   for (int i = 0; i < storm * 430; i++) {
     int y = (i * 137 + int(clockTime * (90 + i % 170))) % H;
     int x = (i * 317 + int(clockTime * storm * (65 + i % 75))) % W;

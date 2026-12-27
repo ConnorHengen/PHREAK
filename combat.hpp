@@ -35,14 +35,19 @@ float jumpBuffer, drawTime;
 struct Drop {
   V p, v;
   float age = 0;
+  U color = 0;
 };
 Drop drops[192];
+Drop projectiles[4];
 unsigned nextDrop;
-void spray(V p, V dir, int count, float speed) {
+void spray(V p, V dir, int count, float speed, bool alien = false) {
   for (int i = 0; i < count; i++) {
     float a = i * 2.4f;
-    V d = dir * (-.5f - i % 4 * .15f) + Y * (.7f + sin(a)) + X * cos(a);
-    drops[nextDrop++ % 192] = {p, d * speed, .17f + .02f * (i % 8)};
+    V d = dir * (-.5f - i % 4 * .15f) + Y * (.7f + sin(a)) +
+          dir.cross(Y).unit() * cos(a);
+    drops[nextDrop++ % 192] = {
+        p - dir * .07f, d * speed, .32f + .026f * (i % 8),
+        alien ? 0xff91be24u : (i % 2 ? 0xffda1722u : 0xff650812u)};
   }
 }
 void particles() {
@@ -52,13 +57,20 @@ void particles() {
       if (p.z < .15f)
         continue;
       int x = 400 + lens * p.x / p.z, y = 225 - lens * p.y / p.z;
-      for (int a = 0; a < clamp(int(7 / p.z), 1, 4); a++)
-        for (int b = 0; b < 2; b++) {
-          if (x + b < 0 || x + b >= W || y + a < 0 || y + a >= H)
-            continue;
-          int k = (y + a) * W + x + b;
-          if (depth[k] * p.z < 1)
-            pixels[k] = 0xff8b1517;
+      V v = d.v.yaw(-yaw).pitch(-pitch);
+      float length = clamp(8.f / p.z, 1.f, 4.f);
+      float scale = length / max(.1f, hypot(v.x, v.y));
+      for (int j = 0; j <= int(length); j++) {
+        int u = x + int(j * v.x * scale / length),
+            w = y - int(j * v.y * scale / length);
+        if (u < 1 || u >= W - 1 || w < 1 || w >= H - 1)
+          continue;
+        int k = w * W + u;
+        if (depth[k] * p.z < 1) {
+          pixels[k] = d.color;
+          if (j < length * .6f && p.z < 7)
+            pixels[k + 1] = shade(d.color, .72);
         }
+      }
     }
 }

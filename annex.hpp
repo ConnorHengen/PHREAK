@@ -1,14 +1,25 @@
 void annex() {
   auto &r = room();
   float w = r.depth;
-  int walls[] = {7, 52, 53, 108};
-  int floors[] = {5, 61, 109, 5};
+  int walls[] = {7, 52, 108, 108, 7, 52, 108, 108, 7};
+  int floors[] = {5, 109, 109, 5, 5, 5, 109, 109, 5};
   auto wall = [](float x, float a, float b, float h, float top, int mat,
                  float gain = 1) {
     if (room().side > 0)
       swap(a, b);
     V p = local(x, a, h);
-    quad(p, local(x, b, h) - p, Y * (top - h), mat, gain);
+    V width = local(x, b, h) - p;
+    if (mat == 107 || mat == 103 || mat == 106 || mat == 97 || mat == 96 ||
+        mat == 99 || mat == 98) {
+      float size = min(width.len(), top - h);
+      p = p + width.unit() * ((width.len() - size) * .5f);
+      width = width.unit() * size;
+      top = h + size;
+    }
+    quad(p, width, Y * (top - h), mat, gain,
+         mat == 7 || mat == 108 || mat == 52 ? 2.5f
+         : mat == 53                         ? 1.8f
+                                             : 0.f);
   };
   auto end = [](float t, float x0, float x1, float h, int mat) {
     quad(local(x0, t), X * ((x1 - x0) * room().side), Y * h, mat, 1, 2);
@@ -53,13 +64,13 @@ void annex() {
             local(w, farEnd, y), y ? 7 : 109);
   for (float t : {.125f, farEnd})
     end(t, w, w + 4, 3.5, 52);
-  wall(w + 4, .125, farEnd, 0, 3.5, 53);
+  wall(w + 4, .125, farEnd, 0, 3.5, 7);
   if (bypass()) {
     wall(w, .625, .875, 2.5, 3.5, 111);
     id = 73;
     wall(w, .625, .875, g.returnDoor, 2.5f + g.returnDoor, 22);
     id = 0;
-    wall(w + 3.95, .58, .82, .4, 2.65, g.level == 1 ? 102 : 98, 1.3);
+    wall(w + 3.95, .58, .82, .4, 2.65, 104, 1.3);
     for (float t : {.42f, .64f, .8f}) {
       V p = local(w + 2, t, 3.2);
       pipe(p - X * .7, p + X * .7, .084, 94, 1.7);
@@ -69,8 +80,7 @@ void annex() {
   wall(w + 3.94, .16, .34, 2.6, 2.75, 110, 2);
   V desk = local(w + 3.35, .25);
   box(desk - V{.37, 0, .55}, {.74, .87, 1.1}, 9);
-  box(desk + V{-.29, .87, -.36}, {.58, .4, .72}, g.secret == 2 ? 101 : 106,
-      1.6);
+  box(desk + V{-.29, .87, -.36}, {.58, .4, .72}, 106, 1.6);
   if (!bypass())
     wall(w - .15, .67, .89, .84, 2.37, 104, 1.36);
   if (g.level == 1) {
@@ -82,30 +92,29 @@ void annex() {
   }
   if (g.level == 3) {
     for (int j = 0; j < 4; j++)
-      wall(.1f, .32f + j * .095f, .407f + j * .095f, 1, 2.26,
-           j == 1 && used() ? 60 : 53, 1.4);
+      wall(.1f, .32f + j * .095f, .407f + j * .095f, 1, 2.26, 53, 1.4);
   }
   wall(w - .25, .36, .60, .42, 2.34, 4);
   wall(w - .30, .40, .56, .92, 1.89,
-       used()         ? 60
-       : g.level == 1 ? 103
-       : g.level == 3 ? 106
-                      : 107,
+       g.level == 2 || g.level == 6   ? 53
+       : g.level == 1 || g.level == 7 ? 103
+       : g.level == 3 || g.level == 5 ? 106
+                                      : 107,
        1.42);
-  wall(w - .32, .42, .54, 1.93, 2.1, used() ? 60 : 110, 2);
+  wall(w - .32, .42, .54, 1.93, 2.1, used() ? 94 : 110, 2);
   for (int i = 0; i < 7; i++) {
     V origin = local(w - .88f - .13f * i, .58f + .042f * i, .016f);
     quad(origin, X.yaw(.6f * i) * .28f, Z.yaw(.6f * i) * .36f, 105);
   }
   V center = local(w * .44f, .50f);
-  if (!g.level) {
+  if (!g.level || g.level == 4 || g.level == 8) {
     for (int i = -1; i <= 1; i++) {
       V base = center + X * (i * .44f);
       pipe(base, base + Y * 2.85f, .21f, 4);
       pipe(base + Y * .62f, base + Y * .81f, .24f, 6);
       pipe(base + Y * 1.51f, base + Y * 1.78f, .23f, 39);
     }
-  } else if (g.level == 3) {
+  } else if (g.level == 3 || g.level == 5 || g.level == 6) {
     box(center + V{-.83, 0, -.56}, {1.66, .92, 1.12}, 4);
     box(center + V{-.58, .92, -.36}, {1.16, .61, .69}, 106);
     for (int side : {-1, 1})
@@ -114,7 +123,7 @@ void annex() {
   } else if (g.level == 2) {
     // An empty, fractured stasis chamber. A trail leads out through the second
     // hatch.
-    pipe(center, center + Y * 3.48f, .78, 62);
+    pipe(center, center + Y * 3.48f, .78, 7);
     for (float h : {0.f, .32f, 2.53f, 3.19f})
       pipe(center + Y * h, center + Y * (h + .26f), .89, 33);
     for (int j = 0; j < 8; j++) {
@@ -124,7 +133,7 @@ void annex() {
     quad(center + V{-.85, .59, -.82}, X * 1.7f, Y * 1.92f, 93, 1.36);
     for (int j = 0; j < 11; j++) {
       V pos = local(2.85f - j * .19f, .57f + j * .025f, .022f);
-      quad(pos, X * .72f, Z * .52f, 47, .88);
+      quad(pos, X * .72f, Z * .52f, 105, .88);
     }
     for (int j = 0; j < 6 && !bypass(); j++) {
       V pt = local(w - .2f, .68f + j * .045f, 0);
@@ -139,7 +148,7 @@ void annex() {
     box(center + V{-.922, .77, -.47}, {1.844, .20, .94}, 102);
     box(center + V{-.82, .97, -.38}, {.34, .12, .75}, 81);
     pipe(center + X * .85f, center + X * .85f + Y * 2.14f, .022f, 4);
-    pipe(center + X * .82f + Y * 1.6f, center + X * .82f + Y * 2, .088f, 62);
-    quad(center - X * .74f - Z * .9f + Y * .02f, X * 1.4, Z * 1.25, 47);
+    pipe(center + X * .82f + Y * 1.6f, center + X * .82f + Y * 2, .088f, 9);
+    quad(center - X * .74f - Z * .9f + Y * .02f, X * 1.4, Z * 1.25, 105);
   }
 }

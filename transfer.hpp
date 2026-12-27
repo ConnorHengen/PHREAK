@@ -5,7 +5,7 @@ bool prepared = false;
 void prepareSector() {
   nextSector = State{};
   auto &n = nextSector;
-  n.level = g.level + 1;
+  n.level = following(g.level);
   n.open = n.feed = n.lamp = 1;
   auto &m = missions[n.level - 1];
   for (int i = 0; i < 4; i++) {
@@ -17,7 +17,8 @@ void prepareSector() {
     float f = (z - a.z) / (b.z - a.z);
     n.guards[i].p = {a.x + (b.x - a.x) * f + (i % 2 ? -1 : 1),
                      a.y + (b.y - a.y) * f, z};
-    n.guards[i].hp = m.roles[i] == 1 ? 96 : 75;
+    n.guards[i].hp =
+        (m.roles[i] == 1 ? 96 : 75) + (n.level >= 4 && i >= 2 ? 24 : 0);
   }
   prepared = true;
 }
@@ -61,6 +62,9 @@ void transferTick(float dt) {
       auto old = g;
       V offset = g.p - threshold();
       g = nextSector;
+      charge[0] = charge[1] = 0;
+      for (auto &p : projectiles)
+        p = {};
       prepared = false;
       g.p = offset - Z * 6;
       g.angle = old.angle;

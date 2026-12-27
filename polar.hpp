@@ -58,7 +58,7 @@ constexpr Mission missions[] = {
       {-1, 69, 1.4, 4}},
      {21, 11, 42, 66},
      {2, 0, 1, 1}},
-    {"04 / WHITEOUT",
+    {"09 / WHITEOUT",
      {"RECOVER THE PILOT ACCESS CODE", "REPOINT THE RESCUE DISH",
       "SEND THE DISTRESS BURST"},
      "KIM  /  LAST FLIGHT INBOUND",
@@ -78,8 +78,14 @@ constexpr Mission missions[] = {
       {-4, 76, 2, 8},
       {-8, 87, 1, 5}},
      {48, 19, 67, 91},
-     {2, 1, 0, 1}}};
-auto &mission() { return missions[clamp(g.level - 1, 0, 2)]; }
+     {2, 1, 0, 1}},
+#include "sectors.inc"
+};
+constexpr int campaign[] = {1, 2, 4, 5, 6, 7, 8, 3};
+int following(int l) { return l == 2 ? 4 : l == 8 ? 3 : l + 1; }
+bool specialist(int slot) { return g.level >= 4 && slot >= 2; }
+
+auto &mission() { return missions[clamp(g.level - 1, 0, 7)]; }
 Section section(float z) {
   auto *p = mission().path;
   int i = 0;
@@ -94,7 +100,10 @@ V route(float z, float dx = 0) {
   auto a = section(z);
   return {a.x + dx, a.y, z};
 }
+bool flankValid(V);
 bool outside(V p) {
+  if (g.level == 5 && flankValid(p))
+    return false;
   if (g.level ? p.z < 0 : p.z > 49)
     return false;
   return g.level ? section(p.z).h == 0 : p.z < -1 || p.z >= 36;
@@ -106,7 +115,15 @@ V consoleAt(int step) {
   return route(a.z - (step == 1 ? 0 : 2), step == 1 ? 2 : 0);
 }
 V goal() { return g.step ? consoleAt(g.step) : g.guards[0].p; }
+bool bulkhead(int i) {
+  return i > 0 && mission().path[i].h != mission().path[i - 1].h;
+}
 bool routeValid(V p) {
+  for (int i = 1; i < 9; i++) {
+    auto &gate = mission().path[i];
+    if (bulkhead(i) && abs(p.z - gate.z) < .42f && abs(p.x - gate.x) > 1.92f)
+      return false;
+  }
   auto a = section(p.z);
   if (p.z < .5f || p.z > mission().path[9].z - .5f ||
       abs(p.x - a.x) > a.r - .48f || p.y + .2f < a.y)
@@ -135,9 +152,9 @@ U arctic[65536];
 bool hacking = false;
 int hackIndex = 0;
 float cut = 0;
-int codeLength() { return 3 + g.level; }
+int codeLength() { return min(6, 3 + g.level); }
 bool codeBit(int i) {
-  return ((0b110100101011001011u >> (6 * (g.level - 1) + i)) & 1) != 0;
+  return ((0xA793E612DAD2CBULL >> (6 * (g.level - 1) + i)) & 1) != 0;
 }
 bool draft(V v) {
   for (int i = 0; i < 54; i++)

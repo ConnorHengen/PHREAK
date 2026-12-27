@@ -92,6 +92,6 @@ void chamber(V p, float rear, float front, float width, bool arrival) {
 void passages() {
   if (g.level)
     chamber({0, 0, -6}, 0, entryHeight(), mission().path[0].r, true);
-  if (g.level < 3)
+  if (g.level != 3)
     chamber(threshold(), exitHeight(), 0, g.level ? 3 : 7, false);
 }

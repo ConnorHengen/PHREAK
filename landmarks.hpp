@@ -42,6 +42,10 @@ void landmarks() {
       }
     }
   } else {
+    if (g.level >= 4) {
+      district();
+      return;
+    }
     // Parabolic antenna, with the feed suspended on three struts.
     V base = route(85, -8.2f);
     pipe(base, base + Y * 11, .55f, 7);
