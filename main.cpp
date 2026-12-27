@@ -4,6 +4,7 @@
 bool crouch = false;
 float zoom = 0, lens = 415;
 unsigned char *title;
+uint32_t dock[65536];
 uint32_t equipment[65536];
 
 #define STBI_ONLY_PNG
@@ -69,12 +70,15 @@ struct Hole {
   int t = 0, object = 0;
 };
 struct State {
-  V p{0, 0, 2};
+  V p{0, 0, -19};
   float angle = 0, look = 0, vy = 0, lift = 3;
   int hp = 100, ammo = 12, reserve = 36, stage = 0, loot = 0, damage = 0,
       holes = 0;
   Guard guards[4] = {{{1, 0, 11}}, {{-4, 3, 25}}, {{4, 3, 29}}, {{1, 7, 43}}};
   Hole hits[256]{};
+  int open = 0, feed = 0, broken = 0;
+  float shutter = 0, leaks[5]{};
+  int lamp = 0;
 } g;
 struct Point {
   V p;
@@ -118,7 +122,12 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
           ty = t / 4 * 64 + 2 + int((v - floor(v)) * 60);
       float intensity = light;
       U color = (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 16) {
+      if (t >= 22) {
+        int x = ((t - 22) % 2) * 128 + 1 + int((u - floor(u)) * 126);
+        int y = ((t - 22) / 2) * 128 + 1 + int((v - floor(v)) * 126);
+        color = dock[y * 256 + x];
+        intensity = light;
+      } else if (t >= 16) {
         int region = (t - 16) % 3;
         int yy = region == 0   ? 1 + int(v * 78)
                  : region == 1 ? 80 + int(v * 46)
@@ -151,6 +160,12 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
             V delta = world - enemy.p;
             intensity *= min(1.f, .36f + delta.dot(delta) * 1.8f);
           }
+      }
+      if (g.lamp && !viewmodel) {
+        float cone =
+            max(0.f, 1.f - ((x - 400) * (x - 400) + (y - 225) * (y - 225)) /
+                               (lens * lens * .17f));
+        intensity += cone * cone * 2.4f / (1 + .025f * z * z);
       }
       float fog = min(.96f, z * z * .00038f);
       pixels[index] = shade(color, intensity * (1 - fog), fog);
@@ -222,6 +237,12 @@ V pivot[22];
 unsigned char *glyphs;
 bool load() {
   int w, h, n;
+  auto yardData = stbi_load("assets/dock.png", &w, &h, &n, 3);
+  if (!yardData || w != 256 || h != 256)
+    return false;
+  for (int i = 0; i < 65536; i++)
+    dock[i] = rgb(yardData[i * 3], yardData[i * 3 + 1], yardData[i * 3 + 2]);
+  stbi_image_free(yardData);
   title = stbi_load("assets/title.png", &w, &h, &n, 1);
   if (!title || w != 256 || h != 64)
     return false;
@@ -332,6 +353,8 @@ void terminal(V p, bool relay) {
   }
   id = 0;
 }
+#include "steam.hpp"
+#include "yard.hpp"
 void world() {
   id = 0;
   box({-7, -.35, -1}, {14, .35, 21}, 3, 1, 2);
@@ -380,7 +403,7 @@ void world() {
            2);
     }
   }
-  quad({-7, 0, -1}, X * 14, Y * 8, 2, 1, 3);
+  yard();
   quad({-7, 8, -1}, X * 14, Z * 33, 7, .7, 3);
   for (int i = 1; i < 32; i += 5) {
     box({-7, 7.4f, float(i)}, {14, .6, .25}, 4, 1, 2);
@@ -388,10 +411,12 @@ void world() {
   }
   for (int i = 0; i < 5; i++) {
     float x = 3.5f + i % 2 * 1.7f, z = 5 + i * 2.7f;
+    id = 50 + i;
     pipe({x, 0, z}, {x, 4, z}, .76, 7);
     for (float h : {.2f, 2.f, 3.7f})
       pipe({x, h, z}, {x, h + .12f, z}, .79, 6);
     pipe({x, 4, z}, {x, 8, z}, .2, 4);
+    id = 0;
   }
   for (int i = 0; i < 9; i++) {
     float x = -22.f + i * 5;
@@ -433,7 +458,12 @@ void world() {
     if (h.n.len() > .1) {
       V a = h.n.cross(abs(h.n.y) > .9 ? X : Y).unit() * .095f, b = h.n.cross(a);
       id = h.object;
-      quad(h.p + (id == 30 ? Y * g.lift : V{}) - (a + b) * .5f, a, b, h.t, .25);
+      quad(h.p +
+               (id == 30   ? Y * g.lift
+                : id == 40 ? Y * g.shutter
+                           : V{}) -
+               (a + b) * .5f,
+           a, b, h.t, .25);
     }
   id = 0;
   marking = false;
@@ -457,6 +487,8 @@ void scene() {
   rightAxis = X.yaw(yaw);
   upAxis = Y.pitch(pitch).yaw(yaw);
   world();
+  weather();
+  vapor();
   V ray = Z.pitch(pitch).yaw(yaw);
   target = {ids[mid], mats[mid],
             cam + ray * (1 / max(.001f, depth[mid]) - .012f), normals[mid]};
@@ -495,20 +527,7 @@ void scene() {
     }
   viewmodel = false;
 }
-SDL_AudioDeviceID device;
-int volume = 6, sensitivity = 5;
-void sound(float hz, float duration, float noise = 0) {
-  if (!device || SDL_GetQueuedAudioSize(device) > 24000)
-    return;
-  vector<short> a(int(duration * 44100));
-  for (int i = 0; i < a.size(); i++) {
-    float f = float(i) / a.size();
-    a[i] = 2200 * volume * (1 - f) * (1 - f) *
-           ((1 - noise) * sin(hz * i * .00014248f * (1 - .32f * f)) +
-            noise * (rand() % 201 - 100) * .01f);
-  }
-  SDL_QueueAudio(device, a.data(), a.size() * 2);
-}
+#include "audio.hpp"
 string savePath, notice;
 float noticeTime, cool;
 bool running = true, session = false;
@@ -520,7 +539,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHR2", 4);
+  f.write("PHR3", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -538,8 +557,14 @@ void restore() {
   ifstream f(savePath, ios::binary);
   char header[4];
   State tmp;
-  if (f.read(header, 4) && string(header, 4) == "PHR2" &&
-      f.read((char *)&tmp, sizeof tmp)) {
+  if (f.read(header, 4) &&
+      (string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
+      f.read((char *)&tmp,
+             header[3] == '2' ? offsetof(State, open) : sizeof tmp)) {
+    if (header[3] == '2') {
+      tmp.open = tmp.feed = 1;
+      tmp.shutter = 4;
+    }
     g = tmp;
     reloadTime = kick = hurt = cool = flash = 0;
     resume();
@@ -568,6 +593,17 @@ void fire() {
   kick = 1;
   sound(165, .21, .74);
   auto [object, t, p, n] = target;
+  if (object >= 50 && object < 55) {
+    g.leaks[object - 50] = 9;
+    sound(1800, .52, .97f);
+    announce("PRESSURE LOSS");
+  }
+  if (object == 41 || object == 42) {
+    g.broken |= 1 << (object - 41);
+    sound(720, .28, .86);
+    announce("CONTACTS BLOWN  /  MANUAL OVERRIDE");
+    return;
+  }
   if (object >= 100) {
     auto &e = g.guards[(object - 100) / 2];
     e.hp -= object % 2 ? 999 : 29;
@@ -585,8 +621,10 @@ void fire() {
     return;
   }
   if (object != 99 && n.len() > .1f && depth[mid] > 0) {
-    g.hits[g.holes++ % 256] = {p - (object == 30 ? Y * g.lift : V{}), n,
-                               t < 4 ? 0 : 9, object};
+    g.hits[g.holes++ % 256] = {p - (object == 30   ? Y * g.lift
+                                    : object == 40 ? Y * g.shutter
+                                                   : V{}),
+                               n, t < 4 ? 0 : 9, object};
   }
 }
 bool nearLift(V p) { return p.z >= 32 && p.z <= 36 && abs(p.x) < 1.8; }
@@ -602,11 +640,11 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
-  if (abs(p.x) > 6.34 || p.z < -.45 || p.z > 48 || ground(p) > p.y + .18f)
+  if (abs(p.x) > 6.34 || blockedDock(p) || p.z > 48 || ground(p) > p.y + .18f)
     return false;
   if (p.z >= 32 && p.z < 36 && abs(p.x) > 1.72)
     return false;
-  for (V q : {panel, exitPort})
+  for (V q : {panel, exitPort, gateSwitch, feeder})
     if (abs(p.x - q.x) < .82 && abs(p.z - q.z - .3) < .78)
       return false;
   for (int i = 0; i < 5; i++)
@@ -615,6 +653,12 @@ bool valid(V p) {
   return true;
 }
 string prompt() {
+  if (!g.open && (g.p - gateSwitch).len() < 2)
+    return g.broken & 1 ? "E   /   CRANK SHUTTER" : "E   /   OPEN BAY 07";
+  if (!g.feed && (g.p - feeder).len() < 2)
+    return g.broken & 2 ? "E   /   BRIDGE FEED" : "E   /   CONNECT FEED";
+  if (!g.feed && (g.p - panel).len() < 2)
+    return "E   /   DIAGNOSE";
   if ((g.p - panel).len() < 2 && g.stage == 0)
     return (g.damage & 7) ? "E   /   BYPASS RELAY" : "E   /   RESTORE POWER";
   if (nearLift(g.p) && g.stage == 1)
@@ -626,6 +670,22 @@ string prompt() {
 void use() {
   if (prompt().empty())
     return;
+  if (!g.open) {
+    g.open = 1;
+    sound(88, 1.6, .35);
+    announce("BAY 07   /   CLEAR TO ENTER");
+    return;
+  }
+  if (!g.feed) {
+    if ((g.p - feeder).len() >= 2) {
+      announce("FEED OFFLINE  /  CHECK TANK ROW");
+      return;
+    }
+    g.feed = 1;
+    saveGame();
+    announce("FEED CONNECTED");
+    return;
+  }
   if (!g.stage) {
     g.stage = 1;
     saveGame();
@@ -640,6 +700,10 @@ void use() {
   }
 }
 void update(float dt) {
+  for (float &t : g.leaks)
+    t = max(0.f, t - dt);
+  if (g.open)
+    g.shutter = min(4.f, g.shutter + 2 * dt);
   const auto *k = SDL_GetKeyboardState(nullptr);
   auto down = [&](SDL_Scancode s) { return int(k[s]); };
   auto move = pad.move(), look = pad.look();
@@ -708,7 +772,7 @@ void update(float dt) {
     V d = g.p - e.p;
     if (abs(d.y) > 1.8 || d.len() > 14)
       continue;
-    bool visible = true;
+    bool visible = !concealed(g.p + Y * 1.5f, e.p + Y * 1.5f);
     for (int i = 1; i < 20; i++)
       if (!valid(e.p + d * (i * .05f)))
         visible = false;
@@ -726,7 +790,7 @@ void update(float dt) {
       e.delay = 1.7f;
       hurt = 1;
       g.hp -= 6;
-      sound(110, .18, .66);
+      sound(110, .18, .66, -d.unit().dot(X.yaw(g.angle)) * .8f);
       if (g.hp <= 0) {
         session = false;
         menu(4);
@@ -880,7 +944,7 @@ void overlay() {
     if (screen == 2) {
       label(45, 240, "WASD MOVE    SHIFT RUN    SPACE JUMP", 2);
       label(45, 268, "MOUSE AIM / FIRE    R RELOAD    E USE", 2);
-      label(45, 296, "F5 SAVE    F9 LOAD    ESC PAUSE", 2);
+      label(45, 296, "F LIGHT    F5 SAVE    F9 LOAD    ESC PAUSE", 2);
       label(45, 320, "A USE   X RELOAD   Y JUMP   B CROUCH   LT AIM   RT FIRE",
             1.5);
       label(45, 349, "PHREAK   /   SDL2   +   STB   +   CGLTF", 1.7, cyan);
@@ -903,7 +967,11 @@ void overlay() {
                            "04   /   TRANSMIT FROM ROOF"};
     rect(18, 18, 382, 24, ink);
     rect(18, 18, 5, 24, amber);
-    label(32, 25, objectives[g.stage], 1.5, cream);
+    label(32, 25,
+          !g.open   ? "BAY 07   /   PANEL LEFT OF SHUTTER"
+          : !g.feed ? "FEED   /   END OF RIGHT TANK ROW"
+                    : objectives[g.stage],
+          1.5, cream);
     bezel(12, 383, 162, 55);
     label(30, 401, "+ " + to_string(g.hp), 3, cyan);
     rect(28, 425, g.hp, 2, cyan);
@@ -951,6 +1019,25 @@ int main(int argc, char **argv) {
       return 23;
     pad.close();
     SDL_JoystickDetachVirtual(virtualIndex);
+    savePath = "test-checkpoint.dat";
+    short buffer[1024]{};
+    mixer.gain = 1;
+    mixer.wind = 1;
+    mixer.mix(buffer, 512);
+    if (!any_of(buffer, buffer + 1024, [](short v) { return v != 0; }))
+      return 31;
+    if (valid({0, 0, -1}))
+      return 32;
+    g.p = {-3, 0, -3};
+    use();
+    for (int i = 0; i < 220; i++)
+      update(.01f);
+    if (!valid({0, 0, -1}))
+      return 33;
+    g.p = {4, 0, 17};
+    use();
+    if (!g.feed)
+      return 34;
     for (int i = 0; i < 3; i++) {
       g.p = i == 2 ? V{-2, 3, 21} : V{0, 0, 2};
       g.angle = i == 1 ? .1f : 0;
@@ -973,6 +1060,27 @@ int main(int argc, char **argv) {
       stbi_write_png(path, W, H, 4, out.data(), W * 4);
     };
     record("live.png");
+    auto previous = g;
+    g = State{};
+    noticeTime = 0;
+    scene();
+    overlay();
+    record("dock.png");
+    g.p = {1, 0, 1};
+    g.angle = .56f;
+    scene();
+    if (target.target != 50)
+      return 35;
+    fire();
+    if (!concealed({1, 1.5f, 2}, {1, 1.5f, 9}))
+      return 36;
+    kick = flash = cool = 0;
+    g.angle = .19f;
+    g.lamp = 1;
+    scene();
+    record("steam.png");
+    g = previous;
+    scene();
     if (target.target != 11)
       return 5;
     fire();
@@ -1073,7 +1181,8 @@ int main(int argc, char **argv) {
                                SDL_TEXTUREACCESS_STREAMING, W, H);
   SDL_AudioSpec spec{};
   spec.freq = 44100;
-  spec.channels = 1;
+  spec.channels = 2;
+  spec.callback = audioCallback;
   spec.format = AUDIO_S16SYS;
   spec.samples = 512;
   if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
@@ -1153,6 +1262,10 @@ int main(int argc, char **argv) {
         if (key == SDLK_RETURN)
           activate();
       } else {
+        if (key == SDLK_f) {
+          g.lamp = !g.lamp;
+          sound(370, .06, .42);
+        }
         if (key == SDLK_c)
           crouch = !crouch;
         if (key == SDLK_e)
@@ -1174,11 +1287,14 @@ int main(int argc, char **argv) {
     if (playing && shoot)
       fire();
     overlay();
+    ambience();
     SDL_UpdateTexture(tex, nullptr, pixels, W * 4);
     SDL_RenderClear(renderer);
     SDL_RenderCopy(renderer, tex, nullptr, nullptr);
     SDL_RenderPresent(renderer);
   }
+  if (device)
+    SDL_CloseAudioDevice(device);
   pad.close();
   SDL_Quit();
   return 0;

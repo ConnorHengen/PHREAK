@@ -1,0 +1,71 @@
+// Fixed voice pool. SDL serializes control changes against the audio callback.
+SDL_AudioDeviceID device;
+int volume = 6, sensitivity = 5;
+struct Voice {
+  int age, total;
+  float hz, noise, pan;
+};
+struct Mixer {
+  Voice voices[16]{};
+  int next = 0;
+  unsigned rng = 47;
+  float hiss = 0, wind = 0, motor = 0, fan = 0, gain = 0, pan = 0, low = 0;
+  double phase = 0;
+  float randomSample() {
+    rng = 1664525 * rng + 1013904223;
+    return float(rng >> 8) / 8388608.f - 1;
+  }
+  void mix(short *out, int frames) {
+    for (int i = 0; i < frames; i++) {
+      phase += 6.28318530718 / 44100;
+      if (phase > 6.28318530718)
+        phase -= 6.28318530718;
+      float n = randomSample();
+      low += .017f * (n - low);
+      float air = hiss * n * 270 + (low * 2600 + n * 110) * wind;
+      float hum = sin(phase * 50) * motor * 185 +
+                  fan * (sin(phase * 97) * 100 + low * 400);
+      float l = air + hum * (1 - pan), r = air + hum * (1 + pan);
+      for (auto &v : voices)
+        if (v.age < v.total) {
+          float t = float(v.age) / v.total;
+          float a =
+              1600 * (1 - t) * (1 - t) *
+              ((1 - v.noise) * sin(v.hz * v.age * .00014248f * (1 - .32f * t)) +
+               v.noise * randomSample());
+          l += a * (1 - v.pan);
+          r += a * (1 + v.pan);
+          v.age++;
+        }
+      *out++ = short(clamp(l * gain, -32000.f, 32000.f));
+      *out++ = short(clamp(r * gain, -32000.f, 32000.f));
+    }
+  }
+} mixer;
+void audioCallback(void *, Uint8 *data, int bytes) {
+  mixer.mix(reinterpret_cast<short *>(data), bytes / 4);
+}
+void sound(float hz, float duration, float noise = 0, float pan = 0) {
+  if (!device)
+    return;
+  SDL_LockAudioDevice(device);
+  mixer.voices[mixer.next++ % 16] = {0, int(44100 * duration), hz, noise, pan};
+  SDL_UnlockAudioDevice(device);
+}
+void ambience() {
+  if (!device)
+    return;
+  SDL_LockAudioDevice(device);
+  mixer.hiss = 0;
+  for (int i = 0; i < 5; i++)
+    if (g.leaks[i] > 0)
+      mixer.hiss +=
+          min(g.leaks[i], 1.f) * max(0.f, 1.f - (plume(i) - g.p).len() / 14);
+  mixer.gain = volume * (playing ? 1.f : .45f);
+  mixer.wind = g.p.z < -1 || g.p.z > 36 ? 1 : .08f;
+  mixer.motor =
+      g.stage == 2 ? 2.f : clamp(1.f - abs(g.p.z - 12) / 15, 0.f, 1.f);
+  mixer.fan = g.stage ? clamp(1.f - abs(g.p.z - 32) / 12, 0.f, 1.f) : 0;
+  mixer.pan = .6f * (V{4, 0, 12} - g.p).unit().dot(X.yaw(g.angle));
+  SDL_UnlockAudioDevice(device);
+}
