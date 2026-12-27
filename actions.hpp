@@ -1,4 +1,19 @@
 void action() {
+  if (shopping()) {
+    if (!g.credits) {
+      announce("NO CREDIT   /   TAKE A WARDEN DOWN");
+      return;
+    }
+    --g.credits;
+    g.sold = true;
+    g.hp = min(100, g.hp + (medical() ? 55 : 20));
+    g.cold = 0;
+    g.reserve += guns[g.weapon].capacity;
+    sound(850, .18);
+    announce(medical() ? "MED KIT   /   HEALTH AND AMMO"
+                       : "HOT FIZZ   /   WARMTH AND AMMO");
+    return;
+  }
   if (nearSpeaker()) {
     g.callTime = 9;
     typing = true;

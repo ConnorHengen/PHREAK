@@ -91,6 +91,12 @@ void habitat() {
   }
   for (auto o : m.props) {
     V p{o.x, section(o.z).y, o.z};
+    if (g.level == 4) {
+      for (float y : {.3f, o.h - .5f})
+        pipe(p + Y * y, p + Y * (y + .2f), o.r + .09f, 6);
+      quad(p - X * o.r * .65f - Z * (o.r + .1f) + Y * 1.2f, X * o.r * 1.3f,
+           Y * o.r * 1.3f, 141, 1.5);
+    }
     pipe(p, p + Y * o.h, o.r, g.level == 1 ? 49 : 7, 1.16);
     if (g.level != 1)
       for (float y : {.2f, o.h - .2f})

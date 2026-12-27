@@ -39,7 +39,7 @@ void transferTick(float dt) {
   if (g.transit == 5) {
     g.gap += dt;
     if (g.gap >= 2 && g.gap - dt < 2)
-      announce("PILOT   /   I HAVE YOUR SIGNAL");
+      announce("PILOT   /   EVERY FLAT IS WATCHING");
     if (g.gap >= 5) {
       g.transit = 6;
       saveGame();
@@ -62,6 +62,7 @@ void transferTick(float dt) {
       auto old = g;
       V offset = g.p - threshold();
       g = nextSector;
+      g.credits = old.credits;
       charge[0] = charge[1] = 0;
       for (auto &p : projectiles)
         p = {};

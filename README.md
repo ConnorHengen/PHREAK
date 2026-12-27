@@ -1,6 +1,6 @@
 # PHREAK / Dead Air
 
-A ten-chapter C++ FPS prototype set at Arctic Research Station 07. You play a hacker trying to recover the station network. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
+A ten-chapter C++ FPS prototype set at Mega Plaza 07, an Arctic city built around a research complex. You play a hacker trying to expose the link between Brew 9 and the specimen labs on the city news feed. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
 
 ## macOS
 
@@ -33,7 +33,7 @@ Use arrows and Enter or the mouse in menus. WASD moves, Shift runs, Space jumps,
 ## Implementation and limits
 
 * C++20, custom 800×450 CPU triangle rasterizer with SDL Direct3D 11 presentation on Windows and Metal on Mac. The backend is checked at startup. Geometry uses software depth, perspective-correct UVs and a material and entity buffer for aiming. No external game engine.
-* Seven 256×256 PNG atlases for station props, crew, Arctic assets, patrol, the loading dock, equipment and industrial materials, the last with sixteen 64×64 cells, plus a 192×96 glyph atlas. The world and weapon use the same material set. The HUD uses atlas glyphs and solid vector bars. Impact marks recycle after 256 hits. Lift marks travel with the platform. Edges can overhang thin surfaces.
+* The 512×512 plaza atlas contains 16 illustrated cells. A 256×256 finishes sheet supplies district materials. Additional 256×256 PNG atlases for station props, crew, Arctic assets, patrol, the loading dock, equipment and industrial materials, the last with sixteen 64×64 cells, plus a 192×96 glyph atlas. The world and weapon use the same material set. The HUD uses atlas glyphs and solid vector bars. Impact marks recycle after 256 hits. Lift marks travel with the platform. Edges can overhang thin surfaces.
 * Warden is a T-pose GLB with 22 Mixamo-style joints and rigid single-joint weights. Its PNG reference is relative. Keep joint order and bind axes when editing. Locomotion, aiming and falls are procedural. The first-person player has a weapon and hand representation only.
 * The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. The ten sectors use authored collisions and chapter transitions. Both consoles independently track display, keyboard and breaker damage.
 * Optional offline C++ tools regenerate the rig and console font from the project root. The rig tool requires nlohmann json.hpp 3.11.3 on its include path. Prebuilt assets are included.
@@ -59,9 +59,15 @@ The patrol atlas supplies clothing, hardware and impact sprites. Hits follow the
 
 The smoke test checks the jump arc, switching, shot consumption, pellet hits, limb effects, headshots, impact recycling and checkpoint restoration. It writes weapon0–2 and strike0–2 PNG frames into the build output.
 
-## Arctic chapters
+## Life in Plaza 07
 
-The rooftop link leads into Rift Access. Meet Dr Sen, override the bore lift and enter quarantine. In Live Culture, get Dr Vale’s genome key and purge the specimen archive. After Last Light, contact Kim in Whiteout, repoint the dish and send the distress burst. Follow the cyan distance and amber bearing indicator. At a console, use Up and Down or the D-pad to match the sequence. An incorrect input restarts it. Escape or controller B/Circle disconnects.
+Spend one credit at the front of a concession with E, Y or Triangle. Each district has one purchase. Hot Fizz restores 20 HP and medical dispensers restore 55. Both warm you up and add one magazine to your reserve. You start with two credits and earn one per hostile guard kill. The TV above each machine runs a nine-second news loop. Shooting the receiver leaves the vending unit operational.
+
+Watch patrols from cover. After losing sight of you, guards investigate your last known position. Use a staffed desk after speaking to its operator to trigger a delayed PA test and draw patrols off their route.
+
+## Plaza chapters
+
+The rooftop link leads into Plaza Underpass. Meet Dr Sen, override the bore lift and enter quarantine. In Live Culture, get Dr Vale’s genome key and purge the specimen archive. After Last Light, contact Kim in Skyline Pirate TV, repoint the dish and broadcast the evidence. Follow the cyan distance and amber bearing indicator. At a console, use Up and Down or the D-pad to match the sequence. An incorrect input restarts it. Escape or controller B/Circle disconnects.
 
 Green aliens charge at close range. Scientists are friendly and provide access. Use E, Y or Triangle near a fallen armed guard to equip their gun and recover a magazine. You still start with all three weapon classes. Chapters carry ammunition forward and autosave on entry. Heated sections reverse cold buildup. A full exposure meter costs five health per second. The last 80 snow prints use rotated tangent normals and fade faster in stronger storms. They do not displace terrain.
 
@@ -78,9 +84,9 @@ A 14-point constrained ragdoll starts from the animated pose on death. Hits tran
 Look for lit signs over paired doorways. Each chapter has an optional passage that loops back into the main route. The wall panel in each room is single use and creates a checkpoint. Decisions carry across chapter transitions and affect subsequent conversations and the final radio report.
 
 * Dead Air — Enter Pump 3 along the right-hand wall to vent the tank row. Steam interrupts sight lines.
-* Rift Access — Check the Med Bay on the left after the ice tunnel for a trauma kit.
+* Plaza Underpass — Check the Med Bay on the left after the ice tunnel for a trauma kit.
 * Live Culture — Search the Isolation ward on the right for a control that slows the aliens in this chapter.
-* Whiteout — Find Rescue on the left in the heated station. Contact the pilot to reduce the rate of heat loss.
+* Skyline Pirate TV — Find Rescue on the left in the heated station. Contact the pilot to reduce the rate of heat loss.
 
 Shooting marked windowpanes lets freezing air into the immediate area. Shooting ceiling fixtures reduces local illumination. The PHR8 checkpoint stores broken panels and room decisions. Gunfire extends hostile detection range for three seconds. Scientists recoil from gunfire, then gesture after you speak with them.
 
@@ -100,11 +106,11 @@ Search the open locker in each signed side room. Ten hidden records vaults conta
 
 The audio mixer crossfades two original loops as you move between shelter and threat volumes. The airlock and secret panels use a pneumatic seal sample. The CRT sweep uses local glass coordinates, leaving the housing and broken display static. PHRB checkpoints include airlock and records-room state and can load PHRA and older saves.
 
-## Between Live Culture and Whiteout
+## Between Live Culture and Skyline Pirate TV
 
 | Sector | Contact | Required side objective | Optional supply route |
 |---|---|---|---|
-| 04 Brine Works | Ortiz | Open the brine valve | Inspection sump |
+| 04 Brew 9 Brewery | Ortiz | Open the malt valve | Inspection sump |
 | 05 The Span | Lin | Arm the cable brake | Winch shelter |
 | 06 Echo Weather | Basu | Isolate the return | Listening post |
 | 07 Night Shift | Reed | Transfer oxygen | Laundry |
@@ -113,7 +119,7 @@ The audio mixer crossfades two original loops as you move between shelter and th
 
 Talk to the contact and follow the bearing indicator to the side panel before hacking the main terminal. Each supply route rejoins the main path and grants up to 20 health and a spare magazine. Watch for red targeting beams from marksmen, dodge the crested aliens’ projectiles and shoot the sentries before their warning tone ends.
 
-For an older checkpoint already in Last Light or Whiteout, load a save from Night Shift or earlier, or start a new run to reach the inserted sectors. Whiteout keeps its original internal save ID.
+For an older checkpoint already in Last Light or Skyline Pirate TV, load a save from Night Shift or earlier, or start a new run to reach the inserted sectors. Skyline Pirate TV keeps its original internal save ID.
 
 The four pipe finishes in assets/pipe.png are generated by tools/pipe.cpp. The horizontal axis follows the cylinder length, with a separate radial mapping for the end caps.
 

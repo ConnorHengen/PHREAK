@@ -16,7 +16,7 @@ struct Mission {
   int roles[4];
 };
 constexpr Mission missions[] = {
-    {"02 / RIFT ACCESS",
+    {"02 / PLAZA UNDERPASS",
      {"FIND DR SEN AT THE ICE WINCH", "HACK THE BORE ELEVATOR",
       "ENTER QUARANTINE"},
      "SEN  /  THEY COPY OUR VOICES",
@@ -58,9 +58,9 @@ constexpr Mission missions[] = {
       {-1, 69, 1.4, 4}},
      {20, 10, 42, 64},
      {2, 0, 1, 1}},
-    {"10 / WHITEOUT",
-     {"RECOVER THE PILOT ACCESS CODE", "REPOINT THE RESCUE DISH",
-      "SEND THE DISTRESS BURST"},
+    {"10 / SKYLINE PIRATE TV",
+     {"RECOVER THE PILOT ACCESS CODE", "HIJACK THE CITY FEED",
+      "BROADCAST THE EVIDENCE"},
      "KIM  /  LAST FLIGHT INBOUND",
      {{0, 0, 0, 4, 4},
       {10, 0, 0, 5, 0},

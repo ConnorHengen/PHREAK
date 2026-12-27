@@ -49,6 +49,8 @@ struct V {
 };
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
 float yaw, pitch, clockTime, bob, kick, hurt;
+unsigned char *glyphs;
+U cityAtlas[512 * 512];
 U finishes[65536];
 U tubing[128 * 128];
 U pixels[N], atlas[65536];
@@ -118,6 +120,8 @@ struct State {
   Brood brood{};
   Mind minds[4]{};
   float callTime = 0;
+  int credits = 2;
+  bool sold = false, blackout = false;
 } g;
 #include "polar.hpp"
 #include "flank.hpp"
@@ -175,10 +179,39 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 120 && t < 136) {
+      if (t == 152) {
+        unsigned noise = (unsigned(index) * 2654435761u) ^
+                         unsigned(clockTime * 24) * 16777619u;
+        noise = (noise ^ (noise >> 14)) * 2246822519u;
+        int grey = noise >> 25;
+        color = rgb(grey, grey, grey + 20);
+      } else if (t >= 136 && t < 152) {
+        int tile = t - 136, x = 1 + int((u - floor(u)) * 125),
+            y = 1 + int((v - floor(v)) * 125);
+        if (t == 138 && abs(x - 64) < 7 && y >= 61 && y < 65 &&
+            sin(clockTime * 23) > .1f)
+          y = 61;
+        color = cityAtlas[(tile / 4 * 128 + y) * 512 + tile % 4 * 128 + x];
+        if (t == 138 && y >= 108) {
+          constexpr const char *news[] = {
+              "CURFEW AT 07", "TUNNEL SEALED", "CULTURE SAFE", "FEED SECURE",
+              "DRINK BREW 9", "TRAM HALTED",   "STAY INSIDE",  "NO SURVIVORS",
+              "SILENCE NOW",  "TANKS STABLE"};
+          const char *line = news[g.level];
+          int column = x / 8;
+          int ch = column < int(strlen(line)) ? line[column] : 32;
+          bool ink =
+              y < 120 &&
+              glyphs[(ch / 16 * 12 + y - 108) * 192 + ch % 16 * 12 + x % 8];
+          color = ink ? 0xffffec59 : 0xff180b28;
+        }
+        if ((t == 138 || t == 150) && y % 3 == 0)
+          intensity *= .73f;
+      } else if (t >= 120 && t < 136) {
         int slot = t - 120;
-        color = finishes[(slot / 4 * 64 + min(63,int((v - floor(v)) * 64))) * 256 +
-                         slot % 4 * 64 + min(63,int((u - floor(u)) * 64))];
+        color =
+            finishes[(slot / 4 * 64 + min(63, int((v - floor(v)) * 64))) * 256 +
+                     slot % 4 * 64 + min(63, int((u - floor(u)) * 64))];
       } else if (t >= 116 && t <= 118) {
         U old = pixels[index];
         float edge = 1 - abs(norm.dot(cameraAxis));
@@ -203,8 +236,9 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
                     (old & 255) * pass + 45 + sheen * 132);
       } else if (t >= 112) {
         int slot = t - 112;
-        color = tubing[(slot / 2 * 64 + min(63,int((v - floor(v)) * 64))) * 128 +
-                       slot % 2 * 64 + min(63,int((u - floor(u)) * 64))];
+        color =
+            tubing[(slot / 2 * 64 + min(63, int((v - floor(v)) * 64))) * 128 +
+                   slot % 2 * 64 + min(63, int((u - floor(u)) * 64))];
       } else if (t >= 96) {
         color =
             evidenceAtlas[((t - 96) / 4 * 64 + 1 + int((v - floor(v)) * 62)) *
@@ -283,7 +317,7 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
           }
       }
       if (!drawingCabin && g.level && !viewmodel && !outside(cam) && t != 63 &&
-          t != 16) {
+          t != 16 && t < 136) {
         intensity *= .46f + .32f * abs(sin((cam.z + z * cameraAxis.z) * .24f));
       }
       if (t == 56) {
@@ -424,7 +458,7 @@ struct Vertex {
 };
 vector<Vertex> mesh;
 V pivot[22];
-unsigned char *glyphs;
+
 #include "gloves.hpp"
 bool load() {
   int w, h, n;
@@ -433,6 +467,12 @@ bool load() {
   treadMap = stbi_load("assets/tread.png", &w, &h, &n, 4);
   if (!treadMap || w != 128 || h != 128)
     return false;
+  auto ad = stbi_load("assets/plaza.png", &w, &h, &n, 3);
+  if (!ad || w != 512 || h != 512)
+    return false;
+  for (int i = 0; i < 512 * 512; i++)
+    cityAtlas[i] = rgb(ad[i * 3], ad[i * 3 + 1], ad[i * 3 + 2]);
+  stbi_image_free(ad);
   auto paint = stbi_load("assets/finishes.png", &w, &h, &n, 3);
   if (!paint || w != 256 || h != 256)
     return false;
@@ -835,11 +875,13 @@ void terminal(V p, bool relay) {
 #include "yard.hpp"
 #include "passage.hpp"
 #include "freight.hpp"
+#include "plaza.hpp"
 void world() {
   id = 0;
   drawingCabin = true;
   passages();
   drawingCabin = false;
+  plazaWorld();
   furnishings();
   annex();
   if (g.level)
@@ -1119,7 +1161,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRC", 4);
+  f.write("PHRD", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -1141,12 +1183,12 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRC" || string(header, 4) == "PHRB" ||
-       string(header, 4) == "PHRA" || string(header, 4) == "PHR9" ||
-       string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
-       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
-       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
-       string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
+       string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
+       string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
+       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
+       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
+       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
                            : header[3] == '4' ? offsetof(State, level)
@@ -1156,6 +1198,7 @@ void restore() {
                            : header[3] == '8' ? offsetof(State, freightRoom)
                            : header[3] == '9' ? offsetof(State, transit)
                            : header[3] == 'A' ? offsetof(State, brood)
+                           : header[3] == 'C' ? offsetof(State, credits)
                            : header[3] == 'B' ? offsetof(State, minds)
                                               : sizeof tmp)) {
     if (header[3] == '2') {
@@ -1253,6 +1296,14 @@ void impact(Hit hit) {
   if (labHit(hit))
     return;
   auto [object, t, p, n] = hit;
+  if (object == 600) {
+    if (!g.blackout) {
+      g.blackout = true;
+      fixtureBurst(p, n, true);
+      soundAt(p, 230, .23, .8);
+    }
+    return;
+  }
   if (object == 240 || object == 241) {
     int i = object - 240;
     if (g.level >= 4 && sentryDamage(i) < 60) {
@@ -1312,6 +1363,8 @@ void impact(Hit hit) {
       inj.limp |= leg;
       inj.arm |= arm;
       if (e.hp <= 0)
+        ++g.credits;
+      if (e.hp <= 0)
         announce(head               ? "HEADSHOT"
                  : role(index) == 1 ? "CONTACT DOWN"
                                     : "WARDEN DOWN");
@@ -1370,6 +1423,9 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  V d = p - kiosk();
+  if (abs(d.x) < 1 && d.z > -.3f && d.z < 1.1f)
+    return false;
   if (blockedIsland(p))
     return false;
   if (g.level == nursery)
@@ -1409,6 +1465,9 @@ bool valid(V p) {
 string prompt() {
   if (handTime > 0 || cut > 0 || hacking)
     return "";
+  if (shopping())
+    return string("E   /   ") + (medical() ? "MED KIT" : "HOT FIZZ") +
+           "   1 CR   /   " + to_string(g.credits) + " CR";
   if (lockerNear())
     return "E   /   SEARCH LOCKERS";
   if (cacheNear())
@@ -1741,7 +1800,7 @@ void update(float dt) {
   cool -= dt;
   flash -= dt;
 }
-constexpr U cream = 0xfff3efd7, cyan = 0xff66dcff, amber = 0xffffad43,
+constexpr U cream = 0xfff3efd7, cyan = 0xff57f4ff, amber = 0xffffda32,
             ink = 0xff0a171d;
 void rect(int x, int y, int w, int h, U c) {
   for (int j = max(0, y); j < min(H, y + h); j++)
@@ -1810,7 +1869,7 @@ void activate() {
     kick = cool = reloadTime = flash = hurt = 0;
     resume();
     saveGame();
-    announce("HACK THE POLAR RESEARCH NET");
+    announce("PLAZA 07   /   PIRATE THE CITY FEED");
   } else if (s == "OPTIONS")
     menu(1);
   else if (s == "QUIT")
@@ -1863,8 +1922,8 @@ void overlay() {
       rect(x + 9, 160, 4, 130, cyan);
     }
     rect(44, 42, 80, 4, cyan);
-    rect(128, 42, 220, 1, cream);
-    label(46, 56, "01   /   ARCTIC LAB 07", 1.5, cyan);
+    rect(128, 42, 220, 4, 0xffff317c);
+    label(46, 56, "01   /   MEGA PLAZA 07", 1.5, cyan);
     for (int y = 0; y < 64; y++)
       for (int x = 0; x < 256; x++)
         if (title[y * 256 + x] > 75) {
@@ -1873,11 +1932,11 @@ void overlay() {
                rgb(light - 17, light, light + 30));
         }
     label(46, 151,
-          screen == 3   ? "SIGNAL SENT   /   COMPLETE"
+          screen == 3   ? "PLAZA 07   /   LIVE ON AIR"
           : screen == 4 ? "CARRIER LOST"
           : screen == 1 ? "SYSTEM OPTIONS"
           : session     ? "LINK SUSPENDED"
-                        : "CHAPTER 01   /   DEAD AIR",
+                        : "PIRATE TV   /   DEAD AIR",
           2, amber);
     auto r = choices();
     for (int i = 0; i < r.size(); i++) {
@@ -1940,7 +1999,7 @@ void overlay() {
     }
     if (hacking) {
       bezel(195, 96, 410, 122);
-      label(216, 116, "LAB 07  /  MIRROR THE SIGNAL", 1.7, cyan);
+      label(216, 116, "PLAZA 07  /  MIRROR THE SIGNAL", 1.7, cyan);
       for (int i = 0; i < codeLength(); i++) {
         label(230 + 57 * i, 151, codeBit(i) ? "UP" : "DN", 2,
               i < hackIndex    ? cyan
@@ -2148,6 +2207,38 @@ int main(int argc, char **argv) {
     scene();
     overlay();
     record("dock.png");
+    record("plaza.png");
+    float originalTime = clockTime;
+    for (int i = 0; i < 10; i++) {
+      g.level = i;
+      g.p = kiosk() - Z * 1.35f;
+      if (i) g.p.y = section(g.p.z).y;
+      if (!valid(g.p) || !shopping())
+        return 170 + i;
+    }
+    g.level = 0;
+    clockTime = 6.5f;
+    if (channel() != 150)
+      return 165;
+    clockTime = 8;
+    if (channel() != 152)
+      return 166;
+    clockTime = 9;
+    if (channel() != 138)
+      return 167;
+    clockTime = originalTime;
+    g.p = kiosk() - Z * 1.4f;
+    g.hp = 45;
+    if (!shopping() || !valid(g.p))
+      return 161;
+    action();
+    if (!g.sold || g.hp <= 45 || g.credits != 1 || shopping())
+      return 162;
+    impact({600, 138, kiosk() + Y * 2.6f, Z});
+    if (channel() != 139)
+      return 163;
+    g = State{};
+    noticeTime = 0;
     g.p = {1, 0, 1};
     g.angle = .56f;
     scene();
