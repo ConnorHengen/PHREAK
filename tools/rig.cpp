@@ -1,0 +1,70 @@
+#include "json.hpp"
+#include <fstream>
+#include <cmath>
+using namespace std;
+using J=nlohmann::json;
+J g;
+vector<unsigned char> bytes,joints;
+vector<float> pos,uv,weights,inv;
+struct P{float x,y,z;};
+vector<P> piv;
+int bone(string name,int parent,float x,float y,float z=0){
+ int i=piv.size();P p{};
+ if(parent>=0){p=piv[parent];g["nodes"][parent]["children"].push_back(i);}
+ piv.push_back({x,y,z});
+ g["nodes"].push_back({{"name","mixamorig:"+name},{"translation",{x-p.x,y-p.y,z-p.z}}});
+ g["skins"][0]["joints"].push_back(i);
+ inv.insert(inv.end(),{1,0,0,0,0,1,0,0,0,0,1,0,-x,-y,-z,1});return i;
+}
+struct Ring{float h,r,d,z=0;};
+void shape(int b,int t,vector<Ring>a,int side=0){
+ auto v=[&](int i,int k){
+ auto [h,r,d,z]=a[i];auto [x,y,w]=piv[b];float l=k*6.283185f/10,u=r*cos(l);
+ pos.insert(pos.end(),{x+(side?h*side:u),y+(side?u:h),w+z+d*sin(l)});
+ uv.insert(uv.end(),{(t%4+.04f+.092f*k)/4,(t/4+.96f-.92f*i/(a.size()-1))/4});
+ joints.insert(joints.end(),{(unsigned char)b,0,0,0});weights.insert(weights.end(),{1,0,0,0});
+ };
+ for(int i=1;i<a.size();i++)for(int k=0;k<10;k++){v(i-1,k);v(i,k);v(i,k+1);v(i-1,k);v(i,k+1);v(i-1,k+1);}
+}
+template<class T>int add(vector<T>&a,int n,string type){
+ int i=g["accessors"].size(),len=a.size()*sizeof(T);
+ g["bufferViews"].push_back({{"buffer",0},{"byteOffset",bytes.size()},{"byteLength",len}});
+ bytes.insert(bytes.end(),(unsigned char*)a.data(),(unsigned char*)a.data()+len);
+ g["accessors"].push_back({{"bufferView",i},{"componentType",sizeof(T)==1?5121:5126},{"count",a.size()/n},{"type",type}});return i;
+}
+int main(){
+ bone("Hips",-1,0,.93);bone("Spine",0,0,1.04);bone("Spine1",1,0,1.18);bone("Spine2",2,0,1.33);bone("Neck",3,0,1.48);bone("Head",4,0,1.55);
+ shape(0,8,{{-.1,0,0},{-.06,.17,.105},{.11,.16,.12}});
+ shape(1,9,{{-.06,.18,.13},{.015,.18,.13},{.02,.14,.11}});
+ shape(2,11,{{-.16,.15,.11},{.04,.18,.13},{.2,.22,.14},{.27,.17,.10},{.31,.055,.06}});
+ shape(4,8,{{-.06,.085,.08},{.13,.08,.08}});
+ shape(5,9,{{-.03,0,0},{0,.082,.105},{.13,.105,.105},{.22,.07,.075}});
+ shape(5,12,{{.066,.101,.112},{.114,.108,.12}});
+ shape(5,8,{{.105,.12,.134},{.13,.122,.132},{.20,.091,.105},{.225,.05,.06},{.23,0,0}});
+ shape(5,14,{{-.01,0,0,.105},{0,.052,.046,.11},{.057,.053,.045,.11},{.07,0,0,.11}});
+ for(int s:{-1,1}){
+ string n=s<0?"Right":"Left";
+ int a=bone(n+"Shoulder",3,s*.09,1.40);
+ bone(n+"Arm",a,s*.205,1.405);bone(n+"ForeArm",a+1,s*.50,1.405);bone(n+"Hand",a+2,s*.75,1.405);
+ shape(a+1,8,{{-.067,0,0},{-.04,.083,.09},{.055,.088,.092},{.18,.064,.069},{.26,.074,.069},{.318,.044,.05},{.33,0,0}},s);
+ shape(a+2,11,{{-.04,0,0},{0,.066,.061},{.084,.069,.06},{.245,.045,.046}},s);
+ shape(a+3,9,{{-.04,.049,.046},{.08,.055,.048},{.145,.034,.036},{.16,0,0}},s);
+ int b=bone(n+"UpLeg",0,s*.094,.93);bone(n+"Leg",b,s*.094,.5);bone(n+"Foot",b+1,s*.094,.10);bone(n+"ToeBase",b+2,s*.094,.04,.156);
+ shape(b,8,{{-.478,0,0},{-.438,.072,.082},{-.29,.088,.091},{-.24,.099,.11},{-.08,.093,.102},{.05,.079,.088},{.08,0,0}});
+ shape(b+1,8,{{-.32,.063,.07},{-.17,.082,.091},{-.066,.077,.08},{.02,.078,.084},{.055,0,0}});
+ shape(b+1,9,{{-.43,.055,.063},{-.24,.071,.076},{-.22,.079,.079}});
+ shape(b+2,9,{{-.10,0,0,.049},{-.099,.072,.143,.049},{-.034,.07,.14,.049},{.034,.059,.074},{.075,.06,.066}});
+ }
+ add(pos,3,"VEC3");for(int i=0;i<3;i++){float low=10,high=-10;for(int j=i;j<pos.size();j+=3){low=min(low,pos[j]);high=max(high,pos[j]);}g["accessors"][0]["min"].push_back(low);g["accessors"][0]["max"].push_back(high);}
+ add(uv,2,"VEC2");add(joints,4,"VEC4");add(weights,4,"VEC4");add(inv,16,"MAT4");
+ g["skins"][0]["inverseBindMatrices"]=4;
+ g["scenes"][0]["nodes"]={0,piv.size()};g["scene"]=0;
+ g["nodes"].push_back({{"mesh",0},{"skin",0}});
+ auto&m=g["meshes"][0]["primitives"][0];m["attributes"]={{"POSITION",0},{"TEXCOORD_0",1},{"JOINTS_0",2},{"WEIGHTS_0",3}};m["material"]=0;
+ g["materials"][0]["doubleSided"]=true;g["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]=0;
+ g["textures"][0]["source"]=0;g["images"][0]["uri"]="exchange.png";
+ g["asset"]["version"]="2.0";g["buffers"][0]["byteLength"]=bytes.size();
+ string j=g.dump();while(j.size()%4)j+=' ';
+ ofstream f("assets/warden.glb",ios::binary);auto put=[&](unsigned x){f.write((char*)&x,4);};
+ put(0x46546c67);put(2);put(28+j.size()+bytes.size());put(j.size());put(0x4e4f534a);f<<j;put(bytes.size());put(0x004e4942);f.write((char*)bytes.data(),bytes.size());
+}
