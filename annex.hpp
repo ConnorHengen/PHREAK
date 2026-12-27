@@ -1,8 +1,7 @@
 void annex() {
   auto &r = room();
   float w = r.depth;
-  int walls[] = {7, 52, 108, 108, 7, 52, 108, 108, 7, 108};
-  int floors[] = {5, 109, 109, 5, 5, 5, 109, 109, 5};
+
   auto wall = [](float x, float a, float b, float h, float top, int mat,
                  float gain = 1) {
     if (room().side > 0)
@@ -17,18 +16,18 @@ void annex() {
       top = h + size;
     }
     quad(p, width, Y * (top - h), mat, gain,
-         mat == 7 || mat == 108 || mat == 52 ? 2.5f
-         : mat == 53                         ? 1.8f
-                                             : 0.f);
+         mat >= 120 || mat == 7 || mat == 108 || mat == 52 ? 2.5f
+         : mat == 53                                       ? 1.8f
+                                                           : 0.f);
   };
   auto end = [](float t, float x0, float x1, float h, int mat) {
     quad(local(x0, t), X * ((x1 - x0) * room().side), Y * h, mat, 1, 2);
   };
-  surface(local(0, 0), local(w, 0), local(w, 1), local(0, 1), floors[g.level]);
+  surface(local(0, 0), local(w, 0), local(w, 1), local(0, 1), plan().deck);
   surface(local(0, 0, 3.5), local(w, 0, 3.5), local(w, 1, 3.5),
           local(0, 1, 3.5), 7, .66);
-  end(0, 0, w, 3.5, walls[g.level]);
-  end(1, 0, w, 3.5, walls[g.level]);
+  end(0, 0, w, 3.5, plan().service);
+  end(1, 0, w, 3.5, plan().service);
   wall(0, 0, .08, 0, 3.5, 108);
   wall(0, .27, .73, 0, 3.5, 52);
   wall(0, .92, 1, 0, 3.5, 108);
@@ -40,7 +39,7 @@ void annex() {
   }
   for (int j = 0; j < 8; j++)
     if (j != 1 && j != 2 && (!bypass() || (j != 5 && j != 6)))
-      wall(w, j * .125f, (j + 1) * .125f, 0, 3.5, walls[g.level]);
+      wall(w, j * .125f, (j + 1) * .125f, 0, 3.5, plan().service);
   for (float x : {1.f, w - 1.f}) {
     pipe(local(x, 0, 3.24), local(x, 1, 3.24), .10, 4);
     for (float t : {.16f, .49f, .83f}) {

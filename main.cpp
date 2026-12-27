@@ -49,6 +49,7 @@ struct V {
 };
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
 float yaw, pitch, clockTime, bob, kick, hurt;
+U finishes[65536];
 U tubing[128 * 128];
 U pixels[N], atlas[65536];
 float depth[N];
@@ -73,6 +74,13 @@ struct Hole {
 };
 #include "combat.hpp"
 #include "specimens.hpp"
+enum Behavior { Patrol, Investigate, Search, Engaged };
+struct Mind {
+  V home, end, last;
+  float timer = 0, scan = 0;
+  Behavior mode = Patrol;
+  bool ready = false, back = false;
+};
 struct State {
   V p{0, 0, -19};
   float angle = 0, look = 0, vy = 0, lift = 3;
@@ -108,6 +116,8 @@ struct State {
   int transit = 0, secret = 0;
   float gap = 0, panelHeight = 0, returnDoor = 0;
   Brood brood{};
+  Mind minds[4]{};
+  float callTime = 0;
 } g;
 #include "polar.hpp"
 #include "flank.hpp"
@@ -165,7 +175,11 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 116 && t <= 118) {
+      if (t >= 120 && t < 136) {
+        int slot = t - 120;
+        color = finishes[(slot / 4 * 64 + min(63,int((v - floor(v)) * 64))) * 256 +
+                         slot % 4 * 64 + min(63,int((u - floor(u)) * 64))];
+      } else if (t >= 116 && t <= 118) {
         U old = pixels[index];
         float edge = 1 - abs(norm.dot(cameraAxis));
         float sheen = clamp(edge * edge + .06f, 0.f, .76f);
@@ -189,8 +203,8 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
                     (old & 255) * pass + 45 + sheen * 132);
       } else if (t >= 112) {
         int slot = t - 112;
-        color = tubing[(slot / 2 * 64 + int((v - floor(v)) * 64)) * 128 +
-                       slot % 2 * 64 + int((u - floor(u)) * 64)];
+        color = tubing[(slot / 2 * 64 + min(63,int((v - floor(v)) * 64))) * 128 +
+                       slot % 2 * 64 + min(63,int((u - floor(u)) * 64))];
       } else if (t >= 96) {
         color =
             evidenceAtlas[((t - 96) / 4 * 64 + 1 + int((v - floor(v)) * 62)) *
@@ -419,6 +433,12 @@ bool load() {
   treadMap = stbi_load("assets/tread.png", &w, &h, &n, 4);
   if (!treadMap || w != 128 || h != 128)
     return false;
+  auto paint = stbi_load("assets/finishes.png", &w, &h, &n, 3);
+  if (!paint || w != 256 || h != 256)
+    return false;
+  for (int i = 0; i < 65536; i++)
+    finishes[i] = rgb(paint[i * 3], paint[i * 3 + 1], paint[i * 3 + 2]);
+  stbi_image_free(paint);
   auto metal = stbi_load("assets/pipe.png", &w, &h, &n, 3);
   if (!metal || w != 128 || h != 128)
     return false;
@@ -529,14 +549,20 @@ void guard(Guard &e, int index) {
   bool alien = role(index) == 1, scientist = role(index) == 2;
   bool elite = specialist(index);
   float breath = sin(clockTime * 3 + index) * .009f * (1 - e.fall);
+  bool working = scientist && (g.p - e.p).len() > 3.25f && g.fear < .1f;
+  bool searching = g.level && !scientist && g.minds[index].mode == Search;
   float swipe = alien && e.hp > 0 ? clamp((e.delay - 1.18f) * 3, 0.f, 1.f) : 0;
   float shield = scientist ? min(1.f, g.fear) : 0;
   float lunge = alien && e.hp > 0 ? max(0.f, 1 - abs(e.delay - .18f) * 4) : 0;
-  if (e.hp > 0)
+  if (e.hp > 0 && !g.level)
     state.facing = atan2(cam.x - e.p.x, cam.z - e.p.z);
   auto world = [&](V p) {
     if (body.active)
       return bones[index][attachment].point(p);
+    if (working)
+      p.z += .145f * max(0.f, p.y - 1);
+    if (searching && alien)
+      p.y -= .17f * max(0.f, p.y - .7f);
     p.y -= shield * .23f * clamp(p.y, 0.f, 1.f);
     if (alien) {
       p.z += .14f * max(0.f, p.y - .85f) + .19f * swipe;
@@ -554,7 +580,10 @@ void guard(Guard &e, int index) {
     for (int b = 0; b < 22; b++) {
       auto pose = [&](V p) {
         int base = b >= 14 ? 14 : 6, s = base == 14 ? 1 : -1;
-        float step = sin(e.phase) * s;
+        float step = scientist ? 0 : sin(e.phase) * s;
+        if (b == 5 && (working || searching))
+          p = pivot[5] +
+              (p - pivot[5]).pitch(working ? -.25f : .15f * sin(clockTime * 4));
         if (b >= base + 4) {
           if (b >= base + 5)
             p = pivot[base + 5] +
@@ -575,10 +604,11 @@ void guard(Guard &e, int index) {
                 (p - origin).roll(-s * (.66f + .65f * e.fall)).yaw(-s * 1.43f);
         }
         if (b >= base && b < base + 4) {
-          float lower =
-              scientist ? 1.12f - shield * 1.87f - (g.step && s > 0 ? .91f : 0)
-              : alien   ? .66f - swipe * 1.1f + .29f * step
-                        : 0;
+          float lower = working ? .32f + .074f * sin(clockTime * 8 + s * 1.7f)
+                        : scientist ? 1.12f - shield * 1.87f -
+                                          (g.step && s > 0 ? .91f : 0)
+                        : alien     ? .66f - swipe * 1.1f + .29f * step
+                                    : 0;
           if (alien)
             p = pivot[base + 1] +
                 (p - pivot[base + 1]).yaw(s * (.52f - .41f * swipe));
@@ -771,7 +801,8 @@ void guard(Guard &e, int index) {
     return;
   }
   region(9);
-  if (e.hp > 0 && e.delay > 1.59f)
+  if (e.hp > 0 && (!g.level || g.minds[index].mode == Engaged) &&
+      e.delay > 1.59f)
     pipe(world({0, 1.30f, .86f}), world({0, 1.30f, 1.02f}), .093f, 12, 3);
   pipe(world({0, 1.30f, .45f}),
        world({0, 1.30f, gunType(index) == 0 ? .68f : .86f}), .043f, 42);
@@ -809,11 +840,12 @@ void world() {
   drawingCabin = true;
   passages();
   drawingCabin = false;
+  furnishings();
   annex();
   if (g.level)
     habitat();
   else {
-    box({-7, -.35, -1}, {14, .35, 21}, 3, 1, 2);
+    box({-7, -.35, -1}, {14, .35, 21}, 128, 1, 2);
     quad({-6, 0, 8}, {6, 0, 0}, {0, 3, 12}, 5, 1.3, 2);
     for (float x : {-6.f, -.16f}) {
       quad({x, 0, 8}, X * .16, {0, 3, 12}, 6, 1, .8);
@@ -823,7 +855,7 @@ void world() {
              4);
     }
     box({-7, 0, 20}, {14, 3, 12}, 1, 1, 3);
-    quad({-7, 3.005, 20}, X * 14, Z * 12, 3, 1.1, 2);
+    quad({-7, 3.005, 20}, X * 14, Z * 12, 131, 1.1, 2);
     box({-7, 0, 36}, {14, 7, 13}, 2, 1, 3);
     quad({-7, 7.005, 36}, X * 14, Z * 13, 48, 1, 2);
     id = 30;
@@ -1004,8 +1036,8 @@ void scene() {
     if (p.age > 0)
       pipe(p.p, p.p - p.v * .023, .086, 88, 3);
   for (int i = 1; i < 4; i++)
-    if (specialist(i) && !role(i) && g.guards[i].hp > 0 &&
-        g.guards[i].delay < .62f && targeting.seen[i]) {
+    if (g.minds[i].mode == Engaged && specialist(i) && !role(i) &&
+        g.guards[i].hp > 0 && g.guards[i].delay < .62f && targeting.seen[i]) {
       V origin = g.guards[i].p + Y * 1.32f;
       pipe(origin, cam + cameraAxis * .55f - Y * .16f, .006, 63, 1.8);
     }
@@ -1087,7 +1119,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRB", 4);
+  f.write("PHRC", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -1109,11 +1141,12 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
-       string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
-       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
-       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
-       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHRC" || string(header, 4) == "PHRB" ||
+       string(header, 4) == "PHRA" || string(header, 4) == "PHR9" ||
+       string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
+       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
+       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
+       string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
                            : header[3] == '4' ? offsetof(State, level)
@@ -1123,6 +1156,7 @@ void restore() {
                            : header[3] == '8' ? offsetof(State, freightRoom)
                            : header[3] == '9' ? offsetof(State, transit)
                            : header[3] == 'A' ? offsetof(State, brood)
+                           : header[3] == 'B' ? offsetof(State, minds)
                                               : sizeof tmp)) {
     if (header[3] == '2') {
       tmp.open = tmp.feed = 1;
@@ -1178,6 +1212,7 @@ void reload() {
   }
 }
 #include "cargo_actions.hpp"
+#include "patrol.hpp"
 void fire() {
   if (heldCargo >= 0) {
     pushCargo(heldCargo, cameraAxis * 86,
@@ -1198,6 +1233,7 @@ void fire() {
   --g.ammo;
   pad.pulse(g.weapon);
   g.alarm = 3;
+  hear(g.p, 23);
   g.fear = 1;
   const auto &gun = guns[g.weapon];
   cool = gun.cycle;
@@ -1334,6 +1370,8 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if (blockedIsland(p))
+    return false;
   if (g.level == nursery)
     for (auto a : vats) {
       V d = p - a;
@@ -1385,6 +1423,8 @@ string prompt() {
     return "E   /   LIFT CARGO";
   if (canResupply())
     return "E   /   RESUPPLY";
+  if (nearSpeaker())
+    return "E   /   PING REMOTE PA";
   if (nearPanel() && !used())
     return string("E   /   ") + room().action;
   int loot = nearbyGun();
@@ -1448,6 +1488,14 @@ void update(float dt) {
   transferTick(dt);
   updateFreight(dt);
   scatter(dt);
+  if (g.callTime > 0) {
+    float old = g.callTime;
+    g.callTime = max(0.f, g.callTime - dt);
+    if (old > 8 && g.callTime <= 8) {
+      hear(speaker(), 28);
+      soundAt(speaker(), 833, .45, .15, 4);
+    }
+  }
   labTick(dt);
   if (g.level >= 4 && !(g.loot & supplyBit) && (g.p - supply()).len() < 1.35f) {
     g.loot |= supplyBit;
@@ -1623,22 +1671,24 @@ void update(float dt) {
       continue;
     }
     int kind = role(&e - g.guards);
+    int slot = int(&e - g.guards);
     if (kind == 2) {
-      e.phase = clockTime * .9f;
+      V approach = g.p - e.p;
+      faceToward(
+          slot,
+          approach.len() < 3.25f || g.fear > .1f ? heading(approach) : 0.f, dt);
+      e.phase = 0;
       continue;
     }
     V d = g.p - e.p;
-    if (abs(d.y) > (g.level ? 3.2f : 1.8f) || d.len() > (g.alarm > 0 ? 22 : 14))
-      continue;
-    bool visible = !concealed(g.p + Y * 1.5f, e.p + Y * 1.5f);
-    for (int i = 1; i < 20; i++)
-      if (!valid(e.p + d * (i * .05f)))
-        visible = false;
-    if (!visible) {
-      e.phase *= max(0.f, 1 - 4 * dt);
-      continue;
+    if (g.level) {
+      if (!aware(slot, dt))
+        continue;
+    } else {
+      if (abs(d.y) > 1.8f || d.len() > (g.alarm > 0 ? 22 : 14) ||
+          !lineClear(e.p, g.p))
+        continue;
     }
-
     bool special = specialist(int(&e - g.guards));
     bool spitter = special && kind == 1;
     bool marksman = special && kind == 0;
@@ -2208,6 +2258,24 @@ int main(int argc, char **argv) {
           fprintf(stderr, "spawn %d %f %f\n", level, e.p.x, e.p.z);
           return 63;
         }
+      {
+        auto original = g;
+        g.p = route(1);
+        for (int i = 1; i < 4; i++) {
+          planPatrol(i);
+          auto start = g.guards[i].p;
+          advance(i, g.minds[i].end, 1, .01f);
+          if ((start - g.guards[i].p).len() < .001f) {
+            fprintf(stderr, "stuck patrol %d %d\n", level, i);
+            return 155;
+          }
+          hear(start, 1);
+          if (g.minds[i].mode != Investigate)
+            return 156;
+          g = original;
+        }
+        g = original;
+      }
       if (level == nursery) {
         auto original = g;
         g.p = {-3, 0, 31.7};
@@ -2270,6 +2338,19 @@ int main(int argc, char **argv) {
         targeting = {};
         hurt = noticeTime = 0;
       }
+      {
+        auto saved = g;
+        float z = mission().spawns[0];
+        g.p = route(z - 5, plan().offsets[0] * .62f);
+        V eye = g.guards[0].p - g.p;
+        g.angle = atan2(eye.x, eye.z);
+        g.look = atan2(eye.y - .4f, hypot(eye.x, eye.z));
+        noticeTime = 0;
+        scene();
+        overlay();
+        record(("contact" + to_string(level) + ".png").c_str());
+        g = saved;
+      }
       // Sweep reachable intervals at quarter-metre spacing, from entry to exit.
       array<bool, 241> reachable{};
       reachable[120] = true;
@@ -2281,8 +2362,10 @@ int main(int argc, char **argv) {
                     (reachable[i] || reachable[i - 1] || reachable[i + 1]);
         }
         reachable = next;
-        if (none_of(next.begin(), next.end(), [](bool b) { return b; }))
+        if (none_of(next.begin(), next.end(), [](bool b) { return b; })) {
+          fprintf(stderr, "route %d %.2f\n", level, z);
           return 64;
+        }
       }
       if (level >= 4) {
         for (int j = 0; j <= 100; j++) {

@@ -3,6 +3,7 @@ void surface(V a, V b, V c, V d, int mat, float l = 1) {
   tri({a, 0, v}, {b, u, v}, {c, u, 0}, mat, l);
   tri({a, 0, v}, {c, u, 0}, {d, 0, 0}, mat, l);
 }
+#include "architecture.hpp"
 #include "annex.hpp"
 #include "district.hpp"
 #include "flank_draw.hpp"
@@ -14,9 +15,10 @@ void habitat() {
     auto a = m.path[i], b = m.path[i + 1];
     V l{a.x - a.r, a.y, a.z}, r = l + X * (2 * a.r), L{b.x - b.r, b.y, b.z},
                               R = L + X * (2 * b.r);
-    surface(l, r, R, L,
-            a.h ? (g.level == 9 || g.level == 2 || g.level == 7 ? 109 : 5) : 48,
-            a.h ? .94f : 1.25f);
+    int deck = !a.h ? 48 : i == 0 ? 5 : i >= 7 ? plan().ceiling : plan().deck;
+    surface(l, r, R, L, deck, a.h ? 1.17f : 1.25f);
+    if (a.h)
+      trusses(a, b, i);
     for (int side : {-1, 1}) {
       V p = side < 0 ? l : r, q = side < 0 ? L : R;
       if (g.level >= 4 && i == 6 && side == spur().side) {
@@ -38,13 +40,16 @@ void habitat() {
         pipe(p + Y * 2.8f, p + Y * 3, .14f, 63, 2);
       } else {
         V w = Y * (a.h * .63f), inset = X * (-side * 1.2f);
-        surface(p, q, q + w, p + w, g.level == 1 ? 49 : 52);
-        surface(p + w, q + w, q + Y * a.h + inset, p + Y * a.h + inset, 7, .6);
+        surface(p, q, q + w, p + w, cladding(i));
+        surface(p + w, q + w, q + Y * a.h + inset, p + Y * a.h + inset,
+                plan().ceiling, .86);
         pipe(p, p + w, .15f, 4);
         pipe(p + w, p + Y * a.h + inset, .16f, 4);
         for (float h : {.3f, .6f})
           pipe(p + w - Y * h, q + w - Y * h, .086f, 4);
-        if (g.level != 1 && a.h <= 6)
+        if ((g.level == 2 || g.level == 6 || g.level == 3 || g.level == 9 ||
+             (g.level == 7 && i == 1)) &&
+            a.h <= 6 && (side > 0 || i % 2))
           for (int j = 0; j < 3; j++) {
             V start = p + (q - p) * ((j + .2f) / 3) - X * (side * .16f);
             glass(i * 6 + (side > 0 ? 3 : 0) + j, start + Y * .54f,
@@ -58,24 +63,30 @@ void habitat() {
       quad(edge - Y * 30, X * (2 * width), Y * 30, 50, .63, 3);
     }
     if (a.h) {
-      surface(l + Y * a.h, r + Y * a.h, R + Y * a.h, L + Y * a.h, 7, .42);
+      surface(l + Y * a.h, r + Y * a.h, R + Y * a.h, L + Y * a.h,
+              plan().ceiling, .67);
       pipe(l + Y * a.h, r + Y * a.h, .18f, 4);
       lamp(54 + i, route(a.z) + V{-1, a.h - .38f, 0}, {2, .18, .35});
     }
     if (bulkhead(i)) {
       float high = max(a.h, m.path[i - 1].h);
-      V mid = route(a.z);
+      auto gate = portal(i);
+      V mid{gate.x, a.y, a.z};
+      float height = min(high - .16f, g.level == 7   ? 2.55f
+                                      : g.level == 4 ? 3.76f
+                                                     : 3.12f);
       for (float side : {-1.f, 1.f}) {
-        quad(mid + X * (2.25f * side), X * ((a.r - 2.25f) * side), Y * high, 7,
-             .92f, 2);
+        V base = mid + X * (side * gate.r);
+        quad(base, X * (a.x + side * a.r - base.x), Y * high, cladding(i), 1.14,
+             2);
+        box(base + V{-.12, 0, -.19}, {.24, height, .38}, 9, 1.3, .86);
+        quad(base + V{-.094, .7, -.2}, X * .188, Y * .96, 6, 1.4, .65);
       }
-      quad(mid + V{-2.25f, 3.6f, 0}, X * 4.5f, Y * (high - 3.6f), 4, 1, 2);
-      for (int side : {-1, 1}) {
-        V base = route(a.z) + X * (side * 2.25f);
-        pipe(base, base + Y * 3.6f, .19f, 6);
-      }
-      pipe(route(a.z) + V{-2.25, 3.6, 0}, route(a.z) + V{2.25, 3.6, 0}, .23f,
-           4);
+      V top = mid + V{-gate.r, height, 0};
+      quad(top, X * (2 * gate.r), Y * (high - height), plan().ceiling, 1.1, 2);
+      box(top + V{-.12, -.1, -.2}, {2 * gate.r + .24f, .23, .4}, 4, 1.2, 1);
+      box(mid + V{-.72f, height - .09f, -.23f}, {1.44, .086, .46},
+          i < 5 ? 94 : 110, 2.25);
     }
   }
   for (auto o : m.props) {

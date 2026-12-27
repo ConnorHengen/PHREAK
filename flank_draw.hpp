@@ -7,9 +7,9 @@ void drawFlank(float height) {
       b = flankPoint(v, i == 0 || i == 3 ? 0 : bulge(v));
     V c = flankPoint(v, bulge(v) + 4), d = flankPoint(u, bulge(u) + 4),
       h = Y * 3.2f;
-    surface(a, b, c, d, 5);
+    surface(a, b, c, d, plan().deck);
     surface(a + h, b + h, c + h, d + h, 7, .65);
-    surface(d, c, c + h, d + h, g.level == 7 ? 108 : 52);
+    surface(d, c, c + h, d + h, plan().service);
     pipe(d + Y * 2.83, c + Y * 2.83, .1, 4);
     if (i == 1 || i == 2)
       surface(a, b, b + h, a + h, 7);

@@ -15,7 +15,7 @@ void prepareSector() {
       j++;
     auto a = m.path[j], b = m.path[j + 1];
     float f = (z - a.z) / (b.z - a.z);
-    n.guards[i].p = {a.x + (b.x - a.x) * f + (i % 2 ? -1 : 1),
+    n.guards[i].p = {a.x + (b.x - a.x) * f + plans[n.level].offsets[i],
                      a.y + (b.y - a.y) * f, z};
     n.guards[i].hp =
         (m.roles[i] == 1 ? 96 : 75) + (n.level >= 4 && i >= 2 ? 24 : 0);

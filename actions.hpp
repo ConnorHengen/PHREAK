@@ -1,4 +1,12 @@
 void action() {
+  if (nearSpeaker()) {
+    g.callTime = 9;
+    typing = true;
+    handTime = .65f;
+    sound(620, .14);
+    announce("REMOTE PA   /   TEST IN ONE SECOND");
+    return;
+  }
   if (g.transit == 6 && (g.p - goal()).len() < 2.4f) {
     session = false;
     menu(3);

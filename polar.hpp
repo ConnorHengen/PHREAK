@@ -34,8 +34,8 @@ constexpr Mission missions[] = {
       {0, 27, 1.6, 4},
       {3, 33, 1.1, 3},
       {6, 56, 2, 5},
-      {-6, 67, 1.4, 6}},
-     {26, 17, 48, 70},
+      {-10, 66, 1.4, 6}},
+     {30, 19, 48, 73},
      {2, 1, 1, 0}},
     {"03 / LIVE CULTURE",
      {"GET THE GENOME KEY FROM DR VALE", "ERASE THE SPECIMEN ARCHIVE",
@@ -56,7 +56,7 @@ constexpr Mission missions[] = {
       {-11, 46, 2, 5},
       {-7, 55, 2, 5},
       {-1, 69, 1.4, 4}},
-     {21, 11, 42, 66},
+     {20, 10, 42, 64},
      {2, 0, 1, 1}},
     {"10 / WHITEOUT",
      {"RECOVER THE PILOT ACCESS CODE", "REPOINT THE RESCUE DISH",
@@ -77,7 +77,7 @@ constexpr Mission missions[] = {
       {9, 47, 1, 4},
       {-4, 76, 2, 8},
       {-8, 87, 1, 5}},
-     {48, 19, 67, 91},
+     {52, 17, 65, 93},
      {2, 1, 0, 1}},
 #include "sectors.inc"
 };
@@ -114,16 +114,18 @@ int role(int i) { return g.level ? mission().roles[i] : 0; }
 int gunType(int i) { return (i + 1 + g.level) % 3; }
 V consoleAt(int step) {
   auto a = mission().path[step == 1 ? 7 : 9];
-  return route(a.z - (step == 1 ? 0 : 2), step == 1 ? 2 : 0);
+  return route(a.z + (step == 1 ? 2.4f : -2.f), step == 1 ? 2.2f : 0);
 }
 V goal() { return g.step ? consoleAt(g.step) : g.guards[0].p; }
 bool bulkhead(int i) {
   return i > 0 && mission().path[i].h != mission().path[i - 1].h;
 }
+#include "layout.hpp"
 bool routeValid(V p) {
   for (int i = 1; i < 9; i++) {
     auto &gate = mission().path[i];
-    if (bulkhead(i) && abs(p.z - gate.z) < .42f && abs(p.x - gate.x) > 1.92f)
+    if (bulkhead(i) && abs(p.z - gate.z) < .42f &&
+        abs(p.x - portal(i).x) > portal(i).r - .33f)
       return false;
   }
   auto a = section(p.z);
