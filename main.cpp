@@ -122,6 +122,7 @@ struct State {
   float callTime = 0;
   int credits = 2;
   bool sold = false, blackout = false;
+  unsigned survey[10]{};
 } g;
 #include "polar.hpp"
 #include "flank.hpp"
@@ -188,9 +189,9 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       } else if (t >= 136 && t < 152) {
         int tile = t - 136, x = 1 + int((u - floor(u)) * 125),
             y = 1 + int((v - floor(v)) * 125);
-        if (t == 138 && abs(x - 64) < 7 && y >= 61 && y < 65 &&
+        if (t == 138 && abs(x - 64) < 7 && y >= 71 && y < 75 &&
             sin(clockTime * 23) > .1f)
-          y = 61;
+          y = 71;
         color = cityAtlas[(tile / 4 * 128 + y) * 512 + tile % 4 * 128 + x];
         if (t == 138 && y >= 108) {
           constexpr const char *news[] = {
@@ -468,10 +469,21 @@ bool load() {
   if (!treadMap || w != 128 || h != 128)
     return false;
   auto ad = stbi_load("assets/plaza.png", &w, &h, &n, 3);
-  if (!ad || w != 512 || h != 512)
+  if (!ad || w < 512 || h < 512) {
+    stbi_image_free(ad);
     return false;
-  for (int i = 0; i < 512 * 512; i++)
-    cityAtlas[i] = rgb(ad[i * 3], ad[i * 3 + 1], ad[i * 3 + 2]);
+  }
+  // Box-filter the source into a fixed 16 x 128-square runtime atlas.
+  for (int y=0; y<512; ++y)
+    for (int x=0; x<512; ++x) {
+      unsigned sum[3]{}, count=0;
+      for(int j=y*h/512; j<(y+1)*h/512; ++j)
+        for(int i=x*w/512; i<(x+1)*w/512; ++i) {
+          for(int k=0;k<3;++k) sum[k]+=ad[(j*w+i)*3+k];
+          ++count;
+        }
+      cityAtlas[y*512+x]=rgb(sum[0]/count,sum[1]/count,sum[2]/count);
+    }
   stbi_image_free(ad);
   auto paint = stbi_load("assets/finishes.png", &w, &h, &n, 3);
   if (!paint || w != 256 || h != 256)
@@ -1161,7 +1173,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRD", 4);
+  f.write("PHRE", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -1183,7 +1195,7 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
+      (string(header, 4) == "PHRE" || string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
        string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
        string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
        string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
@@ -1198,6 +1210,7 @@ void restore() {
                            : header[3] == '8' ? offsetof(State, freightRoom)
                            : header[3] == '9' ? offsetof(State, transit)
                            : header[3] == 'A' ? offsetof(State, brood)
+                           : header[3] == 'D' ? offsetof(State, survey)
                            : header[3] == 'C' ? offsetof(State, credits)
                            : header[3] == 'B' ? offsetof(State, minds)
                                               : sizeof tmp)) {
@@ -1543,8 +1556,10 @@ void use() {
   }
 }
 #include "actions.hpp"
+namespace field { void survey(); }
 void update(float dt) {
   transferTick(dt);
+  field::survey();
   updateFreight(dt);
   scatter(dt);
   if (g.callTime > 0) {
@@ -1905,7 +1920,12 @@ void bezel(int x, int y, int w, int h) {
   rect(x + 12, y + 4, w / 3, 2, cyan);
 }
 #include "glyph.hpp"
+#include "field.hpp"
 void overlay() {
+  if (!playing && screen==5) {
+    field::draw();
+    return;
+  }
   if (!playing) {
     for (int j = 0; j < H; j++)
       for (int i = 0; i < W; i++) {
@@ -2208,6 +2228,15 @@ int main(int argc, char **argv) {
     overlay();
     record("dock.png");
     record("plaza.png");
+    field::survey();
+    if(!g.survey[0]) return 180;
+    field::district=0;
+    field::draw();
+    record("survey.png");
+    field::page=1;
+    field::draw();
+    record("inventory.png");
+    field::page=0;
     float originalTime = clockTime;
     for (int i = 0; i < 10; i++) {
       g.level = i;
@@ -3027,7 +3056,7 @@ int main(int argc, char **argv) {
     auto now = SDL_GetPerformanceCounter();
     float dt = min(.08f, float(now - last) / SDL_GetPerformanceFrequency());
     last = now;
-    clockTime += dt;
+    if (playing || screen!=5) clockTime += dt;
     noticeTime -= dt;
     SDL_Event ev;
     bool shoot = false;
@@ -3051,6 +3080,9 @@ int main(int argc, char **argv) {
       if (ev.type == SDL_WINDOWEVENT &&
           ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST && playing)
         menu(0);
+      if (!playing && screen==5 &&
+          (ev.type==SDL_MOUSEMOTION || ev.type==SDL_MOUSEBUTTONDOWN))
+        continue;
       if (ev.type == SDL_MOUSEMOTION && (hacking || cut > 0) && playing)
         continue;
       if (ev.type == SDL_MOUSEMOTION) {
@@ -3081,11 +3113,26 @@ int main(int argc, char **argv) {
       SDL_Keycode key;
       if (ev.type == SDL_CONTROLLERBUTTONDOWN && pad.owns(ev.cbutton.which)) {
         pad.active = true;
-        key = pad.key(ev.cbutton.button, playing);
+        int b=ev.cbutton.button;
+        key = pad.key(b, playing);
+        if (b==SDL_CONTROLLER_BUTTON_BACK || b==SDL_CONTROLLER_BUTTON_TOUCHPAD)
+          key=SDLK_TAB;
+        if (!playing && screen==5) {
+          if (b==SDL_CONTROLLER_BUTTON_LEFTSHOULDER || b==SDL_CONTROLLER_BUTTON_DPAD_LEFT) key=SDLK_LEFT;
+          if (b==SDL_CONTROLLER_BUTTON_RIGHTSHOULDER || b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT) key=SDLK_RIGHT;
+        }
       } else if (ev.type == SDL_KEYDOWN && !ev.key.repeat)
         key = ev.key.keysym.sym;
       else
         continue;
+      if (!playing && screen==5) {
+        field::key(key);
+        continue;
+      }
+      if (playing && (key==SDLK_TAB || key==SDLK_m) && !hacking && !cut && !handTime && !g.transit) {
+        field::open();
+        continue;
+      }
       if (playing && hacking) {
         if (key == SDLK_ESCAPE || key == SDLK_c) {
           hacking = false;

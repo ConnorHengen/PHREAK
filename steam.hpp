@@ -13,12 +13,17 @@ bool concealed(V a, V b) {
     }
   return false;
 }
+constexpr V streetVents[]={{-1.6f,0,-13.4f},{4.9f,0,-8.3f},{-5.8f,0,-17.2f}};
 void vapor() {
-  for (int i = 0; i < 5; i++)
-    if (g.leaks[i] > 0) {
+  for (int i = 0; i < (g.level ? 5 : 8); i++) {
+    bool street = i>=5;
+    float pressure = street ? .42f+.24f*sin(clockTime*1.6f+i) : g.leaks[i];
+    if (pressure > 0) {
       for (int j = 0; j < 68; j++) {
         float t = fmod(clockTime * .83f + j * .618f, 1.f);
-        V p = plume(i) + V{1.06f - t * 2.6f,
+        V p = street ? streetVents[i-5] +
+          V{t*(.48f+sin(j*1.3f)*.5f),.08f+2.25f*t,t*.48f*cos(j*2.6f)}
+          : plume(i) + V{1.06f - t * 2.6f,
                            -.55f + t * 1.35f + sin(j * 3.2f) * t,
                            cos(j * 1.8f) * t};
         V q = (p - cam).yaw(-yaw).pitch(-pitch);
@@ -33,9 +38,10 @@ void vapor() {
                 1 - float((x - cx) * (x - cx) + (y - cy) * (y - cy)) / (r * r);
             if (f <= 0 || depth[k] * q.z > 1)
               continue;
-            float a = f * (1 - t) * .52f * min(1.f, g.leaks[i]);
+            float a = f * (1 - t) * .52f * min(1.f, pressure);
             pixels[k] = shade(pixels[k], 1 - a, a * 1.27f);
           }
       }
     }
+}
 }

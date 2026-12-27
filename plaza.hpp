@@ -13,6 +13,40 @@ int channel() {
   float t = fmod(clockTime, 9.f);
   return t < 6 ? 138 : t < 7 ? 150 : 152;
 }
+// A relay visible above the customs gate and again from the exposed spans.
+void relayMast(V base) {
+  for(float side:{-1.f,1.f}){
+    V leg=base+X*side*1.6f;
+    pipe(leg,base+Y*19,.16f,4);
+    for(int j=0;j<5;j++){
+      V a=leg+Y*(3*j)-X*(side*j*.25f);
+      pipe(a,a+Y*3-X*(side*(2.95f-.5f*j)),.07f,4);
+    }
+  }
+  pipe(base+Y*14,base+Y*24,.14f,4);
+  for(float y:{13.f,17.f})
+    pipe(base+Y*y,base+Y*(y+.45f),1.32f,4);
+  box(base+V{-.22f,24,-.22f},{.44f,.48f,.44f},15,sin(clockTime*4)>0?3.f:.45f);
+}
+void dockStreet(){
+  for(V v:streetVents){
+    box(v+V{-.65f,.01f,-.4f},{1.3f,.028f,.8f},9);
+    for(int i=0;i<9;++i)
+      box(v+V{-.6f+i*.14f,.04f,-.4f},{.05f,.025f,.8f},4);
+  }
+  relayMast({-4,8,14});
+  // Elevated commuter line. Endpoints disappear behind the two facades.
+  for(float y:{8.8f,11.2f})
+    box({-8,y,-2.6f},{16,.2f,.6f},4,1,2);
+  float train=fmod(clockTime,19.f)*5.f-21;
+  if(train<8)
+    for(int j=0;j<3;++j){
+      V car{train+j*4.3f,9,-2.55f};
+      box(car,{4.16f,2.16f,1.5f},120,1,2);
+      for(int k=0;k<4;++k)
+        box(car+V{.18f+k, .82f,-.04f},{.76f,.84f,.05f},12,1.65f);
+    }
+}
 void plazaWorld() {
   V a = kiosk() - X * .71f;
   box(a, {1.42f, 2.15f, .8f}, 4);
@@ -24,6 +58,7 @@ void plazaWorld() {
   quad(a + V{-.04f, 2.22f, .015f}, X * 1.5f, Y * 1.08f, channel(), 1.55);
   id = 0;
   if (!g.level) {
+    dockStreet();
     quad({-3, 4, -1.6f}, X * 6, Y * 4, 140, 1.7);
     for (int side : {-1, 1}) {
       quad({side * 6.94f, 6, -22}, Z * 21, Y * 15, 144, 1.55, 5);
@@ -37,6 +72,10 @@ void plazaWorld() {
   }
   const int posters[] = {140, 142, 143, 151, 141, 146, 142, 147, 150, 143};
   auto &m = mission();
+  if(g.level==5 || g.level==6 || g.level==3) {
+    auto a=m.path[g.level==3?7:2];
+    relayMast({a.x+26,a.y-3,a.z+22});
+  }
   for (int j = 0; j < 9; j++) {
     auto b = m.path[j], c = m.path[j + 1];
     for (int s : {-1, 1}) {
