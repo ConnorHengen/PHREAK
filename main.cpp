@@ -1,5 +1,6 @@
 #define SDL_MAIN_HANDLED
 #include "controls.hpp"
+#include "dynamics.hpp"
 #include <SDL.h>
 bool crouch = false;
 float zoom = 0, lens = 415;
@@ -101,6 +102,7 @@ struct State {
   V breaches[64]{};
   float fear = 0, alarm = 0;
   unsigned evidence = 0;
+  freight::Snapshot freightRoom{};
 } g;
 #include "polar.hpp"
 
@@ -681,6 +683,7 @@ void terminal(V p, bool relay) {
 #include "steam.hpp"
 #include "targeting.hpp"
 #include "yard.hpp"
+#include "freight.hpp"
 void world() {
   id = 0;
   annex();
@@ -710,9 +713,17 @@ void world() {
     id = 0;
     for (int s : {-1, 1}) {
       float x = s * 7;
-      if (s < 0)
-        quad({x, 0, -1}, Z * 33, Y * 8, 1, 1, 3);
-      else {
+      if (s < 0) {
+        freightHall();
+        quad({x, 0, -1}, Z * 22, Y * 8, 1, 1, 3);
+        quad({x, 3, 24}, Z * 4, Y * 5, 1, 1, 3);
+        quad({x, 3, 31}, Z, Y * 5, 1, 1, 3);
+        quad({x, 5, 20}, Z * 12, Y * 3, 1, 1, 3);
+        for (float z : {21.f, 28.f}) {
+          quad({x, 3.02, z}, X * .45, Z * 3, 6, 1, .55);
+          box({x, 4.97, z}, {.12, .13, 3}, 110, 1.7);
+        }
+      } else {
         quad({x, 0, -1}, Z * 2, Y * 8, 1, 1, 3);
         quad({x, 3.5f, 1}, Z * 17, Y * 4.5f, 1, 1, 3);
         quad({x, 0, 18}, Z * 14, Y * 8, 1, 1, 3);
@@ -736,6 +747,8 @@ void world() {
       for (int z = 36; z <= 48; z += 2)
         pipe({s * 6.7f, 7, float(z)}, {s * 6.7f, 8, float(z)}, .045, 4);
       for (int i = 0; i < 8; i++) {
+        if (s < 0 && i < 3)
+          continue;
         float f = 10 + (i * 13 % 7);
         box({s * 19.f, -2, 20.f + i * 5}, {6, f, 5}, 2, 1, 3);
         quad({s < 0 ? -12.99f : 18.99f, 5, 20.f + i * 5}, Z * 5, Y * (f - 8),
@@ -840,6 +853,7 @@ void scene() {
   upAxis = Y.pitch(pitch).yaw(yaw);
   world();
   fixtureLight();
+  freightLighting();
   drawShards();
   targeting.observe();
   snowfall();
@@ -938,7 +952,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHR8", 4);
+  f.write("PHR9", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -959,16 +973,17 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
-       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
-       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
-       string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
+       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
+       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
+       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
                            : header[3] == '4' ? offsetof(State, level)
                            : header[3] == '5' ? offsetof(State, bodies)
                            : header[3] == '6' ? offsetof(State, fixtures)
                            : header[3] == '7' ? offsetof(State, evidence)
+                           : header[3] == '8' ? offsetof(State, freightRoom)
                                               : sizeof tmp)) {
     if (header[3] == '2') {
       tmp.open = tmp.feed = 1;
@@ -985,6 +1000,7 @@ void restore() {
     hacking = false;
     handTime = cut = 0;
     targeting = {};
+    resetFreight();
     g = tmp;
     for (auto &d : drops)
       d = {};
@@ -1015,7 +1031,16 @@ void reload() {
     sound(410, .15, .55);
   }
 }
+#include "cargo_actions.hpp"
 void fire() {
+  if (heldCargo >= 0) {
+    pushCargo(heldCargo, cameraAxis * 86,
+              positionOf(g.freightRoom.cargo[heldCargo].p));
+    heldCargo = -1;
+    cool = .48f;
+    sound(90, .19, .45);
+    return;
+  }
   if (cool > 0 || reloadTime || drawTime > 0)
     return;
   if (!g.ammo) {
@@ -1043,6 +1068,11 @@ void fire() {
 float ground(V);
 void impact(Hit hit) {
   auto [object, t, p, n] = hit;
+  if (object >= 400 && object < 400 + freight::count) {
+    pushCargo(object - 400, (p - cam).unit() * (g.weapon == 2 ? 4.f : 18.f), p);
+    sound(121, .12, .5);
+    return;
+  }
   if (object >= 300 && object < 364) {
     int slot = object - 300;
     if (!g.fixtures[slot]) {
@@ -1065,7 +1095,7 @@ void impact(Hit hit) {
     announce("CONTACTS BLOWN  /  MANUAL OVERRIDE");
     return;
   }
-  if (object >= 100) {
+  if (object >= 100 && object < 228) {
     if (role((object - 100) / 32) == 2) {
       g.fear = 2;
       announce("HOLD FIRE   /   LAB CREW");
@@ -1142,6 +1172,8 @@ bool valid(V p) {
     return true;
   if (g.level)
     return routeValid(p);
+  if (p.x < -6.33f && p.z >= 20 && p.z < 32)
+    return freightAccess(p);
   if (abs(p.x) > 6.34 || blockedDock(p) || p.z > 48 || ground(p) > p.y + .18f)
     return false;
   if (p.z >= 32 && p.z < 36 && abs(p.x) > 1.72)
@@ -1157,6 +1189,12 @@ bool valid(V p) {
 string prompt() {
   if (handTime > 0 || cut > 0 || hacking)
     return "";
+  if (heldCargo >= 0)
+    return "E   /   RELEASE";
+  if (canTakeCargo())
+    return "E   /   LIFT CARGO";
+  if (canResupply())
+    return "E   /   RESUPPLY";
   if (nearPanel() && !used())
     return string("E   /   ") + room().action;
   int loot = nearbyGun();
@@ -1217,6 +1255,7 @@ void use() {
 }
 #include "actions.hpp"
 void update(float dt) {
+  updateFreight(dt);
   scatter(dt);
   g.fear = max(0.f, g.fear - dt);
   g.alarm = max(0.f, g.alarm - dt);
@@ -1271,6 +1310,8 @@ void update(float dt) {
   }
   for (V d : {X * motion.x, Z * motion.z}) {
     V q = g.p + d;
+    if (inFreight() && d.dot(d) > 0 && bumpCargo(q, d))
+      continue;
     if (valid(q) && !(g.stage >= 2 && q.z < 32))
       g.p = q;
   }
@@ -1438,6 +1479,7 @@ void activate() {
     saveGame();
   else if (s == "NEW GAME") {
     targeting = {};
+    resetFreight();
     g = State{};
     for (auto &d : drops)
       d = {};
@@ -1655,6 +1697,8 @@ void overlay() {
     label(617, 361, guns[g.weapon].name, 1.65, cyan);
     label(632, 401, to_string(g.ammo) + " / " + to_string(g.reserve), 2.7,
           amber);
+    if (inFreight() && !g.freightRoom.flags)
+      label(202, 76, "STORES   /   PLACE CARGO ON STRIPED PAD", 1.55, amber);
     auto hint = prompt();
     if (pad.active && !hint.empty() && !reloadTime) {
       icon(302, 316, 3, playstation());
@@ -2193,6 +2237,90 @@ int main(int argc, char **argv) {
         return 117;
       filesystem::remove(savePath);
     }
+    g = State{};
+    resetFreight();
+    playing = true;
+    cut = kick = zoom = noticeTime = handTime = 0;
+    crouch = false;
+    g.open = g.feed = 1;
+    g.p = {-7.6, 3, 22};
+    g.angle = -.92;
+    g.look = -.19;
+    auto runFreight = [](int frames) {
+      while (frames--)
+        updateFreight(1.f / 90);
+    };
+    runFreight(140);
+    scene();
+    overlay();
+    record("freight.png");
+    if (!valid({-7, 3, 22}) || valid({-7, 3, 26}) || valid({-20, 3, 29}))
+      return 118;
+    g.p = {-9, 3, 21.2};
+    g.angle = 0;
+    g.look = -.59;
+    scene();
+    if (!canTakeCargo())
+      return 119;
+    impact(target);
+    runFreight(2);
+    if (g.freightRoom.cargo[6].velocity.z < .2f)
+      return 126;
+    resetFreight();
+    g.freightRoom = {};
+    runFreight(140);
+    scene();
+    action();
+    if (heldCargo != 6)
+      return 120;
+    runFreight(40);
+    int rounds = g.ammo;
+    fire();
+    runFreight(7);
+    if (g.ammo != rounds || heldCargo != -1 ||
+        g.freightRoom.cargo[6].velocity.z < 1)
+      return 121;
+    resetFreight();
+    g.freightRoom = {};
+    runFreight(140);
+    handTime = 0;
+    scene();
+    action();
+    for (int i = 0; i < 300; i++) {
+      float f = (i + 1) / 300.f;
+      g.p = {-9 - 8 * max(0.f, 2 * f - 1), 3, 21.2f + 5.4f * min(1.f, 2 * f)};
+      g.look = -.05f;
+      runFreight(1);
+    }
+    runFreight(60);
+    if (heldCargo != 6 || g.freightRoom.flags)
+      return 122;
+    action();
+    runFreight(210);
+    if (!valid({-20, 3, 29}) || g.freightRoom.flags != 1)
+      return 123;
+    g.freightRoom = {};
+    restore();
+    runFreight(210);
+    if (!freight::loaded(g.freightRoom.cargo, -1) || !valid({-20, 3, 29}))
+      return 124;
+    g.p = {-21, 3, 29};
+    g.hp = 50;
+    scene();
+    action();
+    restore();
+    if (g.hp != 85 || canResupply() || g.freightRoom.flags != 3)
+      return 125;
+    {
+      ofstream legacy(savePath, ios::binary);
+      legacy.write("PHR8", 4);
+      legacy.write((char *)&g, offsetof(State, freightRoom));
+    }
+    g.hp = 1;
+    restore();
+    if (g.hp != 85 || g.freightRoom.flags || g.freightRoom.door)
+      return 127;
+    filesystem::remove(savePath);
     return 0;
   }
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER))

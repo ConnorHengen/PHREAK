@@ -3,7 +3,7 @@ SDL_AudioDeviceID device;
 int volume = 6, sensitivity = 5;
 struct Voice {
   int age, total;
-  float hz, noise, pan;
+  float hz, noise, pan, strength = 1;
 };
 struct Mixer {
   Voice voices[16]{};
@@ -34,7 +34,7 @@ struct Mixer {
         if (v.age < v.total) {
           float t = float(v.age) / v.total;
           float a =
-              1600 * (1 - t) * (1 - t) *
+              1600 * v.strength * (1 - t) * (1 - t) *
               ((1 - v.noise) * sin(v.hz * v.age * .00014248f * (1 - .32f * t)) +
                v.noise * randomSample());
           l += a * (1 - v.pan);
@@ -49,12 +49,20 @@ struct Mixer {
 void audioCallback(void *, Uint8 *data, int bytes) {
   mixer.mix(reinterpret_cast<short *>(data), bytes / 4);
 }
-void sound(float hz, float duration, float noise = 0, float pan = 0) {
+void sound(float hz, float duration, float noise = 0, float pan = 0,
+           float strength = 1) {
   if (!device)
     return;
   SDL_LockAudioDevice(device);
-  mixer.voices[mixer.next++ % 16] = {0, int(44100 * duration), hz, noise, pan};
+  mixer.voices[mixer.next++ % 16] = {
+      0, int(44100 * duration), hz, noise, pan, strength};
   SDL_UnlockAudioDevice(device);
+}
+void soundAt(V point, float hz, float duration, float noise,
+             float strength = 1) {
+  V d = point - g.p - Y * 1.4f;
+  sound(hz, duration, noise, .84f * d.unit().dot(X.yaw(g.angle)),
+        strength / (1 + .075f * d.dot(d)));
 }
 void ambience() {
   if (!device)

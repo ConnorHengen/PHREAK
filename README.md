@@ -24,7 +24,7 @@ ctest --test-dir build -C Release --output-on-failure
 .\build\Release\phreak.exe
 ```
 
-CMake downloads checksum-pinned SDL 2.32.8 on first configure. Keep assets beside the executable. Rebuild after changing assets. The test renders PNG frames in the executable directory and checks hit regions, save/load, lift travel and mission completion. It bypasses window and sound device initialization.
+CMake downloads checksum-pinned SDL 2.32.8 and Jolt Physics 5.3.0 on first configure. Keep assets beside the executable. Rebuild after changing assets. The test renders PNG frames in the executable directory and checks hit regions, save/load, lift travel and mission completion. It bypasses window and sound device initialization.
 
 ## Controls
 
@@ -37,7 +37,7 @@ Use arrows and Enter or the mouse in menus. WASD moves, Shift runs, Space jumps,
 * Warden is a T-pose GLB with 22 Mixamo-style joints and rigid single-joint weights. Its PNG reference is relative. Keep joint order and bind axes when editing. Locomotion, aiming and falls are procedural. The first-person player has a weapon and hand representation only.
 * The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. The four short levels use authored collisions and chapter transitions. Both consoles independently track display, keyboard and breaker damage.
 * Optional offline C++ tools regenerate the rig and console font from the project root. The rig tool requires nlohmann json.hpp 3.11.3 on its include path. Prebuilt assets are included.
-* Third-party code includes SDL2 (zlib), cgltf (MIT), stb_image, stb_image_write and stb_easy_font (MIT or public domain). See source headers for notices.
+* Third-party code includes Jolt Physics (MIT, see vendor/Jolt-LICENSE.txt), SDL2 (zlib), cgltf (MIT), stb_image, stb_image_write and stb_easy_font (MIT or public domain). See source headers for notices.
 
 ## Input and visual update
 
@@ -85,3 +85,9 @@ Look for lit signs over paired doorways. Each chapter has an optional passage th
 Shooting marked windowpanes lets freezing air into the immediate area. Shooting ceiling fixtures reduces local illumination. The PHR8 checkpoint stores broken panels and room decisions. Gunfire extends hostile detection range for three seconds. Scientists recoil from gunfire, then gesture after you speak with them.
 
 Options → Vibration toggles SDL controller rumble for this session. Weapon patterns vary by gun. Damage pulses take priority over shooting. Cold damage has a separate short pulse. Availability depends on the controller, driver and connection. Smoke tests use a virtual controller rumble callback. The game remains single-player.
+
+### Chapter 01 freight stores
+
+At the top of the ramp turn left at the amber lintel. Aim at a wooden crate and press E, Y or Triangle to carry it. Press use again to drop it, or fire to throw it. Set a crate down on the striped pad beside the shutter. The green light confirms the latch. Inside, use the medical chest for up to 35 health and one magazine of reserve ammunition. Leave through either opening to return to the relay.
+
+Seven cargo bodies run at 90 Hz in a local Jolt simulation. Cargo stays inside the freight hall. Pressure, angular motion, gun impacts, contact shadows and positional impact sounds use the simulated transforms. The player uses the existing movement controller with horizontal crate pushes. PHR9 saves preserve the cargo, door and claimed supplies. Older saves initialize the room on load. The smoke test writes freight.png.

@@ -1,4 +1,5 @@
 void enterLevel(int level) {
+  resetFreight();
   targeting = {};
   auto old = g;
   g = State{};
@@ -29,6 +30,8 @@ void enterLevel(int level) {
   announce(mission().name);
 }
 void action() {
+  if (freightAction())
+    return;
   if (nearPanel() && !used()) {
     caption = 4;
     g.evidence |= 1u << g.level;

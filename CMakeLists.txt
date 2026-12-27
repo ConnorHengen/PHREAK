@@ -12,3 +12,18 @@ target_link_libraries(phreak PRIVATE SDL2::SDL2-static)
 add_custom_command(TARGET phreak POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:phreak>/assets")
 enable_testing()
 add_test(NAME exchange COMMAND phreak --test)
+
+set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "" FORCE)
+set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
+set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+set(CPP_EXCEPTIONS_ENABLED ON CACHE BOOL "" FORCE)
+set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF CACHE BOOL "" FORCE)
+foreach(simd AVX AVX2 AVX512 F16C FMADD LZCNT TZCNT SSE4_1 SSE4_2)
+  set(USE_${simd} OFF CACHE BOOL "" FORCE)
+endforeach()
+FetchContent_Declare(JoltPhysics URL https://codeload.github.com/jrouwe/JoltPhysics/tar.gz/refs/tags/v5.3.0
+  URL_HASH SHA256=e7f9621e480646c434150e1fbe3a9410f4ec4b04ffe54791e0678326b741b918
+  SOURCE_SUBDIR Build)
+FetchContent_MakeAvailable(JoltPhysics)
+target_link_libraries(phreak PRIVATE Jolt)
+target_sources(phreak PRIVATE dynamics.cpp)
