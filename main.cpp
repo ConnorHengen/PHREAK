@@ -50,6 +50,7 @@ struct V {
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
 float yaw, pitch, clockTime, bob, kick, hurt;
 unsigned char *glyphs;
+U retail[2][512 * 512];
 U cityAtlas[512 * 512];
 U finishes[65536];
 U tubing[128 * 128];
@@ -123,6 +124,9 @@ struct State {
   int credits = 2;
   bool sold = false, blackout = false;
   unsigned survey[10]{};
+  int bag[3]{}, snack = 0;
+  float sip = 0, dropTime = 0;
+  V chute{};
 } g;
 #include "polar.hpp"
 #include "flank.hpp"
@@ -180,7 +184,27 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t == 152) {
+      if (t >= 160 && t < 192) {
+        int slot = (t - 160) % 16;
+        int x = 2 + int((u - floor(u)) * 123),
+            y = 2 + int((v - floor(v)) * 123);
+        color =
+            retail[t >= 176][(slot / 4 * 128 + y) * 512 + slot % 4 * 128 + x];
+        // Replace the manufacturer's suggested price with the plaza flat rate.
+        if ((t == 168 || t == 169) && x >= 99 && x < 121 && y >= 45 && y < 61) {
+          int digit = (x - 99) / 10;
+          int ch = digit == 0 ? '$' : '1';
+          bool ink = digit < 2 && y >= 47 && y < 59 &&
+                     glyphs[(ch / 16 * 12 + y - 47) * 192 + ch % 16 * 12 +
+                            (x - 99) % 10];
+          color = ink ? 0xff80ff86 : 0xff112224;
+        }
+        if (t >= 176 && t < 184 && y % 3 == 0)
+          intensity *= .78f;
+      } else if (t == 153) {
+        float w = .5f + .5f * sin(17 * v + 9 * u - clockTime * 7);
+        color = rgb(47 + 72 * w, 157 + 49 * w, 208 + 30 * w);
+      } else if (t == 152) {
         unsigned noise = (unsigned(index) * 2654435761u) ^
                          unsigned(clockTime * 24) * 16777619u;
         noise = (noise ^ (noise >> 14)) * 2246822519u;
@@ -189,25 +213,7 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       } else if (t >= 136 && t < 152) {
         int tile = t - 136, x = 1 + int((u - floor(u)) * 125),
             y = 1 + int((v - floor(v)) * 125);
-        if (t == 138 && abs(x - 64) < 7 && y >= 71 && y < 75 &&
-            sin(clockTime * 23) > .1f)
-          y = 71;
         color = cityAtlas[(tile / 4 * 128 + y) * 512 + tile % 4 * 128 + x];
-        if (t == 138 && y >= 108) {
-          constexpr const char *news[] = {
-              "CURFEW AT 07", "TUNNEL SEALED", "CULTURE SAFE", "FEED SECURE",
-              "DRINK BREW 9", "TRAM HALTED",   "STAY INSIDE",  "NO SURVIVORS",
-              "SILENCE NOW",  "TANKS STABLE"};
-          const char *line = news[g.level];
-          int column = x / 8;
-          int ch = column < int(strlen(line)) ? line[column] : 32;
-          bool ink =
-              y < 120 &&
-              glyphs[(ch / 16 * 12 + y - 108) * 192 + ch % 16 * 12 + x % 8];
-          color = ink ? 0xffffec59 : 0xff180b28;
-        }
-        if ((t == 138 || t == 150) && y % 3 == 0)
-          intensity *= .73f;
       } else if (t >= 120 && t < 136) {
         int slot = t - 120;
         color =
@@ -468,21 +474,32 @@ bool load() {
   treadMap = stbi_load("assets/tread.png", &w, &h, &n, 4);
   if (!treadMap || w != 128 || h != 128)
     return false;
+  for (int i = 0; i < 2; i++) {
+    auto sheet =
+        stbi_load(i ? "assets/reels.png" : "assets/mall.png", &w, &h, &n, 3);
+    if (!sheet || w != 512 || h != 512)
+      return false;
+    for (int j = 0; j < 512 * 512; j++)
+      retail[i][j] = rgb(sheet[j * 3], sheet[j * 3 + 1], sheet[j * 3 + 2]);
+    stbi_image_free(sheet);
+  }
   auto ad = stbi_load("assets/plaza.png", &w, &h, &n, 3);
   if (!ad || w < 512 || h < 512) {
     stbi_image_free(ad);
     return false;
   }
   // Box-filter the source into a fixed 16 x 128-square runtime atlas.
-  for (int y=0; y<512; ++y)
-    for (int x=0; x<512; ++x) {
-      unsigned sum[3]{}, count=0;
-      for(int j=y*h/512; j<(y+1)*h/512; ++j)
-        for(int i=x*w/512; i<(x+1)*w/512; ++i) {
-          for(int k=0;k<3;++k) sum[k]+=ad[(j*w+i)*3+k];
+  for (int y = 0; y < 512; ++y)
+    for (int x = 0; x < 512; ++x) {
+      unsigned sum[3]{}, count = 0;
+      for (int j = y * h / 512; j < (y + 1) * h / 512; ++j)
+        for (int i = x * w / 512; i < (x + 1) * w / 512; ++i) {
+          for (int k = 0; k < 3; ++k)
+            sum[k] += ad[(j * w + i) * 3 + k];
           ++count;
         }
-      cityAtlas[y*512+x]=rgb(sum[0]/count,sum[1]/count,sum[2]/count);
+      cityAtlas[y * 512 + x] =
+          rgb(sum[0] / count, sum[1] / count, sum[2] / count);
     }
   stbi_image_free(ad);
   auto paint = stbi_load("assets/finishes.png", &w, &h, &n, 3);
@@ -887,13 +904,17 @@ void terminal(V p, bool relay) {
 #include "yard.hpp"
 #include "passage.hpp"
 #include "freight.hpp"
+#include "mall.hpp"
 #include "plaza.hpp"
+#include "snacks.hpp"
 void world() {
   id = 0;
   drawingCabin = true;
   passages();
   drawingCabin = false;
   plazaWorld();
+  mall();
+  dispenseModel();
   furnishings();
   annex();
   if (g.level)
@@ -1106,6 +1127,11 @@ void scene() {
           .025f * kick,
       .39f - .055f * kick};
   p.y -= drawTime * .62f + (g.weapon == 1 ? .032f * zoom : 0);
+  if (g.sip > 0) {
+    drinkModel();
+    viewmodel = false;
+    return;
+  }
   gloves(p, reloadTime);
   if (handTime > 0) {
     viewmodel = false;
@@ -1173,7 +1199,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRE", 4);
+  f.write("PHRF", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -1195,7 +1221,8 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRE" || string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
+      (string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
+       string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
        string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
        string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
        string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
@@ -1210,6 +1237,7 @@ void restore() {
                            : header[3] == '8' ? offsetof(State, freightRoom)
                            : header[3] == '9' ? offsetof(State, transit)
                            : header[3] == 'A' ? offsetof(State, brood)
+                           : header[3] == 'E' ? offsetof(State, bag)
                            : header[3] == 'D' ? offsetof(State, survey)
                            : header[3] == 'C' ? offsetof(State, credits)
                            : header[3] == 'B' ? offsetof(State, minds)
@@ -1221,7 +1249,7 @@ void restore() {
     if (tmp.transit < 0 || tmp.transit > 6 || tmp.transit == 4 ||
         (tmp.transit == 2 && tmp.level == 3))
       return;
-    if (tmp.weapon < 0 || tmp.weapon >= 3)
+    if (tmp.weapon < 0 || tmp.weapon >= 3 || tmp.snack < 0 || tmp.snack >= 3)
       return;
     if (header[3] < '4') {
       tmp.loaded[0] = tmp.ammo;
@@ -1423,6 +1451,8 @@ void impact(Hit hit) {
 }
 bool nearLift(V p) { return p.z >= 32 && p.z <= 36 && abs(p.x) < 1.8; }
 float ground(V p) {
+  if (atrium(p))
+    return mallFloor(p);
   if (g.level)
     return section(p.z).y;
   if (p.z >= 36)
@@ -1436,6 +1466,8 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if (atrium(p) && mallBlocked(p))
+    return false;
   V d = p - kiosk();
   if (abs(d.x) < 1 && d.z > -.3f && d.z < 1.1f)
     return false;
@@ -1476,13 +1508,13 @@ bool valid(V p) {
   return true;
 }
 string prompt() {
-  if (handTime > 0 || cut > 0 || hacking)
+  if (g.sip > 0 || g.dropTime > 0 || handTime > 0 || cut > 0 || hacking)
     return "";
-  if(handset())
-    return string("E   /   CALL   ")+tenants[g.level].name;
-  if (shopping())
-    return string("E   /   ") + (medical() ? "MED KIT" : "HOT FIZZ") +
-           "   1 CR   /   " + to_string(g.credits) + " CR";
+  if (handset())
+    return string("E   /   CALL   ") + tenants[g.level].name;
+  if (shopping() || counter() >= 0)
+    return string("E   /   ") + goods[product()] + "   1 DOLLAR   /   CASH " +
+           to_string(g.credits);
   if (lockerNear())
     return "E   /   SEARCH LOCKERS";
   if (cacheNear())
@@ -1558,8 +1590,31 @@ void use() {
   }
 }
 #include "actions.hpp"
-namespace field { void survey(); }
+namespace field {
+void survey();
+}
+void snackTick(float dt) {
+  if (g.dropTime > 0) {
+    g.dropTime = max(0.f, g.dropTime - dt);
+    if (!g.dropTime) {
+      ++g.bag[g.snack];
+      announce(string(goods[g.snack]) + "   /   IN BAG");
+    }
+  }
+  if (g.sip > 0) {
+    float before = g.sip;
+    g.sip = max(0.f, g.sip - dt);
+    if (before > 1.7f && g.sip <= 1.7f)
+      sound(1260, .085, .42);
+    if (before > .85f && g.sip <= .85f) {
+      sound(g.snack == 2 ? 385 : 146, .24, .48);
+      g.hp = min(100, g.hp + (g.snack == 2 ? 45 : g.snack ? 25 : 20));
+      g.cold = g.snack == 1 ? 0 : max(0.f, g.cold - .3f);
+    }
+  }
+}
 void update(float dt) {
+  snackTick(dt);
   transferTick(dt);
   field::survey();
   updateFreight(dt);
@@ -1684,6 +1739,7 @@ void update(float dt) {
       announce("ROOFTOP   /   SIGNAL LOCKED");
     }
   }
+  motion.z += beltSpeed(g.p) * dt;
   for (V d : {X * motion.x, Z * motion.z}) {
     V q = g.p + d;
     if (inFreight() && d.dot(d) > 0 && bumpCargo(q, d))
@@ -1771,31 +1827,32 @@ void update(float dt) {
     if (kind == 1 && d.len() < 9 && e.phase < .001f)
       sound(78, .43f, .53f, -d.unit().dot(X.yaw(g.angle)));
     if (d.len() > (marksman ? 12.f : spitter ? 7.f : kind == 1 ? 1.1f : 3.f)) {
-      V pursuit=V{d.x, 0, d.z}.unit();
+      V pursuit = V{d.x, 0, d.z}.unit();
       // Healthy hunters arc around a target before closing for a bite.
-      if(g.level && kind==1 && !spitter && !inj.limp && d.len()>3 && d.len()<9){
-        V flank=pursuit.yaw(slot%2?.58f:-.58f);
-        V probe=e.p+flank*.45f;
-        if(valid(probe) && abs(ground(probe)-e.p.y)<.16f) pursuit=flank;
+      if (g.level && kind == 1 && !spitter && !inj.limp && d.len() > 3 &&
+          d.len() < 9) {
+        V flank = pursuit.yaw(slot % 2 ? .58f : -.58f);
+        V probe = e.p + flank * .45f;
+        if (valid(probe) && abs(ground(probe) - e.p.y) < .16f)
+          pursuit = flank;
       }
-      V q = e.p + pursuit *
-                      (dt * (inj.limp    ? .55f
-                             : kind == 1 ? (g.level == 2 && used() ? 1.1f
-                                            : d.len() < 4          ? 3.8f
-                                                                   : 2.5f)
-                                         : 1.3f));
+      V q = e.p + pursuit * (dt * (inj.limp    ? .55f
+                                   : kind == 1 ? (g.level == 2 && used() ? 1.1f
+                                                  : d.len() < 4          ? 3.8f
+                                                                         : 2.5f)
+                                               : 1.3f));
       if (valid(q) && abs(ground(q) - e.p.y) < .08f) {
         e.p = q;
         e.p.y = ground(q);
         e.phase += dt * (kind == 1 ? 10 : 6);
       }
     }
-    if(g.level && marksman && !inj.limp && d.len()<5 && e.delay>.65f){
-      V retreat=e.p-V{d.x,0,d.z}.unit()*(dt*1.2f);
-      if(valid(retreat) && abs(ground(retreat)-e.p.y)<.08f){
-        e.p=retreat;
-        e.p.y=ground(retreat);
-        e.phase+=dt*6;
+    if (g.level && marksman && !inj.limp && d.len() < 5 && e.delay > .65f) {
+      V retreat = e.p - V{d.x, 0, d.z}.unit() * (dt * 1.2f);
+      if (valid(retreat) && abs(ground(retreat) - e.p.y) < .08f) {
+        e.p = retreat;
+        e.p.y = ground(retreat);
+        e.phase += dt * 6;
       }
     }
     if (kind == 1 && d.len() > (spitter ? 9.f : 1.65f))
@@ -1939,7 +1996,7 @@ void bezel(int x, int y, int w, int h) {
 #include "glyph.hpp"
 #include "field.hpp"
 void overlay() {
-  if (!playing && screen==5) {
+  if (!playing && screen == 5) {
     field::draw();
     return;
   }
@@ -2246,19 +2303,21 @@ int main(int argc, char **argv) {
     record("dock.png");
     record("plaza.png");
     field::survey();
-    if(!g.survey[0]) return 180;
-    field::district=0;
+    if (!g.survey[0])
+      return 180;
+    field::district = 0;
     field::draw();
     record("survey.png");
-    field::page=1;
+    field::page = 1;
     field::draw();
     record("inventory.png");
-    field::page=0;
+    field::page = 0;
     float originalTime = clockTime;
     for (int i = 0; i < 10; i++) {
       g.level = i;
       g.p = kiosk() - Z * 1.35f;
-      if (i) g.p.y = section(g.p.z).y;
+      if (i)
+        g.p.y = section(g.p.z).y;
       if (!valid(g.p) || !shopping())
         return 170 + i;
     }
@@ -2270,7 +2329,7 @@ int main(int argc, char **argv) {
     if (channel() != 152)
       return 166;
     clockTime = 9;
-    if (channel() != 138)
+    if (channel() < 176 || channel() > 183)
       return 167;
     clockTime = originalTime;
     g.p = kiosk() - Z * 1.4f;
@@ -2278,11 +2337,33 @@ int main(int argc, char **argv) {
     if (!shopping() || !valid(g.p))
       return 161;
     action();
-    if (!g.sold || g.hp <= 45 || g.credits != 1 || shopping())
+    if (!g.sold || g.hp != 45 || g.credits != 1 || !g.dropTime)
       return 162;
-    if(!handset()) return 181;
+    snackTick(1);
+    if (g.bag[0] != 1)
+      return 183;
+    field::page = 1;
+    field::cursor = 3;
+    field::draw();
+    record("bag.png");
+    field::key(SDLK_RETURN);
+    if (!g.sip || g.bag[0])
+      return 184;
+    snackTick(.65f);
+    scene();
+    record("can.png");
+    snackTick(.75f);
+    scene();
+    record("sip.png");
+    snackTick(1);
+    if (g.hp != 65 || g.sip)
+      return 185;
+    field::page = 0;
+    if (!handset())
+      return 181;
     action();
-    if(!(g.survey[0]&callLogged)) return 182;
+    if (!(g.survey[0] & callLogged))
+      return 182;
     impact({600, 138, kiosk() + Y * 2.6f, Z});
     if (channel() != 139)
       return 163;
@@ -2415,6 +2496,52 @@ int main(int argc, char **argv) {
           g = original;
         }
         g = original;
+      }
+      if (level == 5) {
+        auto saved = g;
+        g.p = {0, 14, 73};
+        g.angle = 0;
+        g.look = .13f;
+        scene();
+        record("mall.png");
+        g.p = {-6, 18, 87.6f};
+        scene();
+        record("cinema.png");
+        g.p = {0, 14, 85};
+        g.angle = 1.25f;
+        scene();
+        record("shops.png");
+        for (int side : {-1, 1}) {
+          V rider{7.f * side, side > 0 ? 14.f : 18.f, side > 0 ? 78.f : 87.f};
+          for (int j = 0; j < 600; j++) {
+            rider.z += beltSpeed(rider) * .01f;
+            if (!valid(rider))
+              return 186;
+            rider.y = ground(rider);
+          }
+          if (abs(rider.y - (side > 0 ? 18.f : 14.f)) > .06f)
+            return 187;
+        }
+        g.credits = 3;
+        for (int k = 0; k < 3; k++) {
+          g.p = {3.86f + 1.64f * k, 14, 89.9f};
+          int count = g.bag[k];
+          if (!valid(g.p) || counter() != k)
+            return 188;
+          action();
+          snackTick(1);
+          if (g.bag[k] != count + 1 || g.credits != 2 - k)
+            return 189;
+        }
+        action();
+        if (g.dropTime || g.credits)
+          return 190;
+        saveGame();
+        g.bag[1] = 0;
+        restore();
+        if (!g.bag[1])
+          return 191;
+        g = saved;
       }
       if (level == nursery) {
         auto original = g;
@@ -3076,7 +3203,8 @@ int main(int argc, char **argv) {
     auto now = SDL_GetPerformanceCounter();
     float dt = min(.08f, float(now - last) / SDL_GetPerformanceFrequency());
     last = now;
-    if (playing || screen!=5) clockTime += dt;
+    if (playing || screen != 5)
+      clockTime += dt;
     noticeTime -= dt;
     SDL_Event ev;
     bool shoot = false;
@@ -3100,8 +3228,8 @@ int main(int argc, char **argv) {
       if (ev.type == SDL_WINDOWEVENT &&
           ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST && playing)
         menu(0);
-      if (!playing && screen==5 &&
-          (ev.type==SDL_MOUSEMOTION || ev.type==SDL_MOUSEBUTTONDOWN))
+      if (!playing && screen == 5 &&
+          (ev.type == SDL_MOUSEMOTION || ev.type == SDL_MOUSEBUTTONDOWN))
         continue;
       if (ev.type == SDL_MOUSEMOTION && (hacking || cut > 0) && playing)
         continue;
@@ -3115,7 +3243,7 @@ int main(int argc, char **argv) {
                    ev.motion.y < 186 + 29 * choices().size())
           selection = (ev.motion.y - 186) / 29;
       }
-      if (playing && !hacking && ev.type == SDL_MOUSEBUTTONDOWN &&
+      if (playing && !g.sip && !hacking && ev.type == SDL_MOUSEBUTTONDOWN &&
           ev.button.button == SDL_BUTTON_RIGHT)
         reload();
       if (ev.type == SDL_MOUSEBUTTONDOWN &&
@@ -3128,28 +3256,36 @@ int main(int argc, char **argv) {
           activate();
         }
       }
-      if (playing && ev.type == SDL_MOUSEWHEEL && ev.wheel.y)
+      if (playing && !g.sip && ev.type == SDL_MOUSEWHEEL && ev.wheel.y)
         equip(g.weapon + (ev.wheel.y > 0 ? -1 : 1));
       SDL_Keycode key;
       if (ev.type == SDL_CONTROLLERBUTTONDOWN && pad.owns(ev.cbutton.which)) {
         pad.active = true;
-        int b=ev.cbutton.button;
+        int b = ev.cbutton.button;
         key = pad.key(b, playing);
-        if (b==SDL_CONTROLLER_BUTTON_BACK || b==SDL_CONTROLLER_BUTTON_TOUCHPAD)
-          key=SDLK_TAB;
-        if (!playing && screen==5) {
-          if (b==SDL_CONTROLLER_BUTTON_LEFTSHOULDER || b==SDL_CONTROLLER_BUTTON_DPAD_LEFT) key=SDLK_LEFT;
-          if (b==SDL_CONTROLLER_BUTTON_RIGHTSHOULDER || b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT) key=SDLK_RIGHT;
+        if (b == SDL_CONTROLLER_BUTTON_BACK ||
+            b == SDL_CONTROLLER_BUTTON_TOUCHPAD)
+          key = SDLK_TAB;
+        if (!playing && screen == 5) {
+          if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER ||
+              b == SDL_CONTROLLER_BUTTON_DPAD_LEFT)
+            key = SDLK_LEFT;
+          if (b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER ||
+              b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
+            key = SDLK_RIGHT;
         }
       } else if (ev.type == SDL_KEYDOWN && !ev.key.repeat)
         key = ev.key.keysym.sym;
       else
         continue;
-      if (!playing && screen==5) {
+      if (!playing && screen == 5) {
         field::key(key);
         continue;
       }
-      if (playing && (key==SDLK_TAB || key==SDLK_m) && !hacking && !cut && !handTime && !g.transit) {
+      if (playing && g.sip > 0 && key != SDLK_ESCAPE)
+        continue;
+      if (playing && !g.dropTime && (key == SDLK_TAB || key == SDLK_m) &&
+          !hacking && !cut && !handTime && !g.transit) {
         field::open();
         continue;
       }
@@ -3207,7 +3343,7 @@ int main(int argc, char **argv) {
         (pad.trigger ||
          (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)))
       shoot = true;
-    if (playing && shoot && !handTime && !hacking && !cut)
+    if (playing && !g.sip && shoot && !handTime && !hacking && !cut)
       fire();
     overlay();
     ambience();

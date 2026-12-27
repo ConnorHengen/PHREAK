@@ -61,7 +61,9 @@ The smoke test checks the jump arc, switching, shot consumption, pellet hits, li
 
 ## Life in Plaza 07
 
-Spend one credit at the front of a concession with E, Y or Triangle. Each district has one purchase. Hot Fizz restores 20 HP and medical dispensers restore 55. Both warm you up and add one magazine to your reserve. You start with two credits and earn one per hostile guard kill. The TV above each machine runs a nine-second news loop. Shooting the receiver leaves the vending unit operational.
+Spend one dollar with E, Y or Triangle. You start with two dollars and earn one per hostile guard kill. Each district kiosk has one serving. Its breakable TV cycles between animated local news, signal loss and static. Once the item drops into your bag, open the field kit with Tab or Select, change to Inventory, scroll past the guns and confirm to use it. Fizz restores 20 HP, Brew 9 restores 25 and clears cold, and a Power Brick restores 45. PHRF checkpoints keep supplies and in-progress purchases.
+
+Halfway through chapter 05, High Street opens into the shopping concourse. Ride the right escalator up to Cinema 7 for the looping Jurassic Parking trailer and explore the side balconies. The left escalator returns you to the fountains. Under the cinema, three machines sell all three products while you have cash. Continue under the balcony to the brake house and the second outdoor span. The retail art and two eight-frame sequences use assets/mall.png and assets/reels.png.
 
 Watch patrols from cover. After losing sight of you, guards investigate your last known position. Use a staffed desk after speaking to its operator to trigger a delayed PA test and draw patrols off their route.
 
@@ -111,7 +113,7 @@ The audio mixer crossfades two original loops as you move between shelter and th
 | Sector | Contact | Required side objective | Optional supply route |
 |---|---|---|---|
 | 04 Brew 9 Brewery | Ortiz | Open the malt valve | Inspection sump |
-| 05 The Span | Lin | Arm the cable brake | Winch shelter |
+| 05 High Street | Lin | Arm the cable brake | Winch shelter |
 | 06 Echo Weather | Basu | Isolate the return | Listening post |
 | 07 Night Shift | Reed | Transfer oxygen | Laundry |
 | 08 The Nursery | Mori | Cut nutrient flow | Cold storage |

@@ -1,24 +1,37 @@
 // The concession and public address receiver share a steel plinth.
-V kiosk() { return g.level ? route(5, mission().path[1].x > 0 ? -2.15f : 2.15f) : V{2.45f, 0, -14.7f}; }
+V kiosk() {
+  return g.level ? route(5, mission().path[1].x > 0 ? -2.15f : 2.15f)
+                 : V{2.45f, 0, -14.7f};
+}
 // The service handset has a private return line independent of the TV.
-constexpr unsigned callLogged=1u<<30;
-struct Resident { const char *name, *first, *reply; };
-constexpr Resident tenants[]={
- {"MRS VENN / RENT CONTROL","MY FLAT WAS HERE BEFORE THE DOCK","SHUTTER SWITCH IS ON YOUR LEFT"},
- {"NIX / TUNNEL BUSKER","THE ECHO SINGS A VERSE AHEAD","SEN HAS A RECORDING OF IT"},
- {"DOC ZERO / NIGHT DENTIST","THEY ALL GREW THE SAME TOOTH","VALE KEEPS THE ORIGINAL"},
- {"DOT / PIRATE RADIO","WE HAVE NINE THOUSAND LISTENERS","MAKE IT TEN THOUSAND"},
- {"FERM / MASTER BREWER","THE YEAST APPLIED FOR CITIZENSHIP","DRAIN THE TANKS BEFORE IT VOTES"},
- {"LIN TWO / TRAM INSPECTOR","I PUNCHED MY OWN TICKET TWICE","THE OTHER LIN CUT THE CABLE"},
- {"GUS / CLOUD TECH","THE SNOW IS ON A METER","BASU CAN SPOOF THE BEACON"},
- {"SISTER STATIC / NIGHT NURSE","ALL THE BEDS ARE STILL WARM","THE WING WOKE UP AT ONCE"},
- {"PIP / BULB COLLECTOR","THE TRANSMITTER EATS THE LIGHT","GROUND IT BEFORE YOU LEAVE"},
- {"NELL / TANK CLEANER","THEY TAP BACK THROUGH THE GLASS","KEEP YOUR FIRE OFF THE TANKS"}
+constexpr unsigned callLogged = 1u << 30;
+struct Resident {
+  const char *name, *first, *reply;
 };
-bool handset(){
-  V d=g.p-kiosk();
-  return !g.transit && abs(d.x)<1.55f && d.z<0 && d.z>-1.8f &&
-         abs(d.y)<1 && (g.sold || d.x<-.72f);
+constexpr Resident tenants[] = {
+    {"MRS VENN / RENT CONTROL", "MY FLAT WAS HERE BEFORE THE DOCK",
+     "SHUTTER SWITCH IS ON YOUR LEFT"},
+    {"NIX / TUNNEL BUSKER", "THE ECHO SINGS A VERSE AHEAD",
+     "SEN HAS A RECORDING OF IT"},
+    {"DOC ZERO / NIGHT DENTIST", "THEY ALL GREW THE SAME TOOTH",
+     "VALE KEEPS THE ORIGINAL"},
+    {"DOT / PIRATE RADIO", "WE HAVE NINE THOUSAND LISTENERS",
+     "MAKE IT TEN THOUSAND"},
+    {"FERM / MASTER BREWER", "THE YEAST APPLIED FOR CITIZENSHIP",
+     "DRAIN THE TANKS BEFORE IT VOTES"},
+    {"LIN TWO / TRAM INSPECTOR", "I PUNCHED MY OWN TICKET TWICE",
+     "THE OTHER LIN CUT THE CABLE"},
+    {"GUS / CLOUD TECH", "THE SNOW IS ON A METER", "BASU CAN SPOOF THE BEACON"},
+    {"SISTER STATIC / NIGHT NURSE", "ALL THE BEDS ARE STILL WARM",
+     "THE WING WOKE UP AT ONCE"},
+    {"PIP / BULB COLLECTOR", "THE TRANSMITTER EATS THE LIGHT",
+     "GROUND IT BEFORE YOU LEAVE"},
+    {"NELL / TANK CLEANER", "THEY TAP BACK THROUGH THE GLASS",
+     "KEEP YOUR FIRE OFF THE TANKS"}};
+bool handset() {
+  V d = g.p - kiosk();
+  return !g.transit && abs(d.x) < 1.55f && d.z < 0 && d.z > -1.8f &&
+         abs(d.y) < 1 && (g.sold || d.x < -.72f);
 }
 bool shopping() {
   V d = g.p - kiosk();
@@ -31,51 +44,56 @@ int channel() {
   if (g.level == 3 && g.transit >= 5)
     return 151;
   float t = fmod(clockTime, 9.f);
-  return t < 6 ? 138 : t < 7 ? 150 : 152;
+  return t < 6 ? 176 + int(clockTime * 6) % 8 : t < 7 ? 150 : 152;
 }
 // A relay visible above the customs gate and again from the exposed spans.
 void relayMast(V base) {
-  for(float side:{-1.f,1.f}){
-    V leg=base+X*side*1.6f;
-    pipe(leg,base+Y*19,.16f,4);
-    for(int j=0;j<5;j++){
-      V a=leg+Y*(3*j)-X*(side*j*.25f);
-      pipe(a,a+Y*3-X*(side*(2.95f-.5f*j)),.07f,4);
+  for (float side : {-1.f, 1.f}) {
+    V leg = base + X * side * 1.6f;
+    pipe(leg, base + Y * 19, .16f, 4);
+    for (int j = 0; j < 5; j++) {
+      V a = leg + Y * (3 * j) - X * (side * j * .25f);
+      pipe(a, a + Y * 3 - X * (side * (2.95f - .5f * j)), .07f, 4);
     }
   }
-  pipe(base+Y*14,base+Y*24,.14f,4);
-  for(float y:{13.f,17.f})
-    pipe(base+Y*y,base+Y*(y+.45f),1.32f,4);
-  box(base+V{-.22f,24,-.22f},{.44f,.48f,.44f},15,sin(clockTime*4)>0?3.f:.45f);
+  pipe(base + Y * 14, base + Y * 24, .14f, 4);
+  for (float y : {13.f, 17.f})
+    pipe(base + Y * y, base + Y * (y + .45f), 1.32f, 4);
+  box(base + V{-.22f, 24, -.22f}, {.44f, .48f, .44f}, 15,
+      sin(clockTime * 4) > 0 ? 3.f : .45f);
 }
-void dockStreet(){
-  for(V v:streetVents){
-    box(v+V{-.65f,.01f,-.4f},{1.3f,.028f,.8f},9);
-    for(int i=0;i<9;++i)
-      box(v+V{-.6f+i*.14f,.04f,-.4f},{.05f,.025f,.8f},4);
+void dockStreet() {
+  for (V v : streetVents) {
+    box(v + V{-.65f, .01f, -.4f}, {1.3f, .028f, .8f}, 9);
+    for (int i = 0; i < 9; ++i)
+      box(v + V{-.6f + i * .14f, .04f, -.4f}, {.05f, .025f, .8f}, 4);
   }
-  relayMast({-4,8,14});
+  relayMast({-4, 8, 14});
   // Elevated commuter line. Endpoints disappear behind the two facades.
-  for(float y:{8.8f,11.2f})
-    box({-8,y,-2.6f},{16,.2f,.6f},4,1,2);
-  float train=fmod(clockTime,19.f)*5.f-21;
-  if(train<8)
-    for(int j=0;j<3;++j){
-      V car{train+j*4.3f,9,-2.55f};
-      box(car,{4.16f,2.16f,1.5f},120,1,2);
-      for(int k=0;k<4;++k)
-        box(car+V{.18f+k, .82f,-.04f},{.76f,.84f,.05f},12,1.65f);
+  for (float y : {8.8f, 11.2f})
+    box({-8, y, -2.6f}, {16, .2f, .6f}, 4, 1, 2);
+  float train = fmod(clockTime, 19.f) * 5.f - 21;
+  if (train < 8)
+    for (int j = 0; j < 3; ++j) {
+      V car{train + j * 4.3f, 9, -2.55f};
+      box(car, {4.16f, 2.16f, 1.5f}, 120, 1, 2);
+      for (int k = 0; k < 4; ++k)
+        box(car + V{.18f + k, .82f, -.04f}, {.76f, .84f, .05f}, 12, 1.65f);
     }
 }
 void plazaWorld() {
   V a = kiosk() - X * .71f;
   box(a, {1.42f, 2.15f, .8f}, 4);
-  quad(a + V{.04f, .08f, -.02f}, X * 1.34f, Y * 2, medical() ? 137 : 136,
+  quad(a + V{.04f, .08f, -.02f}, X * 1.34f, Y * 2,
+       g.level == 4 ? 168
+       : medical()  ? 169
+                    : 136,
        g.sold ? .42f : 1.35f);
   box(a + V{.12f, .04f, -.04f}, {1.18f, .04f, .05f}, g.sold ? 4 : 15, 2);
-  box(a+V{-.08f,1.04f,-.09f},{.21f,.51f,.11f},4);
-  box(a+V{-.03f,1.11f,-.15f},{.1f,.33f,.09f},6);
-  box(a+V{-.04f,1.48f,-.11f},{.13f,.035f,.04f},g.survey[g.level]&callLogged?4:15,2);
+  box(a + V{-.08f, 1.04f, -.09f}, {.21f, .51f, .11f}, 4);
+  box(a + V{-.03f, 1.11f, -.15f}, {.1f, .33f, .09f}, 6);
+  box(a + V{-.04f, 1.48f, -.11f}, {.13f, .035f, .04f},
+      g.survey[g.level] & callLogged ? 4 : 15, 2);
   id = 600;
   box(a + V{-.12f, 2.15f, .04f}, {1.66f, 1.22f, .65f}, 4);
   quad(a + V{-.04f, 2.22f, .015f}, X * 1.5f, Y * 1.08f, channel(), 1.55);
@@ -86,22 +104,25 @@ void plazaWorld() {
     for (int side : {-1, 1}) {
       quad({side * 6.94f, 6, -22}, Z * 21, Y * 15, 144, 1.55, 5);
       for (int j = 0; j < 4; j++)
-        quad({side * 6.9f, .2f, -20.f + j * 4.5f}, Z * 4, Y * 3.7f,
-             side < 0 ? 146 - j % 2 : 141 + j % 3, 1.35);
+        quad({side * 6.9f, .2f, (-20.f + j * 4.5f) + (side > 0 ? 4 : 0)},
+             Z * (-4 * side), Y * 3.7f, 160 + (j + (side > 0 ? 2 : 0)) % 4,
+             1.35);
     }
-    quad({-5, 1.5, -16.02f}, X * 1.5, Y * 1.5, 142, 1.3);
+    quad({-5, 1.5, -16.02f}, X * 1.5, Y * 1.5, 163, 1.3);
     quad({-2, 0, -9.02f}, X * 1.5, Y * 1.5, 141, 1.4);
     return;
   }
-  const int posters[] = {140, 142, 143, 151, 141, 146, 142, 147, 150, 143};
+  const int posters[] = {140, 162, 143, 151, 141, 160, 161, 147, 150, 143};
   auto &m = mission();
-  if(g.level==5 || g.level==6 || g.level==3) {
-    auto a=m.path[g.level==3?7:2];
-    relayMast({a.x+26,a.y-3,a.z+22});
+  if (g.level == 5 || g.level == 6 || g.level == 3) {
+    auto a = m.path[g.level == 3 ? 7 : 2];
+    relayMast({a.x + 26, a.y - 3, a.z + 22});
   }
   for (int j = 0; j < 9; j++) {
     auto b = m.path[j], c = m.path[j + 1];
     for (int s : {-1, 1}) {
+      if (g.level == 5 && (j == 3 || j == 4))
+        continue;
       if ((j == room().span && s == room().side) ||
           (g.level >= 4 && j == 6 && s == spur().side))
         continue;
@@ -121,6 +142,6 @@ void plazaWorld() {
     V p = consoleAt(2) + Z * 1.8f;
     box(p - X * 2 - Y * .1f + Y * 2, {4, 2, .14f}, 4);
     quad(p - X * 1.9f + Y * 2 - Z * .02f, X * 3.8f, Y * 1.8f,
-         g.transit >= 5 ? 151 : 138, 1.6);
+         g.transit >= 5 ? 151 : channel(), 1.6);
   }
 }

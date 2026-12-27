@@ -32,9 +32,11 @@ bool readGlove() {
   cgltf_free(m);
   return true;
 }
-void gloves(V gun, float reload) {
+void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
   bool action = handTime > 0;
   for (int side : {1, -1}) {
+    if (snack && side < 0)
+      continue;
     if (side < 0 && !action && !g.weapon && !reload)
       continue;
     V pos = gun + (side > 0 ? V{.053, -.123, -.04} : V{-.064, -.106, .146});
@@ -69,7 +71,7 @@ void gloves(V gun, float reload) {
                 .roll(action ? 0 : side * 1.15f)
                 .yaw(-side * .22f);
         tile = int(u * 4) + int(v * 4) * 4;
-        q[k] = {pos + p, u * 4, v * 4};
+        q[k] = {pos + p.pitch(tilt), u * 4, v * 4};
       }
       tri(q[0], q[1], q[2], 48 + tile, 1.45f);
     }

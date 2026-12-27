@@ -16,8 +16,10 @@ void habitat() {
     V l{a.x - a.r, a.y, a.z}, r = l + X * (2 * a.r), L{b.x - b.r, b.y, b.z},
                               R = L + X * (2 * b.r);
     int deck = !a.h ? 48 : i == 0 ? 5 : i >= 7 ? plan().ceiling : plan().deck;
-    surface(l, r, R, L, deck, a.h ? 1.17f : 1.25f);
-    if (a.h)
+    if (g.level == 5 && (i == 3 || i == 4))
+      deck = 172;
+    surface(l, r, R, L, deck, deck == 172 ? .80f : a.h ? 1.17f : 1.25f);
+    if (a.h && !(g.level == 5 && (i == 3 || i == 4)))
       trusses(a, b, i);
     for (int side : {-1, 1}) {
       V p = side < 0 ? l : r, q = side < 0 ? L : R;

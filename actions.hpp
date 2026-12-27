@@ -1,25 +1,25 @@
 void action() {
-  if(handset()){
-    auto &contact=tenants[g.level];
-    bool repeat=(g.survey[g.level]&callLogged)!=0;
-    g.survey[g.level]|=callLogged;
-    announce(repeat?contact.reply:contact.first);
-    soundAt(kiosk(),462,.25f,.38f);
+  if (handset()) {
+    auto &contact = tenants[g.level];
+    bool repeat = (g.survey[g.level] & callLogged) != 0;
+    g.survey[g.level] |= callLogged;
+    announce(repeat ? contact.reply : contact.first);
+    soundAt(kiosk(), 462, .25f, .38f);
     return;
   }
-  if (shopping()) {
+  if (shopping() || counter() >= 0) {
     if (!g.credits) {
-      announce("NO CREDIT   /   TAKE A WARDEN DOWN");
+      announce("INSUFFICIENT FUNDS   /   TRY EMPLOYMENT");
       return;
     }
     --g.credits;
-    g.sold = true;
-    g.hp = min(100, g.hp + (medical() ? 55 : 20));
-    g.cold = 0;
-    g.reserve += guns[g.weapon].capacity;
-    sound(850, .18);
-    announce(medical() ? "MED KIT   /   HEALTH AND AMMO"
-                       : "HOT FIZZ   /   WARMTH AND AMMO");
+    g.snack = product();
+    g.chute = counter() < 0 ? kiosk() : V{3.86f + counter() * 1.64f, 14, 91};
+    if (counter() < 0)
+      g.sold = true;
+    g.dropTime = 1;
+    sound(175, .21, .54);
+    announce("ONE DOLLAR LESS   ONE PROBLEM MORE");
     return;
   }
   if (nearSpeaker()) {
