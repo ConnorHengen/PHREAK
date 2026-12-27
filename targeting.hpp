@@ -3,12 +3,21 @@
 struct Targeting {
   int selected = -1;
   bool latched = false;
-  bool seen[4]{};
-  V center(int i) const { return g.guards[i].p + Y * 1.24f; }
+  bool seen[4 + specimens]{};
+  bool hostile(int i) const {
+    if (i < 4)
+      return role(i) != 2 && g.guards[i].hp > 0;
+    auto &s = g.brood.members[i - 4];
+    return g.level == nursery && s.age >= 1.1f && s.hp > 0;
+  }
+  V center(int i) const {
+    return i < 4 ? g.guards[i].p + Y * 1.24f
+                 : g.brood.members[i - 4].p + Y * .38f;
+  }
   void observe() {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 4 + specimens; i++) {
       seen[i] = false;
-      if (role(i) == 2 || g.guards[i].hp <= 0 || concealed(cam, center(i)))
+      if (!hostile(i) || concealed(cam, center(i)))
         continue;
       V p = (center(i) - cam).yaw(-yaw).pitch(-pitch);
       if (p.z < .1f || p.len() > 28)
@@ -22,7 +31,8 @@ struct Targeting {
               v = int(sy + y * .085f * lens / p.z);
           if (u >= 0 && u < W && v >= 0 && v < H) {
             int hit = ids[u + v * W] - 100;
-            if (hit >= 0 && hit / 32 == i)
+            if (i < 4 ? (hit >= 0 && hit / 32 == i)
+                      : (hit == 410 + i - 4 || hit == 420 + i - 4))
               seen[i] = true;
           }
         }
@@ -36,8 +46,7 @@ struct Targeting {
     }
     V eye = g.p + Y * (crouch ? 1.02f : 1.57f);
     auto visible = [&](int i) {
-      return seen[i] && g.guards[i].hp > 0 && role(i) != 2 &&
-             !concealed(eye, center(i));
+      return seen[i] && hostile(i) && !concealed(eye, center(i));
     };
     auto direction = [&](int i) {
       return (center(i) - eye).unit().yaw(-g.angle).pitch(-g.look);
@@ -49,7 +58,7 @@ struct Targeting {
       latched = false;
     if (selected < 0) {
       float best = cos(19.f * pi / 180);
-      for (int i = 0; i < 4; i++)
+      for (int i = 0; i < 4 + specimens; i++)
         if (visible(i)) {
           float score = direction(i).z;
           if (score > best) {
@@ -63,7 +72,7 @@ struct Targeting {
       int choice = selected;
       float best = 1e6f;
       V from = direction(selected);
-      for (int i = 0; i < 4; i++)
+      for (int i = 0; i < 4 + specimens; i++)
         if (i != selected && visible(i)) {
           V to = direction(i);
           if (to.z < .55f)

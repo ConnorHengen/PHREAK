@@ -58,7 +58,7 @@ constexpr Mission missions[] = {
       {-1, 69, 1.4, 4}},
      {21, 11, 42, 66},
      {2, 0, 1, 1}},
-    {"09 / WHITEOUT",
+    {"10 / WHITEOUT",
      {"RECOVER THE PILOT ACCESS CODE", "REPOINT THE RESCUE DISH",
       "SEND THE DISTRESS BURST"},
      "KIM  /  LAST FLIGHT INBOUND",
@@ -81,11 +81,13 @@ constexpr Mission missions[] = {
      {2, 1, 0, 1}},
 #include "sectors.inc"
 };
-constexpr int campaign[] = {1, 2, 4, 5, 6, 7, 8, 3};
-int following(int l) { return l == 2 ? 4 : l == 8 ? 3 : l + 1; }
+constexpr int campaign[] = {1, 2, 4, 5, 6, 7, 9, 8, 3};
+int following(int l) {
+  return l == 2 ? 4 : l == 7 ? 9 : l == 9 ? 8 : l == 8 ? 3 : l + 1;
+}
 bool specialist(int slot) { return g.level >= 4 && slot >= 2; }
 
-auto &mission() { return missions[clamp(g.level - 1, 0, 7)]; }
+auto &mission() { return missions[clamp(g.level - 1, 0, 8)]; }
 Section section(float z) {
   auto *p = mission().path;
   int i = 0;

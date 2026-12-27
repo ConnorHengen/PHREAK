@@ -5,11 +5,10 @@ struct Spur {
   float reach, bend;
   const char *label;
 };
-constexpr Spur spurs[] = {{-1, 6, .42f, "INSPECTION SUMP"},
-                          {1, 9, .60f, "WINCH SHELTER"},
-                          {-1, 10, .36f, "LISTENING POST"},
-                          {1, 7, .55f, "LAUNDRY"},
-                          {1, 8, .46f, "SPARE TRANSFORMER"}};
+constexpr Spur spurs[] = {
+    {-1, 6, .42f, "INSPECTION SUMP"},  {1, 9, .60f, "WINCH SHELTER"},
+    {-1, 10, .36f, "LISTENING POST"},  {1, 7, .55f, "LAUNDRY"},
+    {1, 8, .46f, "SPARE TRANSFORMER"}, {-1, 8, .58f, "COLD STORAGE"}};
 auto &spur() { return spurs[g.level - 4]; }
 float flankZ(float t) {
   auto *p = mission().path;

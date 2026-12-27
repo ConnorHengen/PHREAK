@@ -14,7 +14,8 @@ void habitat() {
     auto a = m.path[i], b = m.path[i + 1];
     V l{a.x - a.r, a.y, a.z}, r = l + X * (2 * a.r), L{b.x - b.r, b.y, b.z},
                               R = L + X * (2 * b.r);
-    surface(l, r, R, L, a.h ? (g.level == 2 || g.level == 7 ? 109 : 5) : 48,
+    surface(l, r, R, L,
+            a.h ? (g.level == 9 || g.level == 2 || g.level == 7 ? 109 : 5) : 48,
             a.h ? .94f : 1.25f);
     for (int side : {-1, 1}) {
       V p = side < 0 ? l : r, q = side < 0 ? L : R;

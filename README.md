@@ -1,6 +1,6 @@
 # PHREAK / Dead Air
 
-A nine-chapter C++ FPS prototype set at Arctic Research Station 07. You play a hacker trying to recover the station network. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
+A ten-chapter C++ FPS prototype set at Arctic Research Station 07. You play a hacker trying to recover the station network. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
 
 ## macOS
 
@@ -35,7 +35,7 @@ Use arrows and Enter or the mouse in menus. WASD moves, Shift runs, Space jumps,
 * C++20, custom 800×450 CPU triangle rasterizer with SDL Direct3D 11 presentation on Windows and Metal on Mac. The backend is checked at startup. Geometry uses software depth, perspective-correct UVs and a material and entity buffer for aiming. No external game engine.
 * Seven 256×256 PNG atlases for station props, crew, Arctic assets, patrol, the loading dock, equipment and industrial materials, the last with sixteen 64×64 cells, plus a 192×96 glyph atlas. The world and weapon use the same material set. The HUD uses atlas glyphs and solid vector bars. Impact marks recycle after 256 hits. Lift marks travel with the platform. Edges can overhang thin surfaces.
 * Warden is a T-pose GLB with 22 Mixamo-style joints and rigid single-joint weights. Its PNG reference is relative. Keep joint order and bind axes when editing. Locomotion, aiming and falls are procedural. The first-person player has a weapon and hand representation only.
-* The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. The nine sectors use authored collisions and chapter transitions. Both consoles independently track display, keyboard and breaker damage.
+* The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. The ten sectors use authored collisions and chapter transitions. Both consoles independently track display, keyboard and breaker damage.
 * Optional offline C++ tools regenerate the rig and console font from the project root. The rig tool requires nlohmann json.hpp 3.11.3 on its include path. Prebuilt assets are included.
 * Third-party code includes Jolt Physics (MIT, see vendor/Jolt-LICENSE.txt), SDL2 (zlib), cgltf (MIT), stb_image, stb_image_write and stb_easy_font (MIT or public domain). See source headers for notices.
 
@@ -65,7 +65,7 @@ The rooftop link leads into Rift Access. Meet Dr Sen, override the bore lift and
 
 Green aliens charge at close range. Scientists are friendly and provide access. Use E, Y or Triangle near a fallen armed guard to equip their gun and recover a magazine. You still start with all three weapon classes. Chapters carry ammunition forward and autosave on entry. Heated sections reverse cold buildup. A full exposure meter costs five health per second. The last 80 snow prints use rotated tangent normals and fade faster in stronger storms. They do not displace terrain.
 
-The optional rig generator accepts a hands argument to export assets/glove.glb. Both hands instance this 17-joint glove with procedural finger curls. The tread generator writes assets/tread.png. All nine levels share a CPU renderer, with hand-authored sloped sections and individual props in the later levels. The smoke test checks route continuity at quarter-metre intervals and separately exercises objective interactions, glyph selection, loot, cold and warming.
+The optional rig generator accepts a hands argument to export assets/glove.glb. Both hands instance this 17-joint glove with procedural finger curls. The tread generator writes assets/tread.png. All ten levels share a CPU renderer, with hand-authored sloped sections and individual props in the later levels. The smoke test checks route continuity at quarter-metre intervals and separately exercises objective interactions, glyph selection, loot, cold and warming.
 
 ## Target tracking and ragdolls
 
@@ -94,11 +94,11 @@ Seven cargo bodies run at 90 Hz in a local Jolt simulation. Cargo stays inside t
 
 ## Continuous play
 
-Use the last terminal in each of the first eight sectors, walk around it, then follow the striped sill into the airlock. You can turn back until you reach the inner trigger. When the rear door seals, the game prepares the next sector's guards and simulation using resident map data. The closed cabin preserves your position relative to the doors, view direction, health, exposure, weapon and ammo across the handoff. Travel between sectors is one-way. After the final transmission, wait for the pilot's response and interact with the terminal again when ready to evacuate.
+Use the last terminal in each of the first nine sectors, walk around it, then follow the striped sill into the airlock. You can turn back until you reach the inner trigger. When the rear door seals, the game prepares the next sector's guards and simulation using resident map data. The closed cabin preserves your position relative to the doors, view direction, health, exposure, weapon and ammo across the handoff. Travel between sectors is one-way. After the final transmission, wait for the pilot's response and interact with the terminal again when ready to evacuate.
 
-Search the open locker in each signed side room. Nine hidden records vaults contain field reports and spare ammunition. In the med bay, isolation wing and five middle sectors, reading the log unlocks a second exit behind the control station. Doors use the same E, Y or Triangle interaction as terminals.
+Search the open locker in each signed side room. Ten hidden records vaults contain field reports and spare ammunition. In the med bay, isolation wing and six middle sectors, reading the log unlocks a second exit behind the control station. Doors use the same E, Y or Triangle interaction as terminals.
 
-The audio mixer crossfades two original loops as you move between shelter and threat volumes. The airlock and secret panels use a pneumatic seal sample. The CRT sweep uses local glass coordinates, leaving the housing and broken display static. PHRA checkpoints include airlock and records-room state and can load PHR9 and older saves.
+The audio mixer crossfades two original loops as you move between shelter and threat volumes. The airlock and secret panels use a pneumatic seal sample. The CRT sweep uses local glass coordinates, leaving the housing and broken display static. PHRB checkpoints include airlock and records-room state and can load PHRA and older saves.
 
 ## Between Live Culture and Whiteout
 
@@ -108,10 +108,17 @@ The audio mixer crossfades two original loops as you move between shelter and th
 | 05 The Span | Lin | Arm the cable brake | Winch shelter |
 | 06 Echo Weather | Basu | Isolate the return | Listening post |
 | 07 Night Shift | Reed | Transfer oxygen | Laundry |
-| 08 Last Light | Okafor | Disconnect bus B | Spare transformer |
+| 08 The Nursery | Mori | Cut nutrient flow | Cold storage |
+| 09 Last Light | Okafor | Disconnect bus B | Spare transformer |
 
 Talk to the contact and follow the bearing indicator to the side panel before hacking the main terminal. Each supply route rejoins the main path and grants up to 20 health and a spare magazine. Watch for red targeting beams from marksmen, dodge the crested aliens’ projectiles and shoot the sentries before their warning tone ends.
 
-For an older checkpoint already in Whiteout, load a save from Live Culture or earlier, or start a new run to reach the inserted sectors. Whiteout keeps its original internal save ID.
+For an older checkpoint already in Last Light or Whiteout, load a save from Night Shift or earlier, or start a new run to reach the inserted sectors. Whiteout keeps its original internal save ID.
 
 The four pipe finishes in assets/pipe.png are generated by tools/pipe.cpp. The horizontal axis follows the cylinder length, with a separate radial mapping for the end caps.
+
+## The Nursery
+
+Follow the airlock out of Night Shift. Dr Mori warns you about the tanks ahead. Six pressurized cylinders hold two strains of non-humanoid specimens. Two more are already loose. Glass blocks rounds until a shot ruptures the cylinder. Released specimens tumble out with the water, recover and crawl toward you. The plated six-legged strain is slower and tougher than the eight-legged strain. Aim at the eye cluster for an immediate kill. LT/L2 can acquire them once they recover. Cutting the nutrient flow in Perfusion reduces movement speed by 39 percent.
+
+The spill uses animated translucent sheets, spray, fragments and a persistent puddle. Checkpoints preserve tank breaches, release progress, creature health and location. The smoke test records nursery.png, rupture.png and crawler.png.

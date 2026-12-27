@@ -1,7 +1,7 @@
 void annex() {
   auto &r = room();
   float w = r.depth;
-  int walls[] = {7, 52, 108, 108, 7, 52, 108, 108, 7};
+  int walls[] = {7, 52, 108, 108, 7, 52, 108, 108, 7, 108};
   int floors[] = {5, 109, 109, 5, 5, 5, 109, 109, 5};
   auto wall = [](float x, float a, float b, float h, float top, int mat,
                  float gain = 1) {
@@ -96,10 +96,10 @@ void annex() {
   }
   wall(w - .25, .36, .60, .42, 2.34, 4);
   wall(w - .30, .40, .56, .92, 1.89,
-       g.level == 2 || g.level == 6   ? 53
-       : g.level == 1 || g.level == 7 ? 103
-       : g.level == 3 || g.level == 5 ? 106
-                                      : 107,
+       g.level == 9 || g.level == 2 || g.level == 6 ? 53
+       : g.level == 1 || g.level == 7               ? 103
+       : g.level == 3 || g.level == 5               ? 106
+                                                    : 107,
        1.42);
   wall(w - .32, .42, .54, 1.93, 2.1, used() ? 94 : 110, 2);
   for (int i = 0; i < 7; i++) {
@@ -120,7 +120,7 @@ void annex() {
     for (int side : {-1, 1})
       pipe(center + V{side * .4f, 1.52, 0}, center + V{side * .65f, 2.36, 0},
            .027f, 9);
-  } else if (g.level == 2) {
+  } else if (g.level == 2 || g.level == 9) {
     // An empty, fractured stasis chamber. A trail leads out through the second
     // hatch.
     pipe(center, center + Y * 3.48f, .78, 7);

@@ -24,7 +24,8 @@ void action() {
                           "LIN   /   CHECK THE EMPTY CARS",
                           "BASU   /   THE ECHO CAME FIRST",
                           "REED   /   BED 12 IS EMPTY AGAIN",
-                          "OKAFOR   /   DO NOT GIVE THEM A BEARING"};
+                          "OKAFOR   /   DO NOT GIVE THEM A BEARING",
+                          "MORI   /   TWO HATCHED BEFORE THE FREEZE"};
     announce(logs[g.level]);
     return;
   }

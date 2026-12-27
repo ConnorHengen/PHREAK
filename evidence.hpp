@@ -26,7 +26,9 @@ constexpr Annex rooms[] = {
     {4, -1, 96, 7, "INFIRMARY", "BED 12 / NO PULSE", "TRANSFER OXYGEN",
      "WARD STABLE"},
     {4, 1, 97, 6, "BUS B", "SURGE / DISCONNECT FIRST", "PULL THE BREAKER",
-     "CIRCUIT SAFE"}};
+     "CIRCUIT SAFE"},
+    {4, 1, 98, 7, "PERFUSION", "SPECIMENS RESPOND TO FOOTSTEPS",
+     "CUT NUTRIENT FLOW", "PUMPS OFF   /   BROOD WEAKENED"}};
 bool needsPanel() {
   return g.level >= 4 && g.step == 1 && !(g.evidence & (1u << g.level));
 }

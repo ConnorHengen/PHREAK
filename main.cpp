@@ -72,6 +72,7 @@ struct Hole {
   int t = 0, object = 0;
 };
 #include "combat.hpp"
+#include "specimens.hpp"
 struct State {
   V p{0, 0, -19};
   float angle = 0, look = 0, vy = 0, lift = 3;
@@ -106,6 +107,7 @@ struct State {
   freight::Snapshot freightRoom{};
   int transit = 0, secret = 0;
   float gap = 0, panelHeight = 0, returnDoor = 0;
+  Brood brood{};
 } g;
 #include "polar.hpp"
 #include "flank.hpp"
@@ -163,7 +165,29 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 112) {
+      if (t >= 116 && t <= 118) {
+        U old = pixels[index];
+        float edge = 1 - abs(norm.dot(cameraAxis));
+        float sheen = clamp(edge * edge + .06f, 0.f, .76f);
+        if (t == 116 && id >= 500) {
+          float stripe = abs(norm.x - .38f);
+          if (stripe < .065f || v < .036f || v > .976f)
+            sheen = .62f;
+        }
+        float pass = .74f - sheen * .46f;
+        if (t == 117) {
+          float ripple = abs(sin(32 * v - clockTime * 3 + u * .65f));
+          sheen = .03f + .27f * pow(ripple, 18.f);
+          pass = .66f;
+        }
+        if (t == 118) {
+          pass = .55f;
+          sheen = .25f + .65f * pow(abs(2 * u - 1), 6.f);
+        }
+        color = rgb((old >> 16 & 255) * pass + sheen * 112,
+                    (old >> 8 & 255) * pass + 40 + sheen * 124,
+                    (old & 255) * pass + 45 + sheen * 132);
+      } else if (t >= 112) {
         int slot = t - 112;
         color = tubing[(slot / 2 * 64 + int((v - floor(v)) * 64)) * 128 +
                        slot % 2 * 64 + int((u - floor(u)) * 64)];
@@ -289,6 +313,8 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
                                      ? .00062f * (min(g.level, 3) + 1)
                                      : .00038f));
       U src = shade(color, intensity * (1 - fog), fog);
+      if (t >= 116 && t <= 118)
+        src = color;
       if (t == 64 || t == 65) {
         U old = pixels[index];
         auto mix = [&](int shift) {
@@ -299,6 +325,8 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
         continue;
       }
       pixels[index] = src;
+      if (t >= 116 && t <= 118 && id == 0)
+        continue;
       depth[index] = w;
       ids[index] = id;
       mats[index] = t;
@@ -771,6 +799,7 @@ void terminal(V p, bool relay) {
 #include "sentry.hpp"
 #include "habitat.hpp"
 #include "steam.hpp"
+#include "lab_draw.hpp"
 #include "targeting.hpp"
 #include "yard.hpp"
 #include "passage.hpp"
@@ -905,6 +934,7 @@ void world() {
   weaponDrops();
   for (int i = 0; i < 4; i++)
     guard(g.guards[i], i);
+  lab();
   for (auto &st : g.stains)
     if (st.size > 0) {
       V a = X * st.size, b = Z * st.size;
@@ -1057,7 +1087,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRA", 4);
+  f.write("PHRB", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -1079,11 +1109,11 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRA" || string(header, 4) == "PHR9" ||
-       string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
-       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
-       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
-       string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
+       string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
+       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
+       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
+       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
                            : header[3] == '4' ? offsetof(State, level)
@@ -1092,6 +1122,7 @@ void restore() {
                            : header[3] == '7' ? offsetof(State, evidence)
                            : header[3] == '8' ? offsetof(State, freightRoom)
                            : header[3] == '9' ? offsetof(State, transit)
+                           : header[3] == 'A' ? offsetof(State, brood)
                                               : sizeof tmp)) {
     if (header[3] == '2') {
       tmp.open = tmp.feed = 1;
@@ -1106,7 +1137,7 @@ void restore() {
       tmp.loaded[0] = tmp.ammo;
       tmp.stock[0] = tmp.reserve;
     }
-    if (tmp.level < 0 || tmp.level > 8 || tmp.step < 0 || tmp.step > 2)
+    if (tmp.level < 0 || tmp.level > 9 || tmp.step < 0 || tmp.step > 2)
       return;
     hacking = false;
     handTime = cut = 0;
@@ -1181,7 +1212,10 @@ void fire() {
     impact(pellets[i]);
 }
 float ground(V);
+#include "lab_actions.hpp"
 void impact(Hit hit) {
+  if (labHit(hit))
+    return;
   auto [object, t, p, n] = hit;
   if (object == 240 || object == 241) {
     int i = object - 240;
@@ -1300,6 +1334,12 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if (g.level == nursery)
+    for (auto a : vats) {
+      V d = p - a;
+      if (d.x * d.x + d.z * d.z < 2.25f)
+        return false;
+    }
   if (flankValid(p))
     return true;
   if ((g.level && p.z < .5f) || (g.level != 3 && p.z > threshold().z - .5f))
@@ -1408,6 +1448,7 @@ void update(float dt) {
   transferTick(dt);
   updateFreight(dt);
   scatter(dt);
+  labTick(dt);
   if (g.level >= 4 && !(g.loot & supplyBit) && (g.p - supply()).len() < 1.35f) {
     g.loot |= supplyBit;
     g.hp = min(100, g.hp + 20);
@@ -2167,6 +2208,68 @@ int main(int argc, char **argv) {
           fprintf(stderr, "spawn %d %f %f\n", level, e.p.x, e.p.z);
           return 63;
         }
+      if (level == nursery) {
+        auto original = g;
+        g.p = {-3, 0, 31.7};
+        g.angle = 0;
+        g.look = .045;
+        g.hp = 100;
+        g.weapon = 0;
+        g.ammo = 12;
+        zoom = kick = flash = handTime = drawTime = cool = noticeTime = 0;
+        scene();
+        overlay();
+        record("nursery.png");
+        if (target.target != 500 || targeting.seen[4])
+          return 147;
+        fire();
+        auto &s = g.brood.members[0];
+        if (!s.age || s.hp != 58 || g.brood.members[1].age)
+          return 148;
+        auto tick = [](int frames) {
+          while (frames--) {
+            labTick(.01f);
+            scatter(.01f);
+          }
+        };
+        tick(27);
+        kick = flash = 0;
+        g.look = -.14;
+        scene();
+        overlay();
+        record("rupture.png");
+        saveGame();
+        g.brood = {};
+        restore();
+        if (s.age < .26f || s.age > .29f)
+          return 149;
+        tick(94);
+        auto dist = (g.p - s.p).len();
+        tick(50);
+        if ((g.p - s.p).len() >= dist || s.p.y != 0)
+          return 150;
+        g.look = atan2(.39f - 1.57f, s.p.z - g.p.z);
+        scene();
+        overlay();
+        record("crawler.png");
+        if (!targeting.seen[4])
+          return 151;
+        tick(110);
+        if (g.hp == 100)
+          return 152;
+        impact({520, 91, s.p + Y * .42f, Z});
+        if (s.hp > 0)
+          return 153;
+        auto end = s.p;
+        tick(20);
+        if ((s.p - end).len() > .001f)
+          return 154;
+        g = original;
+        for (auto &d : drops)
+          d = {};
+        targeting = {};
+        hurt = noticeTime = 0;
+      }
       // Sweep reachable intervals at quarter-metre spacing, from entry to exit.
       array<bool, 241> reachable{};
       reachable[120] = true;
@@ -2543,7 +2646,7 @@ int main(int argc, char **argv) {
     filesystem::remove(savePath);
     if (!g.fixtures[55])
       return 98;
-    for (int l = 0; l < 9; l++) {
+    for (int l = 0; l < 10; l++) {
       g = State{};
       g.level = l;
       g.shutter = 4;
