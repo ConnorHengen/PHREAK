@@ -57,6 +57,12 @@ struct Pad {
   }
   SDL_Keycode key(int b, bool game) {
     switch (b) {
+    case SDL_CONTROLLER_BUTTON_Y:
+      return game ? SDLK_SPACE : SDLK_UNKNOWN;
+    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
+      return game ? SDLK_LEFT : SDLK_UNKNOWN;
+    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
+      return game ? SDLK_RIGHT : SDLK_UNKNOWN;
     case SDL_CONTROLLER_BUTTON_RIGHTSTICK:
       return game ? SDLK_f : SDLK_UNKNOWN;
     case SDL_CONTROLLER_BUTTON_DPAD_UP:

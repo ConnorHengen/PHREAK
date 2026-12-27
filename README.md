@@ -50,3 +50,11 @@ The equipment atlas pairs intact and destroyed fronts. The upper pair shares a U
 Use F or click the right stick for the flashlight. In the yard, use the panel beside the shutter. Follow the right-hand tank row to the feeder, then take the ramp to the upper relay. Damaged controls remain usable through a manual override. The shutter blocks movement until raised. Fresh games begin outside. Version 2 checkpoints automatically start with the shutter and feeder enabled.
 
 Shooting a tank vents steam from its side for nine seconds. The cloud interrupts guard sight and its hiss falls off with distance. The callback mixer layers stereo effects over wind, machinery, fans and steam. Rain is a screen effect outdoors. The flashlight uses a depth-attenuated cone. The smoke test now checks the shutter, feeder, mixer output, tank hit and sight obstruction. It writes dock.png and steam.png beside the executable.
+
+## Combat pass
+
+All three weapons are available at spawn. Use 1 / 2 / 3, mouse wheel or controller bumpers to switch. The pistol fires once per press, the SMG repeats while held and the twin shotgun resolves nine separate pellet hits per shell. Ammunition pickups replenish the selected gun. Changing weapons cancels a reload. Space or Y/Triangle queues one jump per press, with a short input buffer before landing.
+
+The patrol atlas supplies clothing, hardware and impact sprites. Hits follow the animated joint, including during falls. Arm injuries slow return fire and leg injuries slow pursuit. Headshots remain lethal. The game recycles 24 wounds per guard, 48 floor stains and 192 airborne droplets. Checkpoints retain weapons, ammo, wounds and floor stains. Older saves start with the pistol selected.
+
+The smoke test checks the jump arc, switching, shot consumption, pellet hits, limb effects, headshots, impact recycling and checkpoint restoration. It writes weapon0–2 and strike0–2 PNG frames into the build output.

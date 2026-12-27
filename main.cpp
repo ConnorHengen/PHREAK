@@ -69,6 +69,7 @@ struct Hole {
   V p, n;
   int t = 0, object = 0;
 };
+#include "combat.hpp"
 struct State {
   V p{0, 0, -19};
   float angle = 0, look = 0, vy = 0, lift = 3;
@@ -79,6 +80,10 @@ struct State {
   int open = 0, feed = 0, broken = 0;
   float shutter = 0, leaks[5]{};
   int lamp = 0;
+  int weapon = 0, loaded[3] = {12, 30, 6}, stock[3] = {36, 90, 24};
+  Injury injury[4]{};
+  Stain stains[48]{};
+  int stainCount = 0;
 } g;
 struct Point {
   V p;
@@ -121,8 +126,15 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       int tx = t % 4 * 64 + 2 + int((u - floor(u)) * 60),
           ty = t / 4 * 64 + 2 + int((v - floor(v)) * 60);
       float intensity = light;
-      U color = (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 22) {
+      U color =
+          t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
+      if (t >= 32) {
+        int sx = (t - 32) % 4 * 64 + 1 + int((u - floor(u)) * 62);
+        int sy = (t - 32) / 4 * 64 + 1 + int((v - floor(v)) * 62);
+        color = patrol[sy * 256 + sx];
+        if (t >= 44 && (color >> 8 & 255) > 125)
+          continue;
+      } else if (t >= 22) {
         int x = ((t - 22) % 2) * 128 + 1 + int((u - floor(u)) * 126);
         int y = ((t - 22) / 2) * 128 + 1 + int((v - floor(v)) * 126);
         color = dock[y * 256 + x];
@@ -166,6 +178,31 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
             max(0.f, 1.f - ((x - 400) * (x - 400) + (y - 225) * (y - 225)) /
                                (lens * lens * .17f));
         intensity += cone * cone * 2.4f / (1 + .025f * z * z);
+      }
+      if (id >= 100) {
+        int enemy = (id - 100) / 32, bone = (id - 100) % 32;
+        auto &inj = g.injury[enemy];
+        if (inj.count) {
+          V hit = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
+                         upAxis * ((225 - y) / lens)) *
+                            z;
+          for (int m = 0; m < min(inj.count, 24); m++) {
+            auto &mark = inj.marks[m];
+            if (mark.joint != bone)
+              continue;
+            V d = hit - bones[enemy][bone].point(mark.local);
+            float size = mark.gun == 2 ? .083f : mark.gun == 1 ? .047f : .066f;
+            if (d.dot(d) > size * size)
+              continue;
+            int ix = clamp(int(32 + d.dot(rightAxis) * 31 / size), 0, 63),
+                iy = clamp(int(32 - d.dot(upAxis) * 31 / size), 0, 63);
+            U stain = patrol[(192 + iy) * 256 + ix + 64 * (mark.gun == 2)];
+            if ((stain >> 8 & 255) < 115)
+              color = stain;
+            if (d.dot(d) < size * size * .044f)
+              color = 0xff17090a;
+          }
+        }
       }
       float fog = min(.96f, z * z * .00038f);
       pixels[index] = shade(color, intensity * (1 - fog), fog);
@@ -237,6 +274,12 @@ V pivot[22];
 unsigned char *glyphs;
 bool load() {
   int w, h, n;
+  auto suit = stbi_load("assets/patrol.png", &w, &h, &n, 3);
+  if (!suit || w != 256 || h != 256)
+    return false;
+  for (int i = 0; i < 65536; i++)
+    patrol[i] = rgb(suit[i * 3], suit[i * 3 + 1], suit[i * 3 + 2]);
+  stbi_image_free(suit);
   auto yardData = stbi_load("assets/dock.png", &w, &h, &n, 3);
   if (!yardData || w != 256 || h != 256)
     return false;
@@ -305,38 +348,99 @@ bool load() {
   return true;
 }
 void guard(Guard &e, int index) {
-  float angle = atan2(cam.x - e.p.x, cam.z - e.p.z);
+  auto &state = g.injury[index];
+  if (e.hp > 0)
+    state.facing = atan2(cam.x - e.p.x, cam.z - e.p.z);
   auto world = [&](V p) {
-    return e.p + p.pitch(-e.fall * 1.49f).yaw(angle) + Y * (.12f * e.fall);
+    p.y += .022f * abs(sin(e.phase));
+    p.z -= state.flinch * .1f * max(0.f, p.y - .9f);
+    return e.p + p.pitch(e.fall * 1.50f).yaw(state.facing) +
+           Y * (.15f * e.fall);
   };
-  for (int i = 0; i + 2 < mesh.size(); i += 3) {
-    Point points[3];
-    int tile = 0;
-    for (int k = 0; k < 3; k++) {
-      auto [p, u, v, b] = mesh[i + k];
+  for (int b = 0; b < 22; b++) {
+    auto pose = [&](V p) {
       int base = b >= 14 ? 14 : 6, s = base == 14 ? 1 : -1;
       float step = sin(e.phase) * s;
       if (b >= base + 4) {
         if (b >= base + 5)
           p = pivot[base + 5] +
               (p - pivot[base + 5]).pitch(max(0.f, cos(e.phase) * s) * .65f);
-        p = pivot[base + 4] + (p - pivot[base + 4]).pitch(-.46f * step);
+        p = pivot[base + 4] +
+            (p - pivot[base + 4]).pitch(-.46f * step + .10f * s);
+        p = pivot[base + 4] + (p - pivot[base + 4]).roll(s * .071f);
       } else if (b >= base) {
         V origin = pivot[base + 1];
+        V elbow = origin + (pivot[base + 2] - origin)
+                               .roll(-s * (.66f + .65f * e.fall))
+                               .yaw(-s * 1.43f);
         if (b >= base + 2)
-          p = pivot[base + 2] + (p - pivot[base + 2]).yaw(s * .39f);
-        p = origin + (p - origin).roll(-s * .25f).yaw(-s * 1.95f);
+          p = elbow +
+              (p - pivot[base + 2]).roll(s * (.20f - e.fall)).yaw(-s * 2.11f);
+        else
+          p = origin +
+              (p - origin).roll(-s * (.66f + .65f * e.fall)).yaw(-s * 1.43f);
       }
-      p.y += .022f * abs(step);
-      tile = int(u * 4) + 4 * int(v * 4);
-      points[k] = {world(p), u * 4, v * 4};
-    }
-    id = e.hp > 0 ? 100 + index * 2 + (mesh[i].joint == 5) : 99;
-    tri(points[0], points[1], points[2], tile, tile == 12 ? 2 : 1.24f);
+      return world(p);
+    };
+    auto &o = bones[index][b];
+    V center = pose({});
+    o = {center, pose(X) - center, pose(Y) - center, pose(Z) - center};
   }
+  auto region = [&](int b) { id = 100 + index * 32 + b; };
+  for (int i = 0; i + 2 < mesh.size(); i += 3) {
+    Point points[3];
+    int tile = 0, b = mesh[i].joint;
+    for (int k = 0; k < 3; k++) {
+      auto v = mesh[i + k];
+      tile = int(v.u * 4) + 4 * int(v.v * 4);
+      points[k] = {bones[index][v.joint].point(v.p), v.u * 4, v.v * 4};
+    }
+    region(b);
+    int material = tile == 12   ? 4
+                   : tile == 14 ? 5
+                   : tile == 9  ? 2
+                   : tile == 11 ? 3
+                                : 0;
+    if (b == 5 && tile == 8)
+      material = index % 2 ? 1 : 9;
+    if ((b == 10 || b == 18) && tile == 8 && index % 2)
+      material = 9;
+    if (b == 2)
+      material = 8;
+    if ((b == 7 || b == 15) && tile == 8)
+      material = index % 2 ? 9 : 0;
+    tri(points[0], points[1], points[2], 32 + material,
+        tile == 12 ? 2.1f : 1.55f);
+  }
+  auto face = [&](V p, float w, float h, int m) {
+    quad(world(p), world(p + X * w) - world(p), world(p + Y * h) - world(p),
+         32 + m, 1.35f);
+  };
+  region(2);
+  face({-.145, 1.09, .129}, .29, .29, 8);
+  region(0);
+  for (float x : {-.13f, .02f})
+    face({x, .94, .13}, .11, .115, 3);
+  region(5);
+  for (int s : {-1, 1}) {
+    pipe(world({s * .083f, 1.58f, .067f}), world({s * .083f, 1.58f, .123f}),
+         .035f, 39);
+    pipe(world({s * .105f, 1.65f, 0}), world({s * .125f, 1.65f, 0}), .052f, 33);
+  }
+  face({-.048, 1.55, .159}, .096, .07, 5);
+  face({-.091, 1.62, .122}, .182, .053, 4);
+  for (int b : {10, 18}) {
+    region(b);
+    float x = b == 10 ? -.094f : .094f;
+    const auto &basis = bones[index][b];
+    quad(basis.point({x - .059f, .447, .099}), basis.x * .118f, basis.y * .132f,
+         33, 1.4f);
+  }
+  region(9);
   if (e.hp > 0 && e.delay > 1.59f)
     pipe(world({0, 1.30f, .86f}), world({0, 1.30f, 1.02f}), .093f, 12, 3);
-  pipe(world({0, 1.30f, .45f}), world({0, 1.30f, .86f}), .055f, 9);
+  pipe(world({0, 1.30f, .45f}), world({0, 1.30f, .86f}), .043f, 42);
+  pipe(world({0, 1.26f, .57f}), world({0, 1.08f, .61f}), .037f, 33);
   id = 0;
 }
 V items[] = {{-3, 0, 6}, {3, 0, 13}, {-3, 3, 22}, {3, 3, 27}, {-2, 7, 39}};
@@ -453,6 +557,14 @@ void world() {
     }
   for (int i = 0; i < 4; i++)
     guard(g.guards[i], i);
+  for (auto &st : g.stains)
+    if (st.size > 0) {
+      V a = X * st.size, b = Z * st.size;
+      if (st.position.z > 8 && st.position.z < 20 && st.position.x < 0 &&
+          st.position.x >= -6)
+        b.y = .25f * st.size;
+      quad(st.position - (a + b) * .5f, a, b, st.tile, .84f);
+    }
   marking = true;
   for (auto h : g.hits)
     if (h.n.len() > .1) {
@@ -472,7 +584,7 @@ struct Hit {
   int target, t;
   V p, n;
 };
-Hit target;
+Hit target, pellets[9];
 float reloadTime, flash;
 void scene() {
   for (int y = 0; y < H; y++)
@@ -489,9 +601,23 @@ void scene() {
   world();
   weather();
   vapor();
-  V ray = Z.pitch(pitch).yaw(yaw);
-  target = {ids[mid], mats[mid],
-            cam + ray * (1 / max(.001f, depth[mid]) - .012f), normals[mid]};
+  particles();
+  auto &gun = guns[g.weapon];
+  for (int i = 0; i < gun.pellets; i++) {
+    float angle = i * 2.4f + clockTime * 6;
+    float r = gun.spread * (1 - .48f * zoom) *
+              (i               ? (.46f + .07f * i)
+               : g.weapon == 1 ? .65f
+                               : 0.f);
+    int dx = int(r * cos(angle)), dy = int(r * sin(angle)),
+        k = mid + dx + dy * W;
+    V ray = cameraAxis + rightAxis * (dx / lens) - upAxis * (dy / lens);
+    pellets[i] = depth[k] > 0
+                     ? Hit{ids[k], mats[k], cam + ray * (1 / depth[k] - .003f),
+                           normals[k]}
+                     : Hit{};
+  }
+  target = pellets[0];
   if (!playing)
     return;
   lens = 415;
@@ -501,23 +627,50 @@ void scene() {
       -.151f + .067f * zoom - .075f * reloadTime + .007f * cos(bob) +
           .025f * kick,
       .39f - .055f * kick};
+  p.y -= drawTime * .62f + (g.weapon == 1 ? .032f * zoom : 0);
   pipe(p + V{.07, -.2, -.22}, p + V{0, -.075, -.015}, .062, 8);
   pipe(p + V{.02, -.12, -.09}, p + V{0, -.042, 0}, .063, 10);
   box(p + V{-.035, -.14, 0}, {.07, .14, .074}, 9);
-  box(p + V{-.04, -.027, -.037}, {.08, .052, .29}, 9, 1.55);
-  pipe(p + Y * .02f - Z * .045f, p + Y * .02f + Z * .31f, .037, 9, 1.7);
-  for (int s : {-1, 1})
-    box(p + V{s * .025f - .006f, .045, -.03}, {.012, .023, .025}, 4, 1.6);
-  box(p + V{-.005, .055, .21}, {.01, .016, .01}, 6, 1.7);
-  box(p + V{-.039, -.02, -.05}, {.078, .062, .016}, 9, .6);
-  box(p + V{-.023, -.009, -.052}, {.046, .038, .01}, 14, .65);
-  for (int s : {-1, 1}) {
-    box(p + V{s * .025f - .007f, .044, -.047}, {.014, .024, .02}, 9);
-    box(p + V{s * .025f - .003f, .055, -.048}, {.006, .006, .002}, 12, 2.4);
-    for (int j = 0; j < 8; j++)
-      box(p + V{s * .041f - .002f, -.017, -.027f + .009f * j},
-          {.004, .05, .004}, 9, .58);
+  if (g.weapon == 2) {
+    for (int sign : {-1, 1}) {
+      V offset = X * (.032f * sign);
+      pipe(p + offset - Z * .035f, p + offset + Z * .65f, .032f, 42, 1.4);
+      pipe(p + offset - Z * .037f, p + offset - Z * .036f, .019f, 33, .55f);
+    }
+    pipe(p - Y * .042f, p - Y * .042f + Z * .34f, .053f, 43, 1.5);
+    for (int j = 0; j < 6; j++)
+      pipe(p - Y * .042f + Z * (.16f + j * .021f),
+           p - Y * .042f + Z * (.17f + j * .021f), .056f, 43, .75);
+    pipe(p + Y * .035f, p + Y * .035f + Z * .64f, .007, 33);
+    box(p + V{-.006, .038, .61}, {.012, .016, .012}, 12, 2);
+  } else if (g.weapon == 1) {
+    box(p + V{-.047, -.041, -.04}, {.094, .081, .39}, 42, 1.4);
+    pipe(p + Z * .34f, p + Z * .6f, .032f, 33);
+    for (int j = 0; j < 12; j++)
+      box(p + V{-.038, .041, .024f * j}, {.076, .009, .013}, 33, 1.7);
+    for (int side : {-1, 1})
+      box(p + V{side * .03f - .005f, .05, -.015}, {.01, .044, .04}, 33);
+    box(p + V{-.035, .091, -.015}, {.07, .009, .04}, 42);
+    box(p + V{-.004, .05, .27}, {.008, .028, .01}, 38, 2);
+    box(p + V{-.023, -.24, .165}, {.046, .21, .063}, 33);
+  } else {
+    box(p + V{-.04, -.027, -.037}, {.08, .052, .29}, 9, 1.55);
+    pipe(p + Y * .02f - Z * .045f, p + Y * .02f + Z * .31f, .037, 9, 1.7);
+    for (int s : {-1, 1})
+      box(p + V{s * .025f - .006f, .045, -.03}, {.012, .023, .025}, 4, 1.6);
+    box(p + V{-.005, .055, .21}, {.01, .016, .01}, 6, 1.7);
+    box(p + V{-.039, -.02, -.05}, {.078, .062, .016}, 9, .6);
+    box(p + V{-.023, -.009, -.052}, {.046, .038, .01}, 14, .65);
+    for (int s : {-1, 1}) {
+      box(p + V{s * .025f - .007f, .044, -.047}, {.014, .024, .02}, 9);
+      box(p + V{s * .025f - .003f, .055, -.048}, {.006, .006, .002}, 12, 2.4);
+      for (int j = 0; j < 8; j++)
+        box(p + V{s * .041f - .002f, -.017, -.027f + .009f * j},
+            {.004, .05, .004}, 9, .58);
+    }
   }
+  if (g.weapon)
+    p.z += .29f;
   if (flash > 0)
     for (int i = 0; i < 8; i++) {
       V d = X.roll(i * pi / 4);
@@ -539,7 +692,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHR3", 4);
+  f.write("PHR4", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -558,28 +711,53 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
-      f.read((char *)&tmp,
-             header[3] == '2' ? offsetof(State, open) : sizeof tmp)) {
+      (string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
+       string(header, 4) == "PHR2") &&
+      f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
+                           : header[3] == '3' ? offsetof(State, weapon)
+                                              : sizeof tmp)) {
     if (header[3] == '2') {
       tmp.open = tmp.feed = 1;
       tmp.shutter = 4;
     }
+    if (tmp.weapon < 0 || tmp.weapon >= 3)
+      return;
+    if (header[3] != '4') {
+      tmp.loaded[0] = tmp.ammo;
+      tmp.stock[0] = tmp.reserve;
+    }
     g = tmp;
+    for (auto &d : drops)
+      d = {};
+    drawTime = jumpBuffer = 0;
     reloadTime = kick = hurt = cool = flash = 0;
     resume();
     announce("CHECKPOINT RESTORED");
   } else
     announce("NO CHECKPOINT");
 }
+void equip(int next) {
+  next = (next + 3) % 3;
+  if (next == g.weapon)
+    return;
+  g.loaded[g.weapon] = g.ammo;
+  g.stock[g.weapon] = g.reserve;
+  g.weapon = next;
+  g.ammo = g.loaded[next];
+  g.reserve = g.stock[next];
+  reloadTime = flash = kick = 0;
+  drawTime = .21f;
+  sound(445, .14, .6);
+}
+void impact(Hit);
 void reload() {
-  if (g.reserve && g.ammo < 12 && !reloadTime) {
-    reloadTime = 1;
+  if (g.reserve && g.ammo < guns[g.weapon].capacity && !reloadTime) {
+    reloadTime = guns[g.weapon].reload;
     sound(410, .15, .55);
   }
 }
 void fire() {
-  if (cool > 0 || reloadTime)
+  if (cool > 0 || reloadTime || drawTime > 0)
     return;
   if (!g.ammo) {
     reload();
@@ -588,11 +766,21 @@ void fire() {
     return;
   }
   --g.ammo;
-  cool = .21;
-  flash = .06;
-  kick = 1;
-  sound(165, .21, .74);
-  auto [object, t, p, n] = target;
+  const auto &gun = guns[g.weapon];
+  cool = gun.cycle;
+  flash = .054f;
+  kick = gun.recoil;
+  sound(gun.frequency,
+        g.weapon == 2   ? .42f
+        : g.weapon == 1 ? .11f
+                        : .21f,
+        .68f);
+  for (int i = 0; i < gun.pellets; i++)
+    impact(pellets[i]);
+}
+float ground(V);
+void impact(Hit hit) {
+  auto [object, t, p, n] = hit;
   if (object >= 50 && object < 55) {
     g.leaks[object - 50] = 9;
     sound(1800, .52, .97f);
@@ -605,10 +793,35 @@ void fire() {
     return;
   }
   if (object >= 100) {
-    auto &e = g.guards[(object - 100) / 2];
-    e.hp -= object % 2 ? 999 : 29;
-    if (e.hp <= 0)
-      announce(object % 2 ? "HEADSHOT" : "WARDEN DOWN");
+    int index = (object - 100) / 32, joint = (object - 100) % 32;
+    auto &e = g.guards[index];
+    auto &inj = g.injury[index];
+    bool head = joint == 5, leg = (joint >= 10 && joint <= 13) || joint >= 18,
+         arm = joint >= 6 && !leg;
+    inj.marks[inj.count++ % 24] = {bones[index][joint].local(p), joint,
+                                   g.weapon};
+    bool alive = e.hp > 0;
+    int damage = guns[g.weapon].damage;
+    if (alive) {
+      e.hp -= head ? 999 : (arm || leg) ? damage * 2 / 3 : damage;
+      inj.flinch = 1;
+      inj.limp |= leg;
+      inj.arm |= arm;
+      if (e.hp <= 0)
+        announce(head ? "HEADSHOT" : "WARDEN DOWN");
+    }
+    float power = (head         ? 1.45f
+                   : leg || arm ? .72f
+                                : 1.f) *
+                  (g.weapon == 1   ? .72f
+                   : g.weapon == 2 ? 1.16f
+                                   : 1.f);
+    spray(p, (p - cam).unit(), int((g.weapon == 2 ? 6 : 15) * power),
+          power * 1.4f);
+    V floorPoint = e.p + V{(p.x - e.p.x) * 1.4f, 0, (p.z - e.p.z) * 1.4f};
+    floorPoint.y = ground(floorPoint) + .014f;
+    g.stains[g.stainCount++ % 48] = {floorPoint, .54f * power,
+                                     head || g.weapon == 2 ? 47 : 46};
     return;
   }
   if ((object >= 11 && object <= 13) || (object >= 21 && object <= 23)) {
@@ -620,7 +833,7 @@ void fire() {
     sound(240, .15, .88);
     return;
   }
-  if (object != 99 && n.len() > .1f && depth[mid] > 0) {
+  if (object != 99 && n.len() > .1f) {
     g.hits[g.holes++ % 256] = {p - (object == 30   ? Y * g.lift
                                     : object == 40 ? Y * g.shutter
                                                    : V{}),
@@ -700,6 +913,15 @@ void use() {
   }
 }
 void update(float dt) {
+  drawTime = max(0.f, drawTime - dt);
+  jumpBuffer = max(0.f, jumpBuffer - dt);
+  for (auto &d : drops)
+    if (d.age > 0) {
+      d.age -= dt;
+      d.v.y -= 8 * dt;
+      d.p = d.p + d.v * dt;
+    }
+
   for (float &t : g.leaks)
     t = max(0.f, t - dt);
   if (g.open)
@@ -748,8 +970,12 @@ void update(float dt) {
     bob += motion.len() * 3;
     if (int(prev / pi) != int(bob / pi))
       sound(89, .08, .32);
-    if (k[SDL_SCANCODE_SPACE] || pad.held(SDL_CONTROLLER_BUTTON_Y))
-      g.vy = 6;
+    if (jumpBuffer > 0 && g.stage != 2) {
+      g.vy = 6.35f;
+      jumpBuffer = 0;
+      crouch = false;
+      sound(145, .085, .45);
+    }
   }
   for (int i = 0; i < 5; i++)
     if (!(g.loot >> i & 1) && (items[i] - g.p).len() < 1) {
@@ -759,12 +985,14 @@ void update(float dt) {
         g.hp = min(100, g.hp + 35);
         announce("MED KIT   +35");
       } else {
-        g.reserve += 18;
-        announce("AMMUNITION   +18");
+        g.reserve += guns[g.weapon].capacity * 3 / 2;
+        announce("AMMO   /   " + string(guns[g.weapon].name));
       }
       g.loot |= 1 << i;
     }
   for (auto &e : g.guards) {
+    auto &inj = g.injury[&e - g.guards];
+    inj.flinch = max(0.f, inj.flinch - 5 * dt);
     if (e.hp <= 0) {
       e.fall = min(1.f, e.fall + dt * 2.7f);
       continue;
@@ -779,7 +1007,7 @@ void update(float dt) {
     if (!visible)
       continue;
     if (d.len() > 3) {
-      V q = e.p + V{d.x, 0, d.z}.unit() * (dt * 1.3f);
+      V q = e.p + V{d.x, 0, d.z}.unit() * (dt * (inj.limp ? .55f : 1.3f));
       if (valid(q) && abs(ground(q) - e.p.y) < .08f) {
         e.p = q;
         e.p.y = ground(q);
@@ -787,7 +1015,7 @@ void update(float dt) {
       }
     }
     if ((e.delay -= dt) <= 0) {
-      e.delay = 1.7f;
+      e.delay = inj.arm ? 2.8f : 1.7f;
       hurt = 1;
       g.hp -= 6;
       sound(110, .18, .66, -d.unit().dot(X.yaw(g.angle)) * .8f);
@@ -799,7 +1027,7 @@ void update(float dt) {
     }
   }
   if (reloadTime > 0 && (reloadTime -= dt) <= 0) {
-    int count = min(12 - g.ammo, g.reserve);
+    int count = min(guns[g.weapon].capacity - g.ammo, g.reserve);
     g.reserve -= count;
     g.ammo += count;
     reloadTime = 0;
@@ -864,6 +1092,9 @@ void activate() {
     saveGame();
   else if (s == "NEW GAME") {
     g = State{};
+    for (auto &d : drops)
+      d = {};
+    jumpBuffer = drawTime = 0;
     crouch = false;
     zoom = 0;
     kick = cool = reloadTime = flash = hurt = 0;
@@ -947,7 +1178,8 @@ void overlay() {
       label(45, 296, "F LIGHT    F5 SAVE    F9 LOAD    ESC PAUSE", 2);
       label(45, 320, "A USE   X RELOAD   Y JUMP   B CROUCH   LT AIM   RT FIRE",
             1.5);
-      label(45, 349, "PHREAK   /   SDL2   +   STB   +   CGLTF", 1.7, cyan);
+      label(45, 342, "1-3 / WHEEL / BUMPERS   SWITCH WEAPON", 1.5);
+      label(45, 369, "PHREAK   /   SDL2   +   STB   +   CGLTF", 1.7, cyan);
     }
     label(46, 416,
           pad.active ? "D-PAD  SELECT      A  CONNECT     B  BACK"
@@ -976,6 +1208,7 @@ void overlay() {
     label(30, 401, "+ " + to_string(g.hp), 3, cyan);
     rect(28, 425, g.hp, 2, cyan);
     bezel(614, 383, 175, 55);
+    label(617, 361, guns[g.weapon].name, 1.65, cyan);
     label(632, 401, to_string(g.ammo) + " / " + to_string(g.reserve), 2.7,
           amber);
     auto hint = prompt();
@@ -1120,12 +1353,86 @@ int main(int argc, char **argv) {
     use();
     if (g.stage != 4)
       return 3;
+    // A jump is consumed once, even across multiple simulation steps.
+    g = State{};
+    jumpBuffer = .14f;
+    for (int i = 0; i < 32; i++)
+      update(.01f);
+    if (g.p.y < .9f)
+      return 41;
+    for (int i = 0; i < 85; i++)
+      update(.01f);
+    if (g.p.y != 0 || g.vy != 0)
+      return 42;
+    g.ammo = 7;
+    equip(1);
+    g.ammo = 17;
+    equip(2);
+    equip(0);
+    if (g.ammo != 7)
+      return 43;
+    for (int i = 0; i < 3; i++) {
+      g = State{};
+      g.p = {1, 0, 8.1f};
+      g.look = -.076f;
+      g.open = g.feed = 1;
+      g.shutter = 4;
+      equip(i);
+      zoom = kick = drawTime = flash = cool = noticeTime = 0;
+      playing = true;
+      for (auto &d : drops)
+        d = {};
+      scene();
+      overlay();
+      record(("weapon" + to_string(i) + ".png").c_str());
+      fire();
+      if (!g.injury[0].count || g.ammo != guns[i].capacity - 1)
+        return 44 + i;
+      if (i == 2 && g.injury[0].count < 2)
+        return 47;
+      for (int t = 0; t < 5; t++)
+        update(.01f);
+      flash = kick = 0;
+      scene();
+      record(("strike" + to_string(i) + ".png").c_str());
+      if (i == 1) {
+        int count = g.injury[0].count;
+        saveGame();
+        g = State{};
+        restore();
+        filesystem::remove(savePath);
+        if (g.weapon != 1 || g.ammo != 29 || g.injury[0].count != count)
+          return 48;
+      }
+    }
+    g = State{};
+    g.p = {1, 0, 8.1f};
+    g.look = -.35f;
+    g.angle = .032f;
+    scene();
+    cool = 0;
+    fire();
+    if (!g.injury[0].limp)
+      return 49;
+    impact({107, 32, bones[0][7].point(pivot[7]), Y});
+    if (!g.injury[0].arm)
+      return 50;
+    for (int m = 0; m < 64; m++)
+      impact({110, 32, bones[0][10].point(pivot[10]), Y});
+    if (g.stainCount < 64)
+      return 51;
+    for (int t = 0; t < 40; t++)
+      update(.01f);
+    scene();
+    for (auto &d : drops)
+      d = {};
+    kick = noticeTime = flash = 0;
     g = State{};
     g.p = {1, 0, 6};
     g.look = .018;
     kick = 0;
     scene();
-    if (target.target != 101)
+    if (target.target != 105)
       return 7;
     cool = 0;
     fire();
@@ -1240,6 +1547,8 @@ int main(int argc, char **argv) {
           activate();
         }
       }
+      if (playing && ev.type == SDL_MOUSEWHEEL && ev.wheel.y)
+        equip(g.weapon + (ev.wheel.y > 0 ? -1 : 1));
       SDL_Keycode key;
       if (ev.type == SDL_CONTROLLERBUTTONDOWN && pad.owns(ev.cbutton.which)) {
         pad.active = true;
@@ -1262,6 +1571,12 @@ int main(int argc, char **argv) {
         if (key == SDLK_RETURN)
           activate();
       } else {
+        if (key == SDLK_SPACE)
+          jumpBuffer = .14f;
+        if (key >= SDLK_1 && key <= SDLK_3)
+          equip(key - SDLK_1);
+        if (key == SDLK_LEFT || key == SDLK_RIGHT)
+          equip(g.weapon + (key == SDLK_LEFT ? -1 : 1));
         if (key == SDLK_f) {
           g.lamp = !g.lamp;
           sound(370, .06, .42);
@@ -1284,6 +1599,10 @@ int main(int argc, char **argv) {
       for (float remaining = dt; remaining > 0 && playing; remaining -= .01f)
         update(min(.01f, remaining));
     scene();
+    if (playing && g.weapon == 1 &&
+        (pad.trigger ||
+         (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)))
+      shoot = true;
     if (playing && shoot)
       fire();
     overlay();
