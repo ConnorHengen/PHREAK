@@ -61,7 +61,7 @@ The smoke test checks the jump arc, switching, shot consumption, pellet hits, li
 
 ## Life in Plaza 07
 
-Spend one dollar with E, Y or Triangle. You start with two dollars and earn one per hostile guard kill. Each district kiosk has one serving. Its breakable TV cycles between animated local news, signal loss and static. Once the item drops into your bag, open the field kit with Tab or Select, change to Inventory, scroll past the guns and confirm to use it. Fizz restores 20 HP, Brew 9 restores 25 and clears cold, and a Power Brick restores 45. PHRF checkpoints keep supplies and in-progress purchases.
+Spend one dollar with E, Y or Triangle. You start with two dollars and collect one to three dollars by walking over the folded bills dropped by defeated enemies. Each district kiosk has one serving. Its breakable TV cycles between animated local news, signal loss and static. Once the item drops into your bag, open the field kit with Tab or Select, change to Inventory, scroll past the guns and confirm to use it. Fizz restores 20 HP, Brew 9 restores 25 and clears cold, and a Power Brick restores 45. PHRG checkpoints keep supplies and in-progress purchases.
 
 Halfway through chapter 05, High Street opens into the shopping concourse. Ride the right escalator up to Cinema 7 for the looping Jurassic Parking trailer and explore the side balconies. The left escalator returns you to the fountains. Under the cinema, three machines sell all three products while you have cash. Continue under the balcony to the brake house and the second outdoor span. The retail art and two eight-frame sequences use assets/mall.png and assets/reels.png.
 
@@ -138,3 +138,9 @@ Press Tab or M, controller Back / View, or the PlayStation touchpad button durin
 The map follows each district's survey path. Amber shows your position and facing, cyan the explored route, and white elevated segments. It records distance along the route rather than individual rooms. PHRE saves preserve explored segments and calls. Earlier checkpoints begin recording from the load position.
 
 Stand slightly left of a concession to reach the service handset, or use it from the front after buying the last item. Call twice for the resident's tip. Calls are text transmissions. The TV can be shot independently.
+
+## High Street service loop
+
+Walk past Cinema 7 toward the tram to trigger the steam-main failure. The game checkpoints the closure. Face the debris and take the brake house on the left or enter Palm Springs on the right. Follow the edge of the pool to the far door, or go through the boiler bays and follow the storm drain. All routes return to the tram approach.
+
+Approach a resident and use E, Y or Triangle to speak. Return for a second line. Nearby gunfire interrupts browsing and work routines. At Deli Corner, two dollars buys a pair of bars for the inventory. The wallet, resident conversations, and closure persist across transfers. The pool is scenery with a walkable perimeter.

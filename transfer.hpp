@@ -63,6 +63,8 @@ void transferTick(float dt) {
       V offset = g.p - threshold();
       g = nextSector;
       g.credits = old.credits;
+      g.ruptured=old.ruptured;
+      g.met=old.met;
       copy_n(old.bag,3,g.bag);
       copy_n(old.survey, 10, g.survey);
       charge[0] = charge[1] = 0;

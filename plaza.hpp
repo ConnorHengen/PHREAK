@@ -105,15 +105,30 @@ void plazaWorld() {
       quad({side * 6.94f, 6, -22}, Z * 21, Y * 15, 144, 1.55, 5);
       for (int j = 0; j < 4; j++)
         quad({side * 6.9f, .2f, (-20.f + j * 4.5f) + (side > 0 ? 4 : 0)},
-             Z * (-4 * side), Y * 3.7f, 160 + (j + (side > 0 ? 2 : 0)) % 4,
+             Z * (-4 * side), Y * 3.7f, j%2?145:199,
              1.35);
     }
-    quad({-5, 1.5, -16.02f}, X * 1.5, Y * 1.5, 163, 1.3);
+    quad({-5, 1.5, -16.02f}, X * 1.5, Y * 1.5, 24, 1.1);
     quad({-2, 0, -9.02f}, X * 1.5, Y * 1.5, 141, 1.4);
     return;
   }
-  const int posters[] = {140, 162, 143, 151, 141, 160, 161, 147, 150, 143};
+  const int posters[] = {140, 162, 143, 151, 141, 194, 193, 147, 150, 143};
   auto &m = mission();
+  // Distinct service details stay above the walking route.
+  if(g.level==4){
+    for(float z:{24.f,28.f,32.f,36.f}){
+      V hub=route(z)+Y*4.5f;
+      for(float s:{-1.f,1.f}){
+        pipe(hub+X*(s*2),hub+X*(s*2)+Y*1.72f,.63f,6,1.5f);
+        pipe(hub+X*(s*2),hub+X*(s*2)+Y*.13f,.72f,4,1.5f);
+      }
+      pipe(hub-X*2,hub+X*2,.12f,4);
+    }
+  }
+  if(g.level==7 || g.level==2){
+    for(float z:{10.f,13.f,16.f,19.f,22.f})
+      basket(route(z,-section(z).r+1.65f)+Y*(section(z).h-.08f));
+  }
   if (g.level == 5 || g.level == 6 || g.level == 3) {
     auto a = m.path[g.level == 3 ? 7 : 2];
     relayMast({a.x + 26, a.y - 3, a.z + 22});

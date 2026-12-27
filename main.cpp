@@ -50,7 +50,7 @@ struct V {
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
 float yaw, pitch, clockTime, bob, kick, hurt;
 unsigned char *glyphs;
-U retail[2][512 * 512];
+U retail[4][512 * 512];
 U cityAtlas[512 * 512];
 U finishes[65536];
 U tubing[128 * 128];
@@ -127,6 +127,11 @@ struct State {
   int bag[3]{}, snack = 0;
   float sip = 0, dropTime = 0;
   V chute{};
+  int bills[4]{};
+  bool ruptured=false;
+  float blast=0;
+  struct Local {float progress=0,wait=0,phase=0,facing=0;bool back=false;} locals[12]{};
+  unsigned met=0;
 } g;
 #include "polar.hpp"
 #include "flank.hpp"
@@ -184,12 +189,13 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 160 && t < 192) {
+      if (t >= 160 && t < 224) {
         int slot = (t - 160) % 16;
         int x = 2 + int((u - floor(u)) * 123),
             y = 2 + int((v - floor(v)) * 123);
         color =
-            retail[t >= 176][(slot / 4 * 128 + y) * 512 + slot % 4 * 128 + x];
+            retail[(t-160)/16][(slot / 4 * 128 + y) * 512 + slot % 4 * 128 + x];
+        if((t==200 || t==201) && ((color>>8)&255)<42)continue;
         // Replace the manufacturer's suggested price with the plaza flat rate.
         if ((t == 168 || t == 169) && x >= 99 && x < 121 && y >= 45 && y < 61) {
           int digit = (x - 99) / 10;
@@ -474,13 +480,19 @@ bool load() {
   treadMap = stbi_load("assets/tread.png", &w, &h, &n, 4);
   if (!treadMap || w != 128 || h != 128)
     return false;
-  for (int i = 0; i < 2; i++) {
-    auto sheet =
-        stbi_load(i ? "assets/reels.png" : "assets/mall.png", &w, &h, &n, 3);
-    if (!sheet || w != 512 || h != 512)
-      return false;
-    for (int j = 0; j < 512 * 512; j++)
-      retail[i][j] = rgb(sheet[j * 3], sheet[j * 3 + 1], sheet[j * 3 + 2]);
+  const char *sheets[]={"assets/mall.png","assets/reels.png","assets/court.png","assets/people.png"};
+  for(int i=0;i<4;++i){
+    auto sheet=stbi_load(sheets[i],&w,&h,&n,3);
+    if(!sheet||w<512||h<512){stbi_image_free(sheet);return false;}
+    for(int y=0;y<512;y++)for(int x=0;x<512;x++){
+      int sums[3]{},count=0;
+      for(int a=y*h/512;a<(y+1)*h/512;++a)
+        for(int b=x*w/512;b<(x+1)*w/512;++b){
+          for(int k=0;k<3;k++)sums[k]+=sheet[(a*w+b)*3+k];
+          ++count;
+        }
+      retail[i][512*y+x]=rgb(sums[0]/count,sums[1]/count,sums[2]/count);
+    }
     stbi_image_free(sheet);
   }
   auto ad = stbi_load("assets/plaza.png", &w, &h, &n, 3);
@@ -611,23 +623,29 @@ float eyelid(int hp, int index, float now) {
     return .045f;
   return 1 - .94f * max(0.f, 1 - abs(remainder(now + index, 3.7f)) * 12);
 }
-void guard(Guard &e, int index) {
-  auto &body = g.bodies[index];
+void guard(Guard &e, int index,int outfit=-1,float facing=0,bool scared=false) {
+  bool local=outfit>=0;
+  State::Body plain{};
+  Injury neutral{};
+  neutral.facing=facing;
+  Basis jointsLocal[22]{};
+  auto &rig=local?jointsLocal:bones[index];
+  auto &body = local?plain:g.bodies[index];
   int attachment = 0;
-  auto &state = g.injury[index];
-  bool alien = role(index) == 1, scientist = role(index) == 2;
+  auto &state = local?neutral:g.injury[index];
+  bool alien = !local && role(index)==1, scientist = local || role(index)==2;
   bool elite = specialist(index);
   float breath = sin(clockTime * 3 + index) * .009f * (1 - e.fall);
-  bool working = scientist && (g.p - e.p).len() > 3.25f && g.fear < .1f;
+  bool working = !local && scientist && (g.p - e.p).len() > 3.25f && g.fear < .1f;
   bool searching = g.level && !scientist && g.minds[index].mode == Search;
   float swipe = alien && e.hp > 0 ? clamp((e.delay - 1.18f) * 3, 0.f, 1.f) : 0;
-  float shield = scientist ? min(1.f, g.fear) : 0;
+  float shield = local?(scared?.8f:0):scientist ? min(1.f, g.fear) : 0;
   float lunge = alien && e.hp > 0 ? max(0.f, 1 - abs(e.delay - .18f) * 4) : 0;
-  if (e.hp > 0 && !g.level)
+  if (!local && e.hp > 0 && !g.level)
     state.facing = atan2(cam.x - e.p.x, cam.z - e.p.z);
   auto world = [&](V p) {
     if (body.active)
-      return bones[index][attachment].point(p);
+      return rig[attachment].point(p);
     if (working)
       p.z += .145f * max(0.f, p.y - 1);
     if (searching && alien)
@@ -649,7 +667,7 @@ void guard(Guard &e, int index) {
     for (int b = 0; b < 22; b++) {
       auto pose = [&](V p) {
         int base = b >= 14 ? 14 : 6, s = base == 14 ? 1 : -1;
-        float step = scientist ? 0 : sin(e.phase) * s;
+        float step = scientist && !local ? 0 : sin(e.phase) * s;
         if (b == 5 && (working || searching))
           p = pivot[5] +
               (p - pivot[5]).pitch(working ? -.25f : .15f * sin(clockTime * 4));
@@ -675,7 +693,7 @@ void guard(Guard &e, int index) {
         if (b >= base && b < base + 4) {
           float lower = working ? .32f + .074f * sin(clockTime * 8 + s * 1.7f)
                         : scientist ? 1.12f - shield * 1.87f -
-                                          (g.step && s > 0 ? .91f : 0)
+                                          (!local && g.step && s > 0 ? .91f : 0)
                         : alien     ? .66f - swipe * 1.1f + .29f * step
                                     : 0;
           if (alien)
@@ -687,13 +705,13 @@ void guard(Guard &e, int index) {
         }
         return world(p);
       };
-      auto &o = bones[index][b];
+      auto &o = rig[b];
       V center = pose({});
       o = {center, pose(X) - center, pose(Y) - center, pose(Z) - center};
     }
   auto region = [&](int b) {
     attachment = b;
-    id = 100 + index * 32 + b;
+    id = local ? 710 : 100 + index * 32 + b;
   };
   for (int i = 0; i + 2 < mesh.size(); i += 3) {
     Point points[3];
@@ -701,7 +719,7 @@ void guard(Guard &e, int index) {
     for (int k = 0; k < 3; k++) {
       auto v = mesh[i + k];
       tile = int(v.u * 4) + 4 * int(v.v * 4);
-      points[k] = {bones[index][v.joint].point(v.p), v.u * 4, v.v * 4};
+      points[k] = {rig[v.joint].point(v.p), v.u * 4, v.v * 4};
     }
     region(b);
     int material = tile == 12   ? 4
@@ -726,6 +744,7 @@ void guard(Guard &e, int index) {
                  : leg   ? 82
                  : glove ? 83
                          : 81;
+      if(local && !leg && !glove)skin=212+outfit;
       if (b != 5 && !(scientist && b <= 3))
         tri(points[0], points[1], points[2], skin, alien ? 1.18f : 1.04f);
       continue;
@@ -756,7 +775,27 @@ void guard(Guard &e, int index) {
           tri(b, c, d, tile, power);
         }
     };
-    if (alien) {
+    if(local){
+      int cloth=212+outfit;
+      orb({0,1.663,-.015},{.145,.174,.144},outfit==3?4:9,.95);
+      orb({0,1.263,0},{.221,.257,.142},cloth,1.28);
+      orb({0,1.03,0},{.203,.207,.138},cloth,1.25);
+      // Wrap the portrait and uniform around the front of the head and torso.
+      for(int part:{0,1})for(int n=0;n<10;n++){
+        auto point=[&](int k,float v){
+          float u=k*.1f,a=(u-.5f)*2.76f;
+          float r=part?.23f:.144f;
+          return Point{world({sin(a)*r,(part?1.465f:1.799f)-v*(part?.51f:.277f),.157f*cos(a)+.012f}),u,v};
+        };
+        Point a=point(n,0),b=point(n+1,0),c=point(n+1,1),d=point(n,1);
+        int mat=(part?216:208)+outfit;
+        tri(a,b,c,mat,1.3f);tri(a,c,d,mat,1.3f);
+      }
+      if(outfit==0||outfit==1){
+        V hand=rig[9].point(pivot[9]);
+        box(hand-V{.105,.32,.08},{.21,.31,.16},outfit?221:220,1.2);
+      }else orb({0,1.795,0},{.158,.074,.162},cloth,1.45);
+    }else if (alien) {
       float blink = eyelid(e.hp, index, clockTime);
       orb({0, 1.725, -.022}, {size, .244, .20}, 88, 1.04);
       orb({0, 1.625, .064}, {.155, .153, .132}, 88, 1.1);
@@ -792,7 +831,7 @@ void guard(Guard &e, int index) {
         region(sign < 0 ? 7 : 15);
         orb({sign * .208f, 1.41, 0}, {.1, .092, .105}, 90, 1.4);
         region(sign < 0 ? 9 : 17);
-        auto &hand = bones[index][attachment];
+        auto &hand = rig[attachment];
         for (int finger = -1; finger <= 1; finger++) {
           V root = pivot[attachment] + V{sign * .087f, finger * .028f, 0};
           V end = root + V{sign * .128f, finger * .019f, .02};
@@ -831,7 +870,7 @@ void guard(Guard &e, int index) {
         region(2);
         orb({sign * .183f, 1.39, .001}, {.095, .095, .099}, 81, 1.13);
         region(sign < 0 ? 9 : 17);
-        auto &hand = bones[index][attachment];
+        auto &hand = rig[attachment];
         pipe(hand.point(pivot[attachment]),
              hand.point(pivot[attachment] + X * (sign * .1f)), .047, 83, 1.4);
       }
@@ -904,7 +943,9 @@ void terminal(V p, bool relay) {
 #include "yard.hpp"
 #include "passage.hpp"
 #include "freight.hpp"
+#include "court.hpp"
 #include "mall.hpp"
+#include "locals.hpp"
 #include "plaza.hpp"
 #include "snacks.hpp"
 void world() {
@@ -1039,6 +1080,7 @@ void world() {
   sentries();
   tracks();
   weaponDrops();
+  drawLocals();
   for (int i = 0; i < 4; i++)
     guard(g.guards[i], i);
   lab();
@@ -1199,7 +1241,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRF", 4);
+  f.write("PHRG", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -1221,7 +1263,7 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
+      (string(header,4)=="PHRG" || string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
        string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
        string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
        string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
@@ -1237,7 +1279,7 @@ void restore() {
                            : header[3] == '8' ? offsetof(State, freightRoom)
                            : header[3] == '9' ? offsetof(State, transit)
                            : header[3] == 'A' ? offsetof(State, brood)
-                           : header[3] == 'E' ? offsetof(State, bag)
+                           : header[3]=='F'?offsetof(State,bills) : header[3] == 'E' ? offsetof(State, bag)
                            : header[3] == 'D' ? offsetof(State, survey)
                            : header[3] == 'C' ? offsetof(State, credits)
                            : header[3] == 'B' ? offsetof(State, minds)
@@ -1334,6 +1376,7 @@ void fire() {
 float ground(V);
 #include "lab_actions.hpp"
 void impact(Hit hit) {
+  if(hit.target==710){g.alarm=4;return;}
   if (labHit(hit))
     return;
   auto [object, t, p, n] = hit;
@@ -1404,7 +1447,7 @@ void impact(Hit hit) {
       inj.limp |= leg;
       inj.arm |= arm;
       if (e.hp <= 0)
-        ++g.credits;
+        g.bills[index]=1+(g.level+index)%3;
       if (e.hp <= 0)
         announce(head               ? "HEADSHOT"
                  : role(index) == 1 ? "CONTACT DOWN"
@@ -1466,6 +1509,12 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if(g.level==5){
+    for(V tree:trees)if(p.y<16 && hypot(p.x-tree.x,p.z-tree.z)<1.08f)return false;
+    if(p.x>=13.48f && p.z>=95 && p.z<=115)return eastFloor(p);
+    if(g.ruptured && p.x>=-14 && p.z>103.62f && p.z<106.38f)return false;
+    if(p.x<-11.35f && p.z>73 && p.z<77 && p.y<16)return false;
+  }
   if (atrium(p) && mallBlocked(p))
     return false;
   V d = p - kiosk();
@@ -1510,6 +1559,8 @@ bool valid(V p) {
 string prompt() {
   if (g.sip > 0 || g.dropTime > 0 || handTime > 0 || cut > 0 || hacking)
     return "";
+  if(atDeli())return "E   /   DELI LUNCH   2 DOLLARS";
+  if(int i=neighbour();i>=0)return string("E   /   TALK   ")+people[i].name;
   if (handset())
     return string("E   /   CALL   ") + tenants[g.level].name;
   if (shopping() || counter() >= 0)
@@ -1589,6 +1640,7 @@ void use() {
     beginTransfer();
   }
 }
+#include "community.hpp"
 #include "actions.hpp"
 namespace field {
 void survey();
@@ -1614,6 +1666,7 @@ void snackTick(float dt) {
   }
 }
 void update(float dt) {
+  communityTick(dt);
   snackTick(dt);
   transferTick(dt);
   field::survey();
@@ -2184,6 +2237,8 @@ void overlay() {
     }
     label(300, 310, reloadTime ? "RELOADING" : hint, 2, amber);
   }
+  if(g.level==5 && g.ruptured && g.p.z>=95 && g.p.z<=114 && g.p.x<14 && !hacking && playing)
+    label(266,62,"BRAKE HOUSE   /   POOL",1.5f,amber);
   if (noticeTime > 0 && !cut && !hacking)
     label(214, 414, notice, 1.48, cyan);
 }
@@ -2541,6 +2596,37 @@ int main(int argc, char **argv) {
         restore();
         if (!g.bag[1])
           return 191;
+        g.p={0,14,97};
+        if(!valid({0,14,105}))return 192;
+        communityTick(.01f);
+        if(!g.ruptured || valid({0,14,105}))return 193;
+        g.ruptured=false;
+        restore();
+        if(!g.ruptured || valid({0,14,105}))return 194;
+        communityTick(2.1f);
+        auto walk=[](V a,V b){
+          for(int j=0;j<=250;++j)
+            if(!valid(a+(b-a)*(j/250.f)))return false;
+          return true;
+        };
+        for(float x:{-15.f,17.5f,38.f}){
+          if(!walk({0,14,99.2f},{x,14,99.2f})||!walk({x,14,99.2f},{x,14,112})||
+             !walk({x,14,112},{0,14,112}))return 195;
+        }
+        g.p={14.9f,14,98};g.angle=.87f;g.look=.08f;
+        scene();record("pool.png");
+        g.p={38,14,98};g.angle=0;
+        scene();record("drain.png");
+        g.p={0,14,98};
+        scene();record("ruptured-main.png");
+        g.bills[1]=3;
+        g.p=g.guards[1].p;
+        g.credits=0;
+        communityTick(.01f);communityTick(.01f);
+        if(g.credits!=3||g.bills[1])return 196;
+        g.p={-11,14,75};int beforeLunch=g.bag[2];
+        action();
+        if(g.credits!=1||g.bag[2]!=beforeLunch+2)return 197;
         g = saved;
       }
       if (level == nursery) {

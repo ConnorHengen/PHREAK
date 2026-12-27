@@ -118,6 +118,7 @@ void draw() {
         rect(x + int(i * sin(g.angle)), y - int(i * cos(g.angle)), 3, 3, amber);
       rect(x - 4, y - 4, 9, 9, amber);
     }
+    if(l==5 && g.ruptured)label(372,314,"MAIN CLOSED / POOL EAST",1.4f,amber);
     label(372, 340, to_string(seen * 100 / 216) + "%   MAPPED", 1.5f, amber);
   } else if (page == 1) {
     for (int i = 0; i < 6; i++) {
@@ -161,7 +162,7 @@ void draw() {
           "HEALTH   " + to_string(g.hp) + "     COLD   " +
               to_string(int(g.cold * 100)) + "%",
           2);
-    label(84, 206, "CREDIT   " + to_string(g.credits), 2);
+    label(84, 206,  "CASH   " + to_string(g.credits), 2);
     label(84, 249, g.sold ? "CONCESSION   EMPTY" : "CONCESSION   IN STOCK",
           1.8f);
     label(84, 302, g.lamp ? "LAMP   ON" : "LAMP   OFF", 2, amber);

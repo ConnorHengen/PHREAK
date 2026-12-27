@@ -16,12 +16,16 @@ void habitat() {
     V l{a.x - a.r, a.y, a.z}, r = l + X * (2 * a.r), L{b.x - b.r, b.y, b.z},
                               R = L + X * (2 * b.r);
     int deck = !a.h ? 48 : i == 0 ? 5 : i >= 7 ? plan().ceiling : plan().deck;
+    if(g.level==4 && a.h)deck=199;
+    if(g.level==7 && a.h && i<3)deck=196;
+    if(g.level==2 && a.h && i<3)deck=198;
     if (g.level == 5 && (i == 3 || i == 4))
-      deck = 172;
-    surface(l, r, R, L, deck, deck == 172 ? .80f : a.h ? 1.17f : 1.25f);
+      deck = 196;
+    surface(l, r, R, L, deck, deck == 196 ? .80f : a.h ? 1.17f : 1.25f);
     if (a.h && !(g.level == 5 && (i == 3 || i == 4)))
       trusses(a, b, i);
     for (int side : {-1, 1}) {
+      if(g.level==5 && i==4 && side>0)continue;
       V p = side < 0 ? l : r, q = side < 0 ? L : R;
       if (g.level >= 4 && i == 6 && side == spur().side) {
         drawFlank(a.h ? a.h : 5);
@@ -66,7 +70,7 @@ void habitat() {
     }
     if (a.h) {
       surface(l + Y * a.h, r + Y * a.h, R + Y * a.h, L + Y * a.h,
-              plan().ceiling, .67);
+              g.level==5 && (i==3||i==4)?197:plan().ceiling, g.level==5?1.18f:.67f);
       pipe(l + Y * a.h, r + Y * a.h, .18f, 4);
       lamp(54 + i, route(a.z) + V{-1, a.h - .38f, 0}, {2, .18, .35});
     }

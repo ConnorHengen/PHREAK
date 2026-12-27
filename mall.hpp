@@ -19,7 +19,7 @@ float beltSpeed(V p) {
 }
 bool mallBlocked(V p) {
   float x = abs(p.x);
-  if (x > 12.65f && p.z < 112 && (p.x > 0 || p.z < 95))
+  if (!(p.x>0 && eastDoor(p.z)) && x > 12.65f && p.z < 112 && (p.x > 0 || p.z < 95))
     return true;
   if (p.y > 17.5f && p.z >= 79 && p.z < 87 && x > 9.3f &&
       (x < 10 || p.z < 79.35f))
@@ -51,19 +51,10 @@ void fountain(V o) {
 void mall() {
   if (g.level != 5 || cam.z < 45 || cam.z > 132)
     return;
+  wing();
+  box({-12,14,73.3},{.55,1,3.4},199,1.15);
+  box({-12.1,15,73.25},{.75,.1,3.5},196);
   for (int s : {-1, 1}) {
-    for (int row = 0; row < 3; ++row) {
-      float x = s * (3.f + row * 4);
-      box({x - .42f, 22.65, 71}, {.84f, .25f, 43}, 4, 1.6, 2);
-      quad({x - .28f, 22.63f, 71}, X * .56f, Z * 43, 175, 1.5, 3);
-    }
-    for (float z : {76.f, 104.f}) {
-      float x = s * 10.8f;
-      pipe({x, 20, z}, {x, 23, z}, .045f, 4);
-      box({x - 1.5f, 17.8f, z}, {3, 2.5f, .19f}, 4);
-      quad({x - 1.46f, 17.86f, z - .03f}, X * 2.92f, Y * 2.36f,
-           160 + (int(z) + (s > 0 ? 2 : 0)) % 4, 1.65f);
-    }
     // Side galleries look across the fountain court.
     box({s < 0 ? -13.f : 9.7f, 17.68f, 79}, {3.3f, .32f, 8}, 4, 1.5, 2);
     V edge{9.7f * s, 18, 79};
@@ -86,19 +77,16 @@ void mall() {
       quad(a, rise, Y * .9f, 120, 1.65, 1);
       pipe(a + Y * .94f, a + Y * .94f + rise, .085f, 9);
     }
-    for (int j = 0; j < 5; j++) {
+    for (int j = 0; j < 3; j++) {
       float z = 72 + j * 8;
       V p{13.10f * s, 14, s < 0 ? z : z + 7.7f}, w = Z * (-7.7f * s);
-      if (s < 0 && j >= 3)
-        continue;
-      quad(p, w, Y * 4, (j % 2) ? 174 : 173, 1.32);
-      quad(p + Y * 4, w, Y * 3, 160 + (j + (s > 0 ? 2 : 0)) % 4, 1.75);
-      quad(p + Y * 7, w, Y * .7f, 175, 2);
+      quad(p,w,Y*4,192+(j+(s>0?2:0))%4,1.16);
+      quad(p+Y*4,w,Y*3.8f,199,1.12,2.6);
       box({s < 0 ? -13.35f : 12.95f, 14, z}, {.4f, 8, .25f}, 4, 1.5, 1);
     }
   }
   box({-13.9, 17.68, 87}, {27.8, .32, 7}, 4, 1.35, 2);
-  quad({-13.9, 17.68, 86.98}, X * 27.8f, Y * .32f, 175, 2, 2);
+  quad({-13.9, 17.68, 86.98}, X * 27.8f, Y * .32f, 203, 1.3, 2);
   for (auto range : {pair<float, float>{-9.7, -8.2}, {-5.8, 5.8}, {8.2, 9.7}}) {
     V a{range.first, 18, 87};
     pipe(a + Y, a + Y + X * (range.second - range.first), .06, 4);
