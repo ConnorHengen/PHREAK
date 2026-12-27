@@ -1,5 +1,10 @@
 #define SDL_MAIN_HANDLED
+#include "controls.hpp"
 #include <SDL.h>
+bool crouch = false;
+float zoom = 0, lens = 415;
+unsigned char *title;
+uint32_t equipment[65536];
 
 #define STBI_ONLY_PNG
 #include "vendor/stb_image.h"
@@ -84,7 +89,7 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
   auto project = [](Point q) {
     float w = 1 / q.p.z;
     return Point{
-        {400 + 415 * q.p.x * w, 225 - 415 * q.p.y * w, w}, q.u * w, q.v * w};
+        {400 + lens * q.p.x * w, 225 - lens * q.p.y * w, w}, q.u * w, q.v * w};
   };
   a = project(a);
   b = project(b);
@@ -113,20 +118,31 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
           ty = t / 4 * 64 + 2 + int((v - floor(v)) * 60);
       float intensity = light;
       U color = (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (marking) {
+      if (t >= 16) {
+        int region = (t - 16) % 3;
+        int yy = region == 0   ? 1 + int(v * 78)
+                 : region == 1 ? 80 + int(v * 46)
+                               : 129 + int(v * 125);
+        color = equipment[clamp(yy, 0, 255) * 256 + (t >= 19 ? 128 : 0) +
+                          clamp(1 + int(u * 125), 0, 127)];
+        intensity =
+            t == 16 ? 1.42f + .09f * sin(clockTime * 21 + yy * .2f) : 1.13f;
+      } else if (marking) {
         float r = hypot(u - .5f, v - .5f);
         if (r > .44f + (color & 31) * .002f)
           continue;
         intensity = r < .26f ? .06f : r < .31f ? 1.6f : .44f;
       } else if (!viewmodel && t != 12 && t != 15) {
-        V world = cam + (cameraAxis + rightAxis * ((x - 400) / 415.f) +
-                         upAxis * ((225 - y) / 415.f)) *
+        V world = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
+                         upAxis * ((225 - y) / lens)) *
                             z;
         if (world.z < 32) {
           float pool = abs(remainder(world.z - 1, 5.f));
           float edge = max(0.f, 1 - abs(world.x) * .145f);
           intensity *=
               .46f + edge * (.85f - .21f * pool) + .17f * max(0.f, world.x - 4);
+          if (world.z > 20 && !g.stage)
+            intensity *= .67f;
           if (world.y < .18f)
             intensity *= .58f + 2.3f * world.y;
         }
@@ -206,6 +222,15 @@ V pivot[22];
 unsigned char *glyphs;
 bool load() {
   int w, h, n;
+  title = stbi_load("assets/title.png", &w, &h, &n, 1);
+  if (!title || w != 256 || h != 64)
+    return false;
+  auto tex = stbi_load("assets/equipment.png", &w, &h, &n, 3);
+  if (!tex || w != 256 || h != 256)
+    return false;
+  for (int i = 0; i < 65536; i++)
+    equipment[i] = rgb(tex[3 * i], tex[3 * i + 1], tex[3 * i + 2]);
+  stbi_image_free(tex);
   glyphs = stbi_load("assets/console.png", &w, &h, &n, 1);
   if (!glyphs || w != 192 || h != 96)
     return false;
@@ -298,14 +323,13 @@ V panel{0, 3, 29}, exitPort{0, 7, 46};
 void terminal(V p, bool relay) {
   id = relay ? 10 : 20;
   box(p + V{-.58, 0, 0}, {1.16, 1.65, .6}, 4);
-  id++;
-  box(p + V{-.45, 1, -.02}, {.9, .53, .02}, relay && (g.damage & 1) ? 9 : 15,
-      1.6);
-  id++;
-  box(p + V{-.55, .86, -.33}, {1.1, .11, .41},
-      relay && (g.damage & 2) ? 4 : 14);
-  id++;
-  quad(p + V{-.4, .15, -.015}, X * .8, Y * .52, 14);
+  int mask = g.damage >> (relay ? 0 : 3);
+  for (int j = 0; j < 3; j++) {
+    id++;
+    float bottom[] = {.96f, .62f, .02f}, height[] = {.68f, .34f, .60f};
+    quad(p + V{-.57f, bottom[j], -.012f}, X * 1.14f, Y * height[j],
+         16 + j + ((mask >> j & 1) ? 3 : 0));
+  }
   id = 0;
 }
 void world() {
@@ -379,6 +403,18 @@ void world() {
     for (int i = 0; i < 7; i++)
       pipe({x - 1, 13.f + i * .8f, 46}, {x + 1, 13.f + i * .8f, 46}, .06, 9);
   }
+  // The relay feeds two exhaust fans above the lift bay.
+  for (float side : {-1.f, 1.f}) {
+    V hub{side * 4.f, 6.2f, 31.84f};
+    pipe(hub, hub + Z * .13f, 1.1f, 9, .48f);
+    for (int i = 0; i < 6; i++) {
+      float angle = i * pi / 3 + (g.stage ? clockTime * side * 3 : 0);
+      V blade = X.roll(angle), edge = Y.roll(angle);
+      quad(hub - Z * .02f - edge * .14f, blade * 1.02f, edge * .28f, 7, 1.7f);
+    }
+    pipe(hub - Z * .12f, hub, .23f, 4);
+    box(hub + V{-.35, -1.38, 0}, {.7, .12, .1}, g.stage ? 15 : 12, 2);
+  }
   terminal(panel, true);
   terminal(exitPort, false);
   for (int i = 0; i < 5; i++)
@@ -413,7 +449,8 @@ void scene() {
     fill_n(pixels + y * W, W, rgb(90 + y * .45, 125 + y * .32, 145 + y * .21));
   fill_n(depth, N, 0);
   fill_n(ids, N, 0);
-  cam = g.p + Y * (1.57f + .035f * sin(bob));
+  lens = 415 + zoom * 168;
+  cam = g.p + Y * ((crouch ? 1.02f : 1.57f) + .035f * sin(bob));
   yaw = g.angle;
   pitch = g.look + kick * .05f;
   cameraAxis = Z.pitch(pitch).yaw(yaw);
@@ -425,10 +462,12 @@ void scene() {
             cam + ray * (1 / max(.001f, depth[mid]) - .012f), normals[mid]};
   if (!playing)
     return;
+  lens = 415;
   viewmodel = true;
   id = 0;
-  V p{.155f + .008f * sin(bob * .5f),
-      -.151f - .075f * reloadTime + .007f * cos(bob) + .025f * kick,
+  V p{.155f - .155f * zoom + .008f * sin(bob * .5f),
+      -.151f + .067f * zoom - .075f * reloadTime + .007f * cos(bob) +
+          .025f * kick,
       .39f - .055f * kick};
   pipe(p + V{.07, -.2, -.22}, p + V{0, -.075, -.015}, .062, 8);
   pipe(p + V{.02, -.12, -.09}, p + V{0, -.042, 0}, .063, 10);
@@ -536,9 +575,14 @@ void fire() {
       announce(object % 2 ? "HEADSHOT" : "WARDEN DOWN");
     return;
   }
-  if (object == 11 || object == 12) {
-    g.damage |= 1 << (object - 11);
-    announce("RELAY DAMAGED   /   MANUAL BYPASS");
+  if ((object >= 11 && object <= 13) || (object >= 21 && object <= 23)) {
+    int zone = object % 10 - 1;
+    g.damage |= 1 << (zone + (object >= 20 ? 3 : 0));
+    announce(zone == 0   ? "CRT SHATTERED"
+             : zone == 1 ? "KEYS JAMMED"
+                         : "BREAKER TRIPPED");
+    sound(240, .15, .88);
+    return;
   }
   if (object != 99 && n.len() > .1f && depth[mid] > 0) {
     g.hits[g.holes++ % 256] = {p - (object == 30 ? Y * g.lift : V{}), n,
@@ -572,11 +616,11 @@ bool valid(V p) {
 }
 string prompt() {
   if ((g.p - panel).len() < 2 && g.stage == 0)
-    return g.damage ? "E   /   BYPASS RELAY" : "E   /   RESTORE POWER";
+    return (g.damage & 7) ? "E   /   BYPASS RELAY" : "E   /   RESTORE POWER";
   if (nearLift(g.p) && g.stage == 1)
     return "E   /   ASCEND";
   if ((g.p - exitPort).len() < 2 && g.stage == 3)
-    return "E   /   TRANSMIT";
+    return g.damage & 56 ? "E   /   PATCH SIGNAL" : "E   /   TRANSMIT";
   return "";
 }
 void use() {
@@ -598,11 +642,23 @@ void use() {
 void update(float dt) {
   const auto *k = SDL_GetKeyboardState(nullptr);
   auto down = [&](SDL_Scancode s) { return int(k[s]); };
-  V dir = V{float(down(SDL_SCANCODE_D) - down(SDL_SCANCODE_A)), 0,
-            float(down(SDL_SCANCODE_W) - down(SDL_SCANCODE_S))}
-              .unit()
-              .yaw(g.angle);
-  V motion = dir * (dt * (k[SDL_SCANCODE_LSHIFT] ? 6 : 4));
+  auto move = pad.move(), look = pad.look();
+  bool aim = pad.axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > .3f ||
+             (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK);
+  zoom += clamp(float(aim) - zoom, -dt * 7, dt * 7);
+  float turn = dt * (1 - zoom * .55f) * (.85f + pad.sensitivity * .46f);
+  g.angle += look.x * turn;
+  g.look = clamp(g.look - look.y * turn * .75f, -1.48f, 1.48f);
+  V dir{move.x + down(SDL_SCANCODE_D) - down(SDL_SCANCODE_A), 0,
+        -move.y + down(SDL_SCANCODE_W) - down(SDL_SCANCODE_S)};
+  if (dir.len() > 1)
+    dir = dir.unit();
+  bool sprint =
+      k[SDL_SCANCODE_LSHIFT] || pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK);
+  V motion = dir.yaw(g.angle) * (dt * (crouch   ? 2
+                                       : aim    ? 2.7f
+                                       : sprint ? 6
+                                                : 4));
   if (g.stage == 2) {
     float delta = min(7 - g.lift, dt * 1.5f);
     g.lift += delta;
@@ -628,7 +684,7 @@ void update(float dt) {
     bob += motion.len() * 3;
     if (int(prev / pi) != int(bob / pi))
       sound(89, .08, .32);
-    if (k[SDL_SCANCODE_SPACE])
+    if (k[SDL_SCANCODE_SPACE] || pad.held(SDL_CONTROLLER_BUTTON_Y))
       g.vy = 6;
   }
   for (int i = 0; i < 5; i++)
@@ -690,7 +746,7 @@ void update(float dt) {
   cool -= dt;
   flash -= dt;
 }
-constexpr U cream = 0xfff3efd7, cyan = 0xff6dffdc, amber = 0xffffad43,
+constexpr U cream = 0xfff3efd7, cyan = 0xff66dcff, amber = 0xffffad43,
             ink = 0xff0a171d;
 void rect(int x, int y, int w, int h, U c) {
   for (int j = max(0, y); j < min(H, y + h); j++)
@@ -717,8 +773,11 @@ void label(int x, int y, string s, float scale, U color = cream,
 vector<string> choices() {
   if (screen == 1)
     return {"MOUSE   /   " + to_string(sensitivity),
-            "VOLUME   /   " + to_string(volume), "TOGGLE FULLSCREEN",
-            "CONTROLS", "BACK"};
+            "STICK   /   " + to_string(pad.sensitivity),
+            "VOLUME   /   " + to_string(volume),
+            "TOGGLE FULLSCREEN",
+            "CONTROLS",
+            "BACK"};
   if (screen == 2)
     return {"BACK"};
   if (screen == 3 || screen == 4)
@@ -741,6 +800,8 @@ void activate() {
     saveGame();
   else if (s == "NEW GAME") {
     g = State{};
+    crouch = false;
+    zoom = 0;
     kick = cool = reloadTime = flash = hurt = 0;
     resume();
     saveGame();
@@ -753,6 +814,8 @@ void activate() {
     menu(2);
   else if (s.starts_with("MOUSE"))
     sensitivity = sensitivity % 10 + 1;
+  else if (s.starts_with("STICK"))
+    pad.sensitivity = pad.sensitivity % 10 + 1;
   else if (s.starts_with("VOLUME"))
     volume = (volume + 1) % 11;
   else if (s.starts_with("TOGGLE"))
@@ -763,6 +826,14 @@ void activate() {
   else
     menu(0);
 }
+void bezel(int x, int y, int w, int h) {
+  for (int i = 0; i < 6; i++) {
+    int c[] = {46, 195, 238, 134, 65, 18};
+    rect(x + i, y + i, w - 2 * i, h - 2 * i, rgb(c[i] - 12, c[i], c[i] + 24));
+  }
+  rect(x + 6, y + 6, w - 12, h - 12, ink);
+  rect(x + 12, y + 4, w / 3, 2, cyan);
+}
 void overlay() {
   if (!playing) {
     for (int j = 0; j < H; j++)
@@ -771,13 +842,26 @@ void overlay() {
         c = shade(c, (.18f + .78f * i / W) * (j % 3 ? .97f : .73f));
         c |= 0x00091016;
       }
+    if (screen != 2)
+      bezel(23, 16, 371, 385);
+    for (int x : {0, 778}) {
+      bezel(x, 0, 22, 450);
+      for (int y = 26; y < 430; y += 8)
+        rect(x + 6, y, 10, 2, 0xff465373);
+      rect(x + 9, 160, 4, 130, cyan);
+    }
     rect(44, 42, 80, 4, cyan);
     rect(128, 42, 220, 1, cream);
-    label(46, 56, "01   /   NORTH COAST   +   EXCHANGE", 1.5, cyan);
-    label(57, 86, "PHREAK", 7, ink, .24);
-    label(55, 83, "PHREAK", 7, cream, .24);
+    label(46, 56, "01   /   NORTH COAST EXCHANGE", 1.5, cyan);
+    for (int y = 0; y < 64; y++)
+      for (int x = 0; x < 256; x++)
+        if (title[y * 256 + x] > 75) {
+          int light = y < 33 ? 255 - (y - 12) * 5 : 90 + (y - 33) * 8;
+          rect(47 + x + (64 - y) / 5, 74 + y, 2, 2,
+               rgb(light - 17, light, light + 30));
+        }
     label(46, 151,
-          screen == 3   ? "SIGNAL SENT   /   LEVEL COMPLETE"
+          screen == 3   ? "SIGNAL SENT   /   COMPLETE"
           : screen == 4 ? "CARRIER LOST"
           : screen == 1 ? "SYSTEM OPTIONS"
           : session     ? "LINK SUSPENDED"
@@ -797,9 +881,14 @@ void overlay() {
       label(45, 240, "WASD MOVE    SHIFT RUN    SPACE JUMP", 2);
       label(45, 268, "MOUSE AIM / FIRE    R RELOAD    E USE", 2);
       label(45, 296, "F5 SAVE    F9 LOAD    ESC PAUSE", 2);
+      label(45, 320, "A USE   X RELOAD   Y JUMP   B CROUCH   LT AIM   RT FIRE",
+            1.5);
       label(45, 349, "PHREAK   /   SDL2   +   STB   +   CGLTF", 1.7, cyan);
     }
-    label(46, 416, "[ UP / DOWN ] SELECT       [ ENTER ] CONNECT", 1.5);
+    label(46, 416,
+          pad.active ? "D-PAD  SELECT      A  CONNECT     B  BACK"
+                     : "[ UP / DOWN ] SELECT       [ ENTER ] CONNECT",
+          1.5);
   } else {
     if (hurt > 0) {
       rect(0, 0, W, 6, 0xffdb5432);
@@ -815,13 +904,16 @@ void overlay() {
     rect(18, 18, 382, 24, ink);
     rect(18, 18, 5, 24, amber);
     label(32, 25, objectives[g.stage], 1.5, cream);
-    rect(18, 390, 150, 40, ink);
+    bezel(12, 383, 162, 55);
     label(30, 401, "+ " + to_string(g.hp), 3, cyan);
     rect(28, 425, g.hp, 2, cyan);
-    rect(620, 390, 161, 40, ink);
+    bezel(614, 383, 175, 55);
     label(632, 401, to_string(g.ammo) + " / " + to_string(g.reserve), 2.7,
           amber);
-    label(300, 310, reloadTime ? "RELOADING" : prompt(), 2, amber);
+    auto hint = prompt();
+    if (pad.active && !hint.empty())
+      hint[0] = 'A';
+    label(300, 310, reloadTime ? "RELOADING" : hint, 2, amber);
   }
   if (noticeTime > 0)
     label(390, 415, notice, 1.4, cyan);
@@ -839,7 +931,26 @@ int main(int argc, char **argv) {
     return 1;
   }
   if (test) {
-    SDL_Init(SDL_INIT_EVENTS);
+    SDL_Init(SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER);
+    int virtualIndex = SDL_JoystickAttachVirtual(
+        SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX,
+        SDL_CONTROLLER_BUTTON_MAX, 0);
+    if (virtualIndex >= 0)
+      pad.handle = SDL_GameControllerOpen(virtualIndex);
+    if (!pad.handle)
+      return 21;
+    auto joy = SDL_GameControllerGetJoystick(pad.handle);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTX, 2000);
+    SDL_JoystickUpdate();
+    if (pad.move().x != 0)
+      return 22;
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTX, 30000);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);
+    SDL_JoystickUpdate();
+    if (pad.move().x < .8f || !pad.shot() || pad.shot())
+      return 23;
+    pad.close();
+    SDL_JoystickDetachVirtual(virtualIndex);
     for (int i = 0; i < 3; i++) {
       g.p = i == 2 ? V{-2, 3, 21} : V{0, 0, 2};
       g.angle = i == 1 ? .1f : 0;
@@ -855,9 +966,19 @@ int main(int argc, char **argv) {
     g.angle = 0;
     g.look = -.09f;
     scene();
+    auto record = [](const char *path) {
+      vector<U> out(N);
+      for (int i = 0; i < N; i++)
+        out[i] = SDL_SwapBE32((pixels[i] << 8) | 255);
+      stbi_write_png(path, W, H, 4, out.data(), W * 4);
+    };
+    record("live.png");
     if (target.target != 11)
       return 5;
     fire();
+    kick = flash = 0;
+    scene();
+    record("broken.png");
     if (g.damage != 1)
       return 6;
     savePath = "test-checkpoint.dat";
@@ -867,6 +988,17 @@ int main(int argc, char **argv) {
     restore();
     if (g.stage != 1 || g.damage != 1)
       return 9;
+    g.p = {0, 3, 27};
+    for (int i = 0; i < 2; i++) {
+      g.look = i ? -.56f : -.38f;
+      kick = cool = 0;
+      scene();
+      if (target.target != 12 + i)
+        return 24 + i;
+      fire();
+    }
+    if (g.damage != 7)
+      return 26;
     g.p = {0, 3, 33};
     use();
     if (g.stage != 2)
@@ -904,7 +1036,7 @@ int main(int argc, char **argv) {
     stbi_write_png("roof.png", W, H, 4, pixels, W * 4);
     return 0;
   }
-  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER))
+  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER))
     return 1;
   char *dir = SDL_GetPrefPath("NorthCoast", "PHREAK");
   if (!dir)
@@ -949,6 +1081,7 @@ int main(int argc, char **argv) {
     if (device)
       SDL_PauseAudioDevice(device, 0);
   }
+  pad.connect();
   auto last = SDL_GetPerformanceCounter();
   while (running) {
     auto now = SDL_GetPerformanceCounter();
@@ -959,6 +1092,20 @@ int main(int argc, char **argv) {
     SDL_Event ev;
     bool shoot = false;
     while (SDL_PollEvent(&ev)) {
+      if (ev.type == SDL_CONTROLLERDEVICEADDED)
+        pad.connect();
+      if (ev.type == SDL_CONTROLLERDEVICEREMOVED &&
+          pad.owns(ev.cdevice.which)) {
+        if (playing)
+          menu(0);
+        pad.close();
+        pad.connect();
+      }
+      if (ev.type == SDL_CONTROLLERAXISMOTION && abs(ev.caxis.value) > 9000)
+        pad.active = true;
+      if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_KEYDOWN ||
+          ev.type == SDL_MOUSEMOTION)
+        pad.active = false;
       if (ev.type == SDL_QUIT)
         running = false;
       if (ev.type == SDL_WINDOWEVENT &&
@@ -966,8 +1113,9 @@ int main(int argc, char **argv) {
         menu(0);
       if (ev.type == SDL_MOUSEMOTION) {
         if (playing) {
-          g.angle += ev.motion.xrel * sensitivity * .00036f;
-          g.look = clamp(g.look - ev.motion.yrel * sensitivity * .00036f,
+          g.angle += ev.motion.xrel * sensitivity * .00036f * (1 - .55f * zoom);
+          g.look = clamp(g.look - ev.motion.yrel * sensitivity * .00036f *
+                                      (1 - .55f * zoom),
                          -1.48f, 1.48f);
         } else if (ev.motion.x < 325 && ev.motion.y >= 186 &&
                    ev.motion.y < 186 + 29 * choices().size())
@@ -983,9 +1131,14 @@ int main(int argc, char **argv) {
           activate();
         }
       }
-      if (ev.type != SDL_KEYDOWN || ev.key.repeat)
+      SDL_Keycode key;
+      if (ev.type == SDL_CONTROLLERBUTTONDOWN && pad.owns(ev.cbutton.which)) {
+        pad.active = true;
+        key = pad.key(ev.cbutton.button, playing);
+      } else if (ev.type == SDL_KEYDOWN && !ev.key.repeat)
+        key = ev.key.keysym.sym;
+      else
         continue;
-      auto key = ev.key.keysym.sym;
       if (key == SDLK_ESCAPE) {
         if (playing || screen)
           menu(0);
@@ -1000,6 +1153,8 @@ int main(int argc, char **argv) {
         if (key == SDLK_RETURN)
           activate();
       } else {
+        if (key == SDLK_c)
+          crouch = !crouch;
         if (key == SDLK_e)
           use();
         if (key == SDLK_r)
@@ -1010,6 +1165,8 @@ int main(int argc, char **argv) {
           restore();
       }
     }
+    if (pad.shot() && playing)
+      shoot = true;
     if (playing)
       for (float remaining = dt; remaining > 0 && playing; remaining -= .01f)
         update(min(.01f, remaining));
@@ -1022,6 +1179,7 @@ int main(int argc, char **argv) {
     SDL_RenderCopy(renderer, tex, nullptr, nullptr);
     SDL_RenderPresent(renderer);
   }
+  pad.close();
   SDL_Quit();
   return 0;
 }
