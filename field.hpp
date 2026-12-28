@@ -35,7 +35,7 @@ void key(SDL_Keycode k) {
   int d = (k == SDLK_DOWN) - (k == SDLK_UP);
   if (k == SDLK_LEFT || k == SDLK_RIGHT)
     page = (page + (k == SDLK_LEFT ? 3 : 1)) % 4;
-  else if (page == 0 && d)
+  else if ((page == 0 || page == 3) && d)
     district = clamp(district + d, 0, ordinal());
   else if (page == 1 && d)
     cursor = (cursor + d + 6) % 6;
@@ -84,6 +84,8 @@ void draw() {
       if (n == district)
         rect(65, y - 4, 280, 22, steel);
       rect(72, y, 9, 9, l == g.level ? amber : known ? cyan : steel);
+      if (g.survey[l] & tapeFlag)
+        rect(331, y, 7, 9, amber);
       label(93, y,
             known ? (l ? missions[l - 1].name : "01 / FREIGHT DOCK")
                   : "-- / NO SIGNAL",
@@ -118,7 +120,8 @@ void draw() {
         rect(x + int(i * sin(g.angle)), y - int(i * cos(g.angle)), 3, 3, amber);
       rect(x - 4, y - 4, 9, 9, amber);
     }
-    if(l==5 && g.ruptured)label(372,314,"MAIN CLOSED / POOL EAST",1.4f,amber);
+    if (l == 5 && g.ruptured)
+      label(372, 314, "MAIN CLOSED / POOL EAST", 1.4f, amber);
     label(372, 340, to_string(seen * 100 / 216) + "%   MAPPED", 1.5f, amber);
   } else if (page == 1) {
     for (int i = 0; i < 6; i++) {
@@ -140,14 +143,15 @@ void draw() {
                           : "45 HP",
             1.75f);
       label(405, 208,
-            cursor == 3   ? "NOW WITH REAL WATER"
-            : cursor == 4 ? "BREWED IN CAPTIVITY"
-                          : "MAY CONTAIN FOOD",
+            cursor == 3   ? "CITRUS   /   330 ML"
+            : cursor == 4 ? "BREW 9   /   330 ML"
+                          : "OAT BAR   /   65 G",
             1.5f, amber);
       label(405, 308, pad.active ? "CONFIRM   USE" : "ENTER   USE", 1.7f);
       return;
     }
     auto &gun = guns[cursor];
+    badge(625, 102, cursor);
     label(407, 115, "WEAPON DATA", 2, cyan);
     label(407, 162, "MAGAZINE   " + to_string(gun.capacity), 1.8f);
     label(407, 198,
@@ -162,7 +166,7 @@ void draw() {
           "HEALTH   " + to_string(g.hp) + "     COLD   " +
               to_string(int(g.cold * 100)) + "%",
           2);
-    label(84, 206,  "CASH   " + to_string(g.credits), 2);
+    label(84, 206, "CASH   " + to_string(g.credits), 2);
     label(84, 249, g.sold ? "CONCESSION   EMPTY" : "CONCESSION   IN STOCK",
           1.8f);
     label(84, 302, g.lamp ? "LAMP   ON" : "LAMP   OFF", 2, amber);
@@ -178,15 +182,27 @@ void draw() {
                          : !g.stage ? 2
                                     : 3],
           1.7f);
+    label(84, 184, feeds[g.level].lead, 1.45f, cream);
     label(84, 218, "LAST CONTACT", 2, cyan);
     label(84, 258, g.level && g.step ? mission().message : "NO TRANSMISSION",
           1.55f);
     if (g.survey[g.level] & callLogged)
       label(84, 287, tenants[g.level].name, 1.45f, cyan);
-    label(84, 315,
+    badge(632, 95, 3);
+    label(506, 106, "TAPES  " + to_string(tapeCount()) + " / 10", 1.46, amber);
+    int chapter = sector(district);
+    label(84, 310, chapter ? missions[chapter - 1].name : "01 / FREIGHT DOCK",
+          1.46, amber);
+    label(505, 310, "UP DOWN   ARCHIVE", 1.33, cream);
+    label(84, 340,
+          (g.survey[chapter] & tapeFlag)
+              ? string(feeds[chapter].recording)
+              : "FIND TAPE   /   " + string(feeds[chapter].hint),
+          1.36, cyan);
+    label(400, 287,
           g.secret == 2 ? "LOCAL RECORDS   RECOVERED"
                         : "LOCAL RECORDS   MISSING",
-          1.65f, amber);
+          1.28f, amber);
   }
 }
 } // namespace field

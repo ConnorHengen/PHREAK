@@ -2,6 +2,12 @@
 
 A ten-chapter C++ third-person and first-person shooter prototype set at Mega Plaza 07, an Arctic city built around a research complex. You play a hacker trying to expose the link between Brew 9 and the specimen labs on the city news feed. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
 
+## Car Six
+
+Forty workers took the night tram. The city published an empty manifest. Follow Len's tip at the loading dock and climb the left stack for the first of ten optional recordings. Walk over a cassette for ammunition and a text transcript. Use Up and Down in the journal to review earlier transcripts or location hints. Amber squares on the city map mark recovered tapes. The ending changes at five and ten tapes.
+
+On High Street, patch the cinema ticket desk before leaving. Its return line lets you bypass interference at the final mast. Otherwise destroy the two glowing fans of the rooftop interceptor. The surviving fan fires faster. Dodge the bolts and use the terminal for reserve ammo if needed.
+
 ## Camera and combat
 
 | Action | Keyboard | Controller |
@@ -11,6 +17,7 @@ A ten-chapter C++ third-person and first-person shooter prototype set at Mega Pl
 | Enter / leave low cover | Q | D-pad down |
 | Peek and aim | Hold Left Ctrl | Hold LT / L2 |
 | Arc caster | G | D-pad right |
+| Slide while moving | Hold Left Shift and tap C | Hold left stick click and tap B or Circle |
 
 Face a low crate or divider within one metre. Strafe along it, hold aim to expose yourself, then release to duck. Jump or pull away to disengage. Watch the flanks. Aiming switches to first person, as do close quarters, hacking and hand interactions.
 

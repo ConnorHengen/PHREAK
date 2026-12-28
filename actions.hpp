@@ -11,10 +11,11 @@ void action() {
   if (atBooth()) {
     if (!g.relayLive) {
       g.relayLive = true;
+      g.survey[5] |= relayFlag;
       handTime = .65f;
       typing = true;
       sound(620, .23);
-      announce("PUBLIC RELAY   /   CINEMA ONLINE");
+      announce("CINEMA RETURN LINE   /   ROOF BACKUP READY");
     }
     return;
   }
@@ -37,7 +38,16 @@ void action() {
     return;
   }
   if (int i = neighbour(); i >= 0) {
-    announce(panicAt(positionAt(i)) ? "GET DOWN"
+    if (panicAt(positionAt(i))) {
+      announce("GET DOWN");
+      return;
+    }
+    announce(i == 4 && g.relayLive ? "IRA   /   THE ROOF CAN USE OUR LINE NOW"
+             : i == 0 && (g.survey[0] & tapeFlag)
+                 ? "LEN   /   GOOD. TAKE THAT TO SEN"
+             : i == 2 && g.bridge >= 1
+                 ? "MAVIS   /   THE CROSSING IS OPEN AGAIN"
+             : i == 7 && g.ruptured ? "ADA   /   GO ROUND THE EAST BOILERS"
              : (g.met & (1u << i))  ? people[i].again
                                     : people[i].line);
     g.met |= 1u << i;
@@ -53,7 +63,7 @@ void action() {
   }
   if (shopping() || counter() >= 0) {
     if (!g.credits) {
-      announce("INSUFFICIENT FUNDS   /   TRY EMPLOYMENT");
+      announce("INSUFFICIENT FUNDS   /   ONE DOLLAR");
       return;
     }
     --g.credits;
@@ -165,6 +175,10 @@ void action() {
       handTime = 1;
       g.look = -.37f;
       g.angle = atan2(goal().x - g.p.x, goal().z - g.p.z);
+    } else if (jamming() && !alternativeFeed()) {
+      g.reserve = max(g.reserve, guns[g.weapon].capacity * 2);
+      sound(350, .2, .44);
+      announce("AMMO READY   /   HIT THE TWO LIT FANS");
     } else
       beginTransfer();
   }
@@ -216,6 +230,7 @@ void hackKey(bool up) {
     handTime = .42f;
     g.step = 2;
     saveGame();
-    announce("ROOT ACCESS GRANTED");
+    announce(jamming() ? "JAMMER INBOUND   /   TARGET BOTH FANS"
+                       : "ROOT ACCESS GRANTED");
   }
 }

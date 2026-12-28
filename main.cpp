@@ -50,6 +50,16 @@ struct V {
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
 float yaw, pitch, clockTime, bob, kick, hurt, reloadTime, flash, stridePose;
 unsigned char *glyphs;
+U deck[256 * 64];
+float slideLeft = 0, slideRest = 0, newsTime = 0, hitBearing = 0;
+V slideAxis{};
+bool slideRequest = false;
+void resetManeuver() {
+  if (slideLeft > 0)
+    crouch = false;
+  slideRequest = false;
+  slideLeft = slideRest = newsTime = 0;
+}
 U retail[4][512 * 512];
 U cityAtlas[512 * 512];
 U fractureMap[256 * 256];
@@ -260,7 +270,10 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t == 224)
+      if (t == 225)
+        color = deck[192 + int(63 * (u - floor(u))) +
+                     256 * int(63 * (v - floor(v)))];
+      else if (t == 224)
         color = 0xff94faff;
       else if (t >= 160 && t < 224) {
         int slot = (t - 160) % 16;
@@ -575,6 +588,15 @@ V pivot[22];
 #include "gloves.hpp"
 bool load() {
   int w, h, n;
+  auto art = stbi_load("assets/deck.png", &w, &h, &n, 4);
+  if (!art || w != 256 || h != 64) {
+    stbi_image_free(art);
+    return false;
+  }
+  for (int i = 0; i < w * h; i++)
+    deck[i] =
+        art[i * 4 + 3] ? rgb(art[i * 4], art[i * 4 + 1], art[i * 4 + 2]) : 0;
+  stbi_image_free(art);
   if (!readGlove())
     return false;
   treadMap = stbi_load("assets/tread.png", &w, &h, &n, 4);
@@ -759,6 +781,11 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   auto world = [&](V p) {
     if (body.active)
       return rig[attachment].point(p);
+    if (hero && slideLeft > 0) {
+      float lean = sin(pi * slideLeft / .46f);
+      p.z += lean * (.52f - p.y * .53f);
+      p.y *= 1 - .22f * lean;
+    }
     if (hero && crouch) {
       p.z += .22f * max(0.f, p.y - .85f);
       p.y -= .55f * clamp(p.y, 0.f, 1.f);
@@ -781,6 +808,9 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         p.z += .55f * t * upper;
         p.y -= .3f * t * upper;
       }
+    }
+    if (local && !hero && !scared && p.y > 1.5f && (g.p - e.p).len() < 2.1f) {
+      p.z += .15f * sin(clockTime * 4.8f) * max(0.f, p.y - 1.5f);
     }
     if (local && p.y > 1.5f) {
       p.x *= .86f;
@@ -997,6 +1027,15 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         pipe(world({-.133, 1.425, -.24}), world({.133, 1.425, -.24}), .021, 7);
         pipe(world({-.133, 1.126, -.24}), world({.133, 1.126, -.24}), .021, 7);
       } else {
+        if (outfit == 1) {
+          orb({0, 1.789, -.01}, {.157, .072, .16}, 213, 1.3);
+          pipe(world({-.112, 1.74, .137}), world({.112, 1.74, .137}), .024, 39);
+        }
+        if (outfit == 0) {
+          for (float sign : {-1.f, 1.f})
+            orb({sign * .065f, 1.676, .169}, {.059, .039, .014}, 39, 1.42);
+          pipe(world({-.05, 1.68, .198}), world({.05, 1.68, .198}), .006, 4);
+        }
         // Market couriers, lens dealers and filtration crew.
         if (outfit == 1 || outfit == 3) {
           orb({.071, 1.69, .137}, {.065, .056, .045}, 39, 1.4);
@@ -1179,6 +1218,7 @@ void terminal(V p, bool relay) {
 #include "cold.hpp"
 #include "fixtures.hpp"
 #include "sentry.hpp"
+#include "interceptor.hpp"
 #include "habitat.hpp"
 #include "steam.hpp"
 #include "lab_draw.hpp"
@@ -1192,16 +1232,19 @@ void terminal(V p, bool relay) {
 #include "locals.hpp"
 #include "plaza.hpp"
 #include "snacks.hpp"
+#include "archive.hpp"
 void world() {
   id = 0;
   drawingCabin = true;
   passages();
   drawingCabin = false;
   plazaWorld();
+  runway();
   mall();
   aquaticHall();
   dispenseModel();
   furnishings();
+  drawTape();
   annex();
   if (g.level)
     habitat();
@@ -1404,7 +1447,7 @@ void scene() {
   target = pellets[0];
   for (auto &p : projectiles)
     if (p.age > 0)
-      pipe(p.p, p.p - p.v * .023, .086, 88, 3);
+      pipe(p.p, p.p - p.v * .023, .086, p.color == 0xff57f4ff ? 224 : 88, 3);
   for (int i = 1; i < 4; i++)
     if (g.minds[i].mode == Engaged && specialist(i) && !role(i) &&
         g.guards[i].hp > 0 && g.guards[i].delay < .62f && targeting.seen[i]) {
@@ -1592,6 +1635,7 @@ void restore() {
       p = {};
     charge[0] = charge[1] = 0;
     detachCover();
+    resetManeuver();
     g = tmp;
     if (g.level == 2 && !g.brood.members[0].age)
       g.brood.members[0].p = tankAt(0) + Y * 1.68f;
@@ -1663,12 +1707,47 @@ void fire() {
         : g.weapon == 1 ? .11f
                         : .21f,
         .68f);
+  // Separate breech, shell and room return. Delays run on the mixer clock.
+  sound(2370, .038, .65, .16, .58, .023);
+  sound(g.weapon == 2 ? 486 : 1780, .086, .28, .55, .39,
+        g.weapon == 2 ? .31f : .17f);
+  if (!outside(g.p)) {
+    sound(gun.frequency * .72f, .27, .78, -.45, .56,
+          atrium(g.p) ? .11f : .052f);
+    sound(103, .32, .54, .44, .33, atrium(g.p) ? .18f : .085f);
+  }
   for (int i = 0; i < gun.pellets; i++)
     impact(pellets[i]);
 }
 float ground(V);
 #include "lab_actions.hpp"
 void impact(Hit hit, int overrideDamage) {
+  if (hit.target >= 740 && hit.target <= 742) {
+    if (!jamming())
+      return;
+    int i = hit.target - 740;
+    fixtureBurst(hit.p, hit.n, true);
+    if (i == 2 || sentryDamage(i) >= 60) {
+      soundAt(hit.p, 860, .15, .33, 2);
+      return;
+    }
+    int amount = min(60 - sentryDamage(i), guns[g.weapon].damage);
+    g.loot += amount << (8 * i);
+    soundAt(hit.p, 227, .23, .58, 3);
+    if (sentryDamage(i) >= 60) {
+      sound(61, .73, .71, 0, 2.2);
+      pad.pulse(2);
+      announce(jamming() ? "FAN LOST   /   FIRE RATE UP"
+                         : "SIGNAL CLEAR   /   REACH THE MAST");
+      if (!jamming()) {
+        for (int n = 0; n < 6; n++)
+          fixtureBurst(interceptor() + X * (n * .39f - 1), Y, true);
+        projectiles[5] = projectiles[6] = {};
+      }
+    }
+    return;
+  }
+
   if (hit.target >= 720 && hit.target < 724) {
     int i = hit.target - 720;
     auto &inj = g.injury[i];
@@ -1989,6 +2068,9 @@ string prompt() {
   if (g.level) {
     if (needsPanel() || g.transit == 1 || (g.p - goal()).len() > 2.4f)
       return "";
+    if (jamming())
+      return alternativeFeed() ? "E   /   ROUTE VIA CINEMA"
+                               : "E   /   RESUPPLY   /   SHOOT BOTH FANS";
     return !g.step       ? "E   /   TALK"
            : g.step == 1 ? "E   /   INJECT CODE"
                          : "E   /   LINK";
@@ -2103,7 +2185,28 @@ void walkAxis(V d) {
     }
   }
 }
+void incoming(V source) {
+  V d = source - g.p;
+  hitBearing = atan2(d.x, d.z);
+  hurt = 1;
+}
 void update(float dt) {
+  slideRest = max(0.f, slideRest - dt);
+  newsTime = max(0.f, newsTime - dt);
+  if (slideLeft > 0) {
+    slideLeft = max(0.f, slideLeft - dt);
+    if (!slideLeft)
+      crouch = false;
+  }
+  if (!(g.survey[g.level] & tapeFlag) && (g.p - tapeSite()).len() < .88f) {
+    g.survey[g.level] |= tapeFlag;
+    newsTime = 5.5f;
+    g.reserve += guns[g.weapon].capacity;
+    sound(1540, .13, .12);
+    sound(470, .38, .3);
+    pad.pulse(0);
+  }
+
   if (g.level == 5 && g.bridge > 0 && g.bridge < 1) {
     g.bridge = min(1.f, g.bridge + dt * .37f);
     if (g.bridge == 1) {
@@ -2144,6 +2247,25 @@ void update(float dt) {
     g.reserve += guns[g.weapon].capacity;
     announce(string(spur().label) + "   /   RESUPPLIED");
   }
+  if (!jamming() || g.p.z < 84 || g.p.z > 96)
+    salvo = 0;
+  else {
+    float period =
+        sentryDamage(0) >= 60 || sentryDamage(1) >= 60 ? 1.69f : 2.48f;
+    salvo += dt;
+    if (salvo >= period - .58f && salvo - dt < period - .58f)
+      soundAt(interceptor(), 1180, .42, .12, 3.6);
+    if (salvo >= period) {
+      salvo = 0;
+      for (int i : {0, 1})
+        if (sentryDamage(i) < 60) {
+          V source = turbine(i) - Y * .56f;
+          projectiles[5 + i] = {source, (g.p + Y * 1.2f - source).unit() * 6.4f,
+                                2.4f, 0xff57f4ff};
+          soundAt(source, 139, .34, .56, 3.2);
+        }
+    }
+  }
   if (g.level >= 4 && !hacking)
     for (int i : {0, 1}) {
       V foot = securityHub(i);
@@ -2174,7 +2296,7 @@ void update(float dt) {
                             2.f, 0xff57f4ff};
           continue;
         }
-        hurt = 1;
+        incoming(foot);
         pad.pulse(3);
         g.hp -= 8;
         if (g.hp <= 0) {
@@ -2197,7 +2319,7 @@ void update(float dt) {
       }
       if ((p.p - g.p - Y * (crouch ? .65f : 1.23f)).len() < .54f) {
         p.age = 0;
-        hurt = 1;
+        incoming(g.p - p.v);
         g.hp -= 12;
         pad.pulse(3);
         sound(175, .32, .86);
@@ -2244,10 +2366,29 @@ void update(float dt) {
     dir = dir.unit();
   bool sprint =
       k[SDL_SCANCODE_LSHIFT] || pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK);
+  if (slideRequest) {
+    slideRequest = false;
+    if (!slideRest && !braced && !immersed(g.p) && !g.transit && g.stage != 2 &&
+        abs(g.vy) < .01f && heldCargo < 0 && dir.len() > .2f) {
+      slideAxis = dir.unit().yaw(g.angle);
+      slideLeft = .46f;
+      slideRest = 1.35f;
+      crouch = true;
+      sound(138, .44, .91, 0, 1.6);
+      sound(74, .24, .24);
+    }
+  }
   V motion = dir.yaw(g.angle) * (dt * (crouch   ? 2
                                        : aim    ? 2.7f
                                        : sprint ? 6
                                                 : 4));
+  if (slideLeft > 0) {
+    if (jumpBuffer || immersed(g.p)) {
+      slideLeft = 0;
+      crouch = false;
+    } else
+      motion = slideAxis * (dt * (3.2f + 13 * slideLeft));
+  }
   if (braced) {
     float push = motion.dot(rail);
     if (push < -.6f * dt || jumpBuffer > 0 || !lowWall(g.p + rail * .14f))
@@ -2423,6 +2564,16 @@ void update(float dt) {
         e.phase += dt * (kind == 1 ? 10 : 6);
       }
     }
+    if (g.level && kind == 0 && !brace && !marksman && !inj.limp &&
+        d.len() <= 3 && e.delay > .55f) {
+      V side = V{d.z, 0, -d.x}.unit() * (slot % 2 ? 1.f : -1.f);
+      V next = e.p + side * (dt * 1.45f);
+      if (valid(next) && abs(ground(next) - e.p.y) < .11f) {
+        e.p = next;
+        e.p.y = ground(next);
+        e.phase += dt * 6;
+      }
+    }
     if (g.level && marksman && !inj.limp && d.len() < 5 && e.delay > .65f) {
       V retreat = e.p - V{d.x, 0, d.z}.unit() * (dt * 1.2f);
       if (valid(retreat) && abs(ground(retreat) - e.p.y) < .08f) {
@@ -2435,6 +2586,9 @@ void update(float dt) {
       continue;
     if (kind == 1 && d.len() > (spitter ? 9.f : 1.65f))
       continue;
+    if (kind == 0 && e.delay > .42f && e.delay - dt <= .42f) {
+      soundAt(e.p + Y * 1.4f, marksman ? 1660 : 802, .18, .18, 3.1);
+    }
     if ((e.delay -= dt) <= 0) {
       e.delay = special ? 3.2f : inj.arm ? 2.8f : 1.7f;
       if (spitter) {
@@ -2444,7 +2598,11 @@ void update(float dt) {
         soundAt(origin, 314, .44, .77);
         continue;
       }
-      hurt = 1;
+      if (kind == 0 && slideLeft > .07f && slideLeft < .4f) {
+        sound(1140, .22, .64, slot % 2 ? .86f : -.86f);
+        continue;
+      }
+      incoming(e.p);
       pad.pulse(3);
       g.hp -= marksman ? 17 : kind == 1 ? 14 : 6;
       sound(110, .18, .66, -d.unit().dot(X.yaw(g.angle)) * .8f);
@@ -2526,6 +2684,7 @@ void activate() {
     for (auto &p : projectiles)
       p = {};
     detachCover();
+    resetManeuver();
     g = State{};
     for (auto &d : drops)
       d = {};
@@ -2573,6 +2732,14 @@ void bezel(int x, int y, int w, int h) {
   rect(x + 12, y + 4, w / 3, 2, cyan);
 }
 #include "glyph.hpp"
+void badge(int x, int y, int k) {
+  for (int j = 0; j < 32; j++)
+    for (int i = 0; i < 32; i++) {
+      U pixel = deck[k * 64 + i * 2 + j * 512];
+      if (pixel)
+        rect(x + i, y + j, 1, 1, pixel);
+    }
+}
 #include "field.hpp"
 void overlay() {
   if (!playing && screen == 5) {
@@ -2621,6 +2788,21 @@ void overlay() {
       }
       label(57, y, r[i], 1.8, i == selection ? ink : cream);
     }
+    if (screen == 0) {
+      bezel(412, 266, 354, 123);
+      badge(429, 280, 3);
+      label(470, 289, session ? "LAST DISPATCH" : "CAR SIX   /   03 17", 1.7,
+            cyan);
+      if (session) {
+        label(431, 327, g.level ? mission().name : "01 / FREIGHT DOCK", 1.55);
+        label(431, 354, "RECORDINGS   " + to_string(tapeCount()) + " / 10",
+              1.55, amber);
+      } else {
+        label(431, 323, "FORTY WORKERS BOARDED THE TRAM.", 1.42);
+        label(431, 343, "THE CITY SAYS IT RAN EMPTY.", 1.42);
+        label(431, 363, "GET THE RECORDINGS ON AIR.", 1.42, amber);
+      }
+    }
     if (screen == 3) {
       bezel(412, 113, 354, 192);
       label(430, 136, "FLIGHT 07   /   LAST CONTACT", 1.65, cyan);
@@ -2640,6 +2822,15 @@ void overlay() {
             (g.evidence & 12) == 12 ? "PILOT   /   CLEARED TO LAND"
                                     : "PILOT   /   HOLDING OFFSHORE",
             1.52, amber);
+      bezel(412, 310, 354, 83);
+      label(428, 327,
+            "CAR SIX   /   " + to_string(tapeCount()) + " OF 10 TAPES", 1.55,
+            cyan);
+      label(428, 355,
+            tapeCount() == 10  ? "ALL FORTY NAMES READ ON AIR"
+            : tapeCount() >= 5 ? "CITY ORDERS A PUBLIC INQUIRY"
+                               : "TRANSIT DENIES THE MANIFEST",
+            1.43, amber);
     }
     if (screen == 2) {
       label(45, 240, "WASD MOVE    SHIFT RUN    SPACE JUMP", 2);
@@ -2651,7 +2842,12 @@ void overlay() {
               array<string, 4>{"JUMP", "CROUCH", "RELOAD", "USE"}[i], 1.5);
       }
       label(45, 342, "1-3 / WHEEL / BUMPERS   SWITCH WEAPON", 1.5);
-      label(45, 369, "PHREAK   /   SDL2   +   STB   +   CGLTF", 1.7, cyan);
+      label(45, 365,
+            "V VIEW    Z SHOULDER    G ARC    Q COVER    SPRINT + CROUCH SLIDE",
+            1.45, cyan);
+      label(45, 386,
+            "D PAD     UP VIEW    LEFT SHOULDER    RIGHT ARC    DOWN COVER",
+            1.45, cream);
     }
     if (pad.active) {
       icon(60, 418, 0, playstation());
@@ -2691,7 +2887,7 @@ void overlay() {
           1.4, cyan);
     rect(630, 25, 135, 7, 0xff304156);
     rect(630, 25, int(135 * g.cold), 7, cream);
-    if (g.level && !cut) {
+    if (g.level && !cut && !(jamming() && g.p.z > 81)) {
       V delta = (needsPanel()     ? devicePos()
                  : g.transit == 1 ? threshold()
                                   : goal()) -
@@ -2727,6 +2923,17 @@ void overlay() {
           }
       }
     }
+    if (jamming() && g.p.z > 81) {
+      bezel(222, 46, 356, 46);
+      label(240, 56,
+            alternativeFeed() ? "INTERCEPTOR   /   CINEMA BYPASS READY"
+                              : "INTERCEPTOR   /   SHOOT BOTH FANS",
+            1.45, cream);
+      for (int i : {0, 1}) {
+        rect(242 + 163 * i, 76, 149, 5, 0xff314559);
+        rect(242 + 163 * i, 76, (60 - sentryDamage(i)) * 149 / 60, 5, amber);
+      }
+    }
     string objectives[] = {"01   /   CLIMB RAMP   >   RESTORE RELAY",
                            "02   /   BOARD FREIGHT LIFT", "03   /   ASCENDING",
                            "04   /   TRANSMIT FROM ROOF"};
@@ -2745,12 +2952,37 @@ void overlay() {
           1.5, cream);
     bezel(12, 383, 162, 55);
     label(30, 401, "+ " + to_string(g.hp), 3, cyan);
-    rect(28, 425, g.hp, 2, cyan);
+    for (int j = 0; j < 10; j++) {
+      rect(28 + j * 13, 424, 11, 4, 0xff36495b);
+      rect(28 + j * 13, 424, clamp(g.hp - 10 * j, 0, 10), 4,
+           g.hp < 30 ? 0xffff6850 : cyan);
+    }
+    if (hurt > .06f) {
+      float a = hitBearing - g.angle;
+      for (int i = -12; i <= 12; i++) {
+        float b = a + i * .021f;
+        rect(398 + int(75 * sin(b)), 223 - int(75 * cos(b)), 4, 4, 0xffff5832);
+      }
+    }
+    if (newsTime > 0) {
+      bezel(142, 92, 516, 66);
+      badge(153, 109, 3);
+      label(195, 106,
+            "CAR SIX   /   " + to_string(tapeCount()) + " OF 10    + AMMO",
+            1.42, amber);
+      label(195, 130, feeds[g.level].recording, 1.23, cream);
+    }
+    if (slideRest > 0) {
+      rect(352, 274, 96, 3, ink);
+      rect(352, 274, int(96 * (1 - slideRest / 1.35f)), 3, cyan);
+    }
+
     bezel(614, 383, 175, 55);
     label(25, 354, pad.active ? "RIGHT   ARC" : "G   ARC", 1.45, cyan);
     rect(26, 373, 116, 3, ink);
     rect(26, 373, int(116 * clamp(1 - g.arcDelay / 5, 0.f, 1.f)), 3,
          g.arcDelay > 0 ? amber : cyan);
+    badge(751, 349, g.weapon);
     label(617, 361, guns[g.weapon].name, 1.65, cyan);
     label(632, 401, to_string(g.ammo) + " / " + to_string(g.reserve), 2.7,
           amber);
@@ -2785,7 +3017,7 @@ void overlay() {
                  : "EXPOSED",
           1.6, cyan);
   }
-  if (noticeTime > 0 && !cut && !hacking)
+  if (playing && noticeTime > 0 && !cut && !hacking)
     label(214, 414, notice, 1.48, cyan);
 }
 int main(int argc, char **argv) {
@@ -2829,6 +3061,20 @@ int main(int argc, char **argv) {
     SDL_JoystickUpdate();
     if (pad.move().x < .8f || !pad.shot() || pad.shot())
       return 23;
+    {
+      auto start = g;
+      slideRequest = true;
+      update(.01f);
+      if (!crouch || slideLeft <= 0 || g.p.x <= start.p.x)
+        return 228;
+      for (int i = 0; i < 50; i++)
+        update(.01f);
+      if (crouch || slideLeft > 0 || slideRest <= 0)
+        return 229;
+      g = start;
+      resetManeuver();
+      bob = stridePose = 0;
+    }
     pad.pulse(1);
     if (motors[0] != 9500)
       return 92;
@@ -2897,12 +3143,37 @@ int main(int argc, char **argv) {
       stbi_write_png(path, W, H, 4, out.data(), W * 4);
     };
     record("live.png");
+    {
+      auto prior = playing;
+      int tab = screen;
+      playing = false;
+      screen = 0;
+      overlay();
+      record("main-menu.png");
+      screen = tab;
+      playing = prior;
+    }
     auto previous = g;
     g = State{};
     noticeTime = 0;
     scene();
     overlay();
     record("dock.png");
+    {
+      auto saved = g;
+      g.p = tapeSite();
+      update(.01f);
+      if (tapeCount() != 1)
+        return 225;
+      scene();
+      overlay();
+      record("dispatch.png");
+      g = saved;
+      newsTime = 0;
+    }
+    noticeTime = 0;
+    scene();
+    overlay();
     record("plaza.png");
     {
       auto before = g;
@@ -2959,6 +3230,10 @@ int main(int argc, char **argv) {
     field::page = 1;
     field::draw();
     record("inventory.png");
+    field::page = 3;
+    scene();
+    field::draw();
+    record("journal.png");
     field::page = 0;
     float originalTime = clockTime;
     for (int i = 0; i < 10; i++) {
@@ -3145,6 +3420,10 @@ int main(int argc, char **argv) {
     for (int level : campaign) {
       if (g.level != level)
         return 62;
+      if (!valid(tapeSite()) || abs(ground(tapeSite()) - tapeSite().y) > .01f) {
+        fprintf(stderr, "tape %d invalid\n", level);
+        return 224;
+      }
       for (auto &e : g.guards)
         if (!valid(e.p)) {
           fprintf(stderr, "spawn %d %f %f\n", level, e.p.x, e.p.z);
@@ -3543,6 +3822,25 @@ int main(int argc, char **argv) {
               drop = {};
           }
           g = saved;
+        }
+        if (level == 3 && step == 2) {
+          auto old = g;
+          g.p = route(88);
+          V delta = interceptor() - g.p - Y * 1.57f;
+          g.angle = atan2(delta.x, delta.z);
+          g.look = asin(delta.unit().y);
+          scene();
+          overlay();
+          record("interceptor.png");
+          if (!jamming())
+            return 226;
+          for (int i : {0, 1})
+            for (int k = 0; k < 4; k++)
+              impact({740 + i, 6, turbine(i), Z});
+          if (jamming())
+            return 227;
+          g = old;
+          g.survey[5] |= relayFlag;
         }
         action();
         if (step == 1) {
@@ -4180,6 +4478,14 @@ int main(int argc, char **argv) {
           else if (!takeCover())
             announce("FACE LOW COVER");
         }
+        if (key == SDLK_c && !braced &&
+            (pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK) ||
+             SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_LSHIFT])) {
+          slideRequest = true;
+          continue;
+        }
+        if (slideLeft && (key == SDLK_c || key == SDLK_q || key == SDLK_e))
+          continue;
         if (key == SDLK_c && braced) {
           detachCover();
           continue;

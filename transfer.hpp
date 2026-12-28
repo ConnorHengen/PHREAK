@@ -41,7 +41,8 @@ void transferTick(float dt) {
   if (g.transit == 5) {
     g.gap += dt;
     if (g.gap >= 2 && g.gap - dt < 2)
-      announce("PILOT   /   EVERY FLAT IS WATCHING");
+      announce(tapeCount() == 10 ? "KIM   /   I AM READING ALL FORTY NAMES"
+                                 : "PILOT   /   EVERY FLAT IS WATCHING");
     if (g.gap >= 5) {
       g.transit = 6;
       saveGame();
@@ -65,6 +66,7 @@ void transferTick(float dt) {
       V offset = g.p - threshold();
       detachCover();
       g = nextSector;
+      resetManeuver();
       g.credits = old.credits;
       g.ruptured = old.ruptured;
       g.met = old.met;
