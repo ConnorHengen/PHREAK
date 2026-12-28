@@ -1,5 +1,9 @@
 struct Score {
-  vector<short> tracks[8];
+  vector<short> tracks[11];
+  size_t head[3]{}, frostHead = 0;
+  int frostClip = 9;
+  float titleMix = 1, titleTarget = 1;
+  unsigned hold = 0;
   struct Step {
     int track = 6, start = 0;
     float phase = 17640, gain = 0, speed = 1;
@@ -7,14 +11,15 @@ struct Score {
   unsigned foot = 0;
   size_t water = 0, splash = 0, smash = 0;
   float wet = 0, waterTarget = 0;
-  size_t cursor = 0, fx = 0;
+  size_t fx = 0;
   float blend = 0, target = 0;
   bool load() {
     int i = 0;
     for (auto path :
-         {"assets/ice.wav", "assets/pulse.wav", "assets/seal.wav",
+         {"assets/trail.wav", "assets/danger.wav", "assets/seal.wav",
           "assets/natatorium.wav", "assets/splash.wav", "assets/shatter.wav",
-          "assets/soles.wav", "assets/snowstep.wav"}) {
+          "assets/soles.wav", "assets/snowstep.wav", "assets/title.wav",
+          "assets/crack.wav", "assets/thaw.wav"}) {
       SDL_AudioSpec spec{};
       Uint8 *data = nullptr;
       Uint32 bytes = 0;
@@ -33,24 +38,37 @@ struct Score {
     splash = tracks[4].size();
     smash = tracks[5].size();
     fx = tracks[2].size();
-    return tracks[0].size() == tracks[1].size();
+    frostHead = tracks[9].size();
+    return tracks[0].size() > 88200 && tracks[1].size() > 88200 &&
+           tracks[8].size() > 88200;
   }
   float sample() {
     if (tracks[0].empty())
       return 0;
-    blend += clamp(target - blend, -.00001f, .00001f);
-    constexpr size_t fade = 11025;
-    size_t period = tracks[0].size() - fade;
+    if (target > .9f)
+      hold = 44100 * 4;
+    else if (hold)
+      --hold;
+    float goal = hold && titleTarget == 0 ? 1.f : target;
+    blend += clamp(goal - blend, -.0000036f, .00001f);
+    titleMix += clamp(titleTarget - titleMix, -.000008f, .000008f);
     auto loop = [&](int i) {
       auto &t = tracks[i];
+      auto &cursor = head[i == 8 ? 2 : i];
+      constexpr size_t overlap = 44100;
+      size_t end = t.size() - overlap;
       float a = t[cursor];
-      if (cursor >= period)
-        a += (t[cursor - period] - a) * float(cursor - period) / fade;
+      if (cursor >= end)
+        a += (t[cursor - end] - a) * float(cursor - end) / overlap;
+      if (++cursor == t.size())
+        cursor = overlap;
       return a;
     };
-    float v = .046f * (loop(0) * (1 - blend) + loop(1) * blend);
-    if (++cursor == tracks[0].size())
-      cursor = fade;
+    float field = loop(0) * (1 - blend) + loop(1) * blend;
+    float v = .082f * (field * (1 - titleMix) + loop(8) * titleMix);
+    if (frostHead < tracks[frostClip].size())
+      v += .18f * tracks[frostClip][frostHead++];
+    constexpr size_t fade = 11025;
     if (fx < tracks[2].size())
       v += .15f * tracks[2][fx++];
     wet += clamp(waterTarget - wet, -.000018f, .000018f);
@@ -158,6 +176,36 @@ void soundAt(V point, float hz, float duration, float noise,
   sound(hz, duration, noise, .84f * d.unit().dot(X.yaw(g.angle)),
         strength / (1 + .075f * d.dot(d)));
 }
+void thermalCue(float old, float now) {
+  if (!device)
+    return;
+  bool crack = int(now * 8) > int(old * 8);
+  bool melt = old >= .6f && int(now * 4) < int(old * 4);
+  if (!crack && !melt)
+    return;
+  SDL_LockAudioDevice(device);
+  score.frostClip = crack ? 9 : 10;
+  score.frostHead = 0;
+  SDL_UnlockAudioDevice(device);
+}
+float intensityTarget() {
+  if (aboard() || inRoom(g.p))
+    return 0;
+  if (g.alarm > 0 || hurt > .1f || g.fear > .3f)
+    return 1;
+  float risk = tension() ? .45f : 0.f;
+  for (int i = 0; i < organismCount(); i++) {
+    auto &s = g.brood.members[i];
+    if (s.hp <= 0)
+      continue;
+    float d = (s.p - g.p).len();
+    if (s.age > 0 && d < 10)
+      return 1;
+    if (d < 8)
+      risk = max(risk, .68f);
+  }
+  return max(risk, g.cold > .8f ? .57f : 0.f);
+}
 void ambience() {
   if (!device)
     return;
@@ -170,7 +218,13 @@ void ambience() {
                        .35f * clamp(1 - abs(g.p.z - 83) / 10, 0.f, 1.f))
           : 0;
   mixer.hiss = 0;
-  score.target = playing && tension() ? 1.f : 0.f;
+  score.titleTarget = session ? 0.f : 1.f;
+  if (playing)
+    score.target = intensityTarget();
+  else if (!session) {
+    score.target = 0;
+    score.hold = 0;
+  }
   for (int i = 0; i < 5; i++)
     if (g.leaks[i] > 0)
       mixer.hiss +=

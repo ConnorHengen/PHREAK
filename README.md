@@ -15,7 +15,7 @@ On High Street, patch the cinema ticket desk before leaving. Its return line let
 ## Vertical routes and return travel
 
 * Use E or Y at either end of a yellow ladder. Move forward or back to climb. Use E or Y again to let go. V or D-pad Up changes view while climbing. Try the right stack in the loading dock.
-* Jump toward a reachable edge and keep pushing toward it as you descend. Once hanging, press Space or A to pull yourself up, or E or Y to drop.
+* Jump toward a reachable edge and keep pushing toward it as you descend. Once hanging, shimmy with A/D or the left stick. Press Space or A/Cross to pull yourself up, or E or Y/Triangle to drop.
 * Use the freight lift from either landing. At chapter airlocks, use the side panel inside the arrival cabin to go down one chapter. Return to the exit terminal to reopen the forward route, then use the up control or walk to the back of the cabin. Checkpoints retain visited areas from this build onward.
 * The nursery's eight cylinders share one hall. Shoot out the glass, then jump over the metal lip between the supports. The raised base stays solid.
 * Hold LT or L2 to acquire visible turrets, patrol drones and exposed interceptor fans. Push the right stick firmly toward another target to switch.
@@ -108,7 +108,13 @@ Watch patrols from cover. After losing sight of you, guards investigate your las
 
 The rooftop link leads into Plaza Underpass. Meet Dr Sen, override the bore lift and enter quarantine. In Live Culture, get Dr Vale’s genome key and purge the specimen archive. After Last Light, contact Kim in Skyline Pirate TV, repoint the dish and broadcast the evidence. Follow the cyan distance and amber bearing indicator. At a console, use Up and Down or the D-pad to match the sequence. An incorrect input restarts it. Escape or controller B/Circle disconnects.
 
-Masked Arctic raiders rush or throw at range. Friendly climbers provide access. Use E, Y or Triangle near a fallen armed guard to equip their gun and recover a magazine. Chapters carry ammunition forward and autosave on entry. Heated sections reverse cold buildup. A full exposure meter costs five health per second. The last 80 snow prints use rotated tangent normals and fade faster in stronger storms. They do not displace terrain.
+Masked Arctic raiders rush or throw at range. Friendly climbers provide access. Use E, Y or Triangle near a fallen armed guard to equip their gun and recover a magazine. Chapters carry ammunition forward and autosave on entry. Heated sections reverse cold buildup. A full exposure meter costs five health per second. Boots compact the snow surface as you move. Running and later outdoor sections leave deeper marks. A shared cache holds 512 one-metre patches at 64 samples per metre. Each footfall rebuilds local normals from the combined pressure and pushed-up edges. The oldest patches are recycled. Loading a checkpoint reconstructs the last 80 contacts in that district at walking pressure. The relief is visual and does not change collision height.
+
+## Sound and exposure
+
+The title screen plays an original ambient acid-house loop. Starting a session crossfades into the exploration cue. Encounter zones and intact tanks introduce suspense before gunfire, damage or nearby loose specimens bring the danger cue forward. The mixer holds the peak for four seconds after danger and releases over about six seconds. Airlocks and side rooms let the music settle. The three 44.1 kHz mono WAVs loop with one second of overlap.
+
+Ice cracks sound at each eighth of the exposure meter. At high exposure the visor frosts inward and melting sounds mark recovery as warmth returns. The sightline and HUD stay readable.
 
 The optional rig generator accepts a hands argument to export assets/glove.glb. Both hands instance this 17-joint glove with procedural finger curls. The tread generator writes assets/tread.png. All ten levels share a CPU renderer, with hand-authored sloped sections and individual props in the later levels. The smoke test checks route continuity at quarter-metre intervals and separately exercises objective interactions, glyph selection, loot, cold and warming.
 

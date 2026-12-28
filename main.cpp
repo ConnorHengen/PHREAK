@@ -252,7 +252,7 @@ struct Point {
 int id;
 bool playing = false;
 bool viewmodel, marking;
-float printAngle;
+#include "snow.hpp"
 V cameraAxis, rightAxis, upAxis;
 U blurred[65536];
 U detail[65536];
@@ -402,15 +402,9 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
             ty = 1 + int((v - floor(v)) * 62);
         color = detail[((t - 80) / 4 * 64 + ty) * 256 + (t - 80) % 4 * 64 + tx];
       } else if (t >= 64) {
-        auto a = treadMap + 4 * (clamp(int(v * 127), 0, 127) * 128 +
-                                 (t - 64) * 64 + clamp(int(u * 63), 0, 63));
-        if (a[3] >= 127)
+        if (!powder::sample(u, v, coverage, intensity))
           continue;
-        V n{(a[0] - 128) / 127.f, (a[2] - 128) / 127.f, (a[1] - 128) / 127.f};
-        coverage = clamp(light, 0.f, 1.f);
-        intensity =
-            .54f + .003f * a[3] + .4f * n.yaw(printAngle).dot(V{-.6, .64, .36});
-        color = 0xffa5bfd6;
+        color = 0xffb9d3ef;
       } else if (t >= 48) {
         color =
             arctic[((t - 48) / 4 * 64 + 1 + int((v - floor(v)) * 62)) * 256 +
@@ -1573,10 +1567,11 @@ void scene() {
       p = rgb(channel(16), channel(8), channel(0));
     }
 }
+bool session = false;
 #include "audio.hpp"
 string savePath, notice;
 float noticeTime, cool;
-bool running = true, session = false;
+bool running = true;
 int screen, selection;
 void announce(string s) {
   notice = s;
@@ -1709,8 +1704,13 @@ void restore() {
       tmp.sales[0] = 1;
     tmp.sold = tmp.sales[0] >= 30;
     resetManeuver();
+    powder::clear();
     visits = restored;
     g = tmp;
+    for (auto &f : g.prints)
+      if (f.life > 0 && (f.side == 0 || f.side == 1) && abs(f.p.x) < 500 &&
+          abs(f.p.z) < 500 && isfinite(f.angle))
+        stampSnow(f.p, f.angle, f.side, false);
     if (header[3] < 'O')
       g.outfit.guns = 7;
     for (int i = 0; i < 5; i++)
@@ -2581,7 +2581,7 @@ void update(float dt) {
   bool sprint =
       k[SDL_SCANCODE_LSHIFT] || pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK);
   if (g.grip.mode) {
-    gripTick(dir.z, dt);
+    gripTick(dir.z, dt, dir.x);
   } else {
     if (slideRequest) {
       slideRequest = false;
@@ -2716,6 +2716,7 @@ void update(float dt) {
             V pos = g.p + X.yaw(g.angle) * (foot ? .108f : -.108f);
             pos.y = ground(pos) + .021f;
             g.prints[g.footsteps++ % 80] = {pos, g.angle, 1, foot};
+            stampSnow(pos, g.angle, foot, sprint);
           }
         }
         if (jumpBuffer > 0 && g.stage != 2) {
@@ -2933,6 +2934,7 @@ void activate() {
       p = {};
     detachCover();
     resetManeuver();
+    powder::clear();
     g = State{};
     for (auto &d : drops)
       d = {};
@@ -3340,12 +3342,17 @@ int main(int argc, char **argv) {
     if (crtGlass(.03f, 32) || crtGlass(.85f, 32) || crtGlass(.45f, 9) ||
         !crtGlass(.45f, 38))
       return 137;
+    score.titleTarget = 0;
     score.target = 1;
     for (int i = 0; i < 120000; i++)
       score.sample();
     if (score.blend < .99f)
       return 138;
     score.target = 0;
+    for (int i = 0; i < 500000; i++)
+      score.sample();
+    if (score.blend > .01f || score.titleMix > .01f)
+      return 254;
     short buffer[1024]{};
     mixer.gain = 1;
     mixer.wind = 1;
@@ -3876,6 +3883,11 @@ int main(int argc, char **argv) {
               walkAxis(Z * .05f);
               if (g.grip.mode != 2)
                 return 222;
+              V held = g.p;
+              for (int j = 0; j < 10; j++)
+                gripTick(0, .01f, 1);
+              if ((g.p - held).len() < .08f)
+                return 253;
               jumpBuffer = .1f;
               for (int j = 0; j < 50 && g.grip.mode; j++)
                 gripTick(0, .01f);
@@ -4434,6 +4446,9 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 8; i++)
       g.prints[i] = {
           {i % 2 ? .12f : -.12f, .02f, -7.5f + i * .48f}, 0, 1, i % 2};
+    for (auto &f : g.prints)
+      if (f.life > 0)
+        stampSnow(f.p, f.angle, f.side, false);
     g.look = -.7f;
     scene();
     overlay();

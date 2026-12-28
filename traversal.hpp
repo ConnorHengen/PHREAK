@@ -49,7 +49,7 @@ void mountLadder(Ladder l) {
   targeting = {};
   sound(194, .12, .26);
 }
-void gripTick(float push, float dt) {
+void gripTick(float push, float dt, float side = 0) {
   auto &r = g.grip;
   g.angle = atan2(r.normal.x, r.normal.z);
   if (r.mode == 1) {
@@ -66,16 +66,29 @@ void gripTick(float push, float dt) {
       releaseGrip();
     }
   } else if (r.mode == 2) {
+    if (abs(side) > .13f) {
+      V shift = Y.cross(r.normal) * (side * dt * 1.42f);
+      V hang = r.base + shift, top = r.top + shift;
+      if (valid(hang) && valid(top) && abs(ground(top) - top.y) < .07f &&
+          ground(hang) < hang.y + .05f) {
+        g.p = r.base = hang;
+        r.top = top;
+      }
+    }
     if (jumpBuffer) {
       jumpBuffer = 0;
       r.mode = 3;
     }
   } else {
     float t = min(1.f, r.progress += dt * 2.44f);
-    g.p = r.base + Y * ((r.top.y - r.base.y) * min(1.f, t * 1.38f));
+    auto ease = [](float u) {
+      u = clamp(u, 0.f, 1.f);
+      return u * u * (3 - 2 * u);
+    };
+    g.p = r.base + Y * ((r.top.y - r.base.y) * ease(t * 1.32f));
     V across = r.top - r.base;
     across.y = 0;
-    g.p = g.p + across * max(0.f, (t - .73f) / .27f);
+    g.p = g.p + across * ease((t - .52f) / .48f);
     if (t >= 1) {
       g.p = r.top;
       releaseGrip();

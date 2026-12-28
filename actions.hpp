@@ -237,6 +237,7 @@ void survival(float dt) {
     handTime = .7f + .2f * sin(clockTime * 6);
   else
     handTime = max(0.f, handTime - dt);
+  float previousCold = g.cold;
   bool exposed = outside(g.p) || draft(g.p);
   g.cold =
       clamp(g.cold + dt * (exposed ? (g.level == 3 && used()
@@ -244,6 +245,7 @@ void survival(float dt) {
                                           : .016f + .004f * min(3, g.level))
                                    : -.055f),
             0.f, 1.f);
+  thermalCue(previousCold, g.cold);
   if (g.cold >= 1) {
     if ((g.coldTick -= dt) <= 0) {
       pad.pulse(4);
@@ -257,8 +259,6 @@ void survival(float dt) {
       }
     }
   }
-  for (auto &f : g.prints)
-    f.life = max(0.f, f.life - dt * (1 + g.level) * .015f);
 }
 void hackKey(bool up) {
   if (!hacking)

@@ -1,15 +1,18 @@
+void stampSnow(V p, float angle, int side, bool running) {
+  float slope = g.level ? (section(p.z + .1f).y - section(p.z - .1f).y) * 5 : 0;
+  powder::press(p, angle, side, slope,
+                (running ? 78 : 62) + min(5, g.level) * 8);
+}
 void tracks() {
-  for (auto &f : g.prints)
-    if (f.life > 0) {
-      V a = X.yaw(f.angle) * .18f, b = Z.yaw(f.angle) * .36f;
-      if (g.level) {
-        float slope = (section(f.p.z + .1f).y - section(f.p.z - .1f).y) * 5;
-        a.y = slope * a.z;
-        b.y = slope * b.z;
-      }
-      printAngle = f.angle;
-      quad(f.p - (a + b) * .5f, a, b, 64 + f.side, f.life);
-    }
+  for (auto &t : powder::tiles) {
+    if (t.level != g.level)
+      continue;
+    V o{float(t.x), t.height, float(t.z)};
+    if ((o - cam).len() > 30)
+      continue;
+    powder::active = &t;
+    quad(o, X, Z + Y * t.slope, 64);
+  }
 }
 void snowfall() {
   if (!outside(cam))
@@ -28,13 +31,29 @@ void snowfall() {
 void frost() {
   if (g.cold < .04f)
     return;
+  static float reach[N], fracture[N];
+  static bool ready = false;
+  if (!ready) {
+    for (int y = 0; y < H; y++)
+      for (int x = 0; x < W; x++) {
+        reach[y * W + x] = 174 + 13 * sin(x * .043f + y * .061f) +
+                           7 * sin(x * .121f - y * .13f);
+        fracture[y * W + x] = abs(
+            sin((x + y * .71f) * .089f + sin(y * .15f) * .36f + sin(x * .08f)));
+      }
+    ready = true;
+  }
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++) {
       float d = min(min(x, W - 1 - x) * .55f, float(min(y, H - 1 - y)));
-      if (d > g.cold * 135)
+      float edge = reach[y * W + x];
+      if (d > g.cold * edge)
         continue;
       U c = arctic[(y % 64) * 256 + 192 + x % 64];
-      float a = (g.cold - d / 135) * (.16f + .74f * (c & 255) / 255.f);
+      float crust = g.cold - d / edge;
+      float branch = fracture[y * W + x];
+      float a = min(.96f, crust * (.32f + 1.03f * (c & 255) / 255.f) +
+                              (branch < .052f ? crust * .48f : 0.f));
       pixels[y * W + x] = shade(pixels[y * W + x], 1 - a, a * 1.26f);
     }
 }

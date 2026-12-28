@@ -1,0 +1,88 @@
+// A metre of snow plus a one-texel apron for central differences.
+namespace powder {
+constexpr int R = 64, S = R + 2;
+struct Tile {
+  int x, z, level = -1;
+  float height, slope;
+  unsigned stamp;
+  signed char relief[S * S]{};
+  signed char nx[S * S]{}, nz[S * S]{};
+  void imprint(V p, float angle, int side, float strength) {
+    float c = cos(angle), s = sin(angle);
+    for (int j = 0; j < S; j++)
+      for (int i = 0; i < S; i++) {
+        float dx = x + (i - .5f) / R - p.x, dz = z + (j - .5f) / R - p.z;
+        float u = (dx * c - dz * s) / .20f, v = (dx * s + dz * c) / .39f;
+        float toe = clamp(v, -.24f, .21f);
+        float width = 1.12f - .24f * v + .15f * cos(12 * v);
+        float r = sqrt(u * u * width * width + 4 * (v - toe) * (v - toe));
+        if (r > .86f)
+          continue;
+        float pressure = clamp((.55f - r) * 6, 0.f, 1.f) * .52f;
+        if (abs(u) < .5f && abs(v) < .5f) {
+          auto a =
+              treadMap + 4 * (clamp(int((.5f - v) * 128), 0, 127) * 128 +
+                              64 * side + clamp(int((u + .5f) * 64), 0, 63));
+          pressure += max(0.f, (127 - a[3]) / 190.f);
+        }
+        auto &h = relief[j * S + i];
+        if (pressure > 0)
+          h = max(-120, int(h - pressure * strength));
+        else if (h >= 0)
+          h = min(25, int(h + strength * .085f * (.86f - r) * 3));
+      }
+    for (int j = 1; j <= R; j++)
+      for (int i = 1; i <= R; i++) {
+        int k = j * S + i;
+        nx[k] = clamp(relief[k - 1] - relief[k + 1], -127, 127);
+        nz[k] = clamp(relief[k - S] - relief[k + S], -127, 127);
+      }
+  }
+};
+Tile tiles[512], *active;
+unsigned serial;
+void clear() {
+  for (auto &t : tiles)
+    t.level = -1;
+}
+void press(V p, float angle, int side, float slope, float strength) {
+  for (int z = int(floor(p.z - .37f)); z <= floor(p.z + .37f); z++)
+    for (int x = int(floor(p.x - .37f)); x <= floor(p.x + .37f); x++) {
+      float y = p.y + slope * (z - p.z);
+      Tile *best = tiles;
+      for (auto &t : tiles) {
+        if (t.level == g.level && t.x == x && t.z == z &&
+            abs(t.height - y) < .09f) {
+          best = &t;
+          break;
+        }
+        if (t.level < 0 || t.stamp < best->stamp)
+          best = &t;
+      }
+      if (best->level != g.level || best->x != x || best->z != z ||
+          abs(best->height - y) >= .09f) {
+        *best = {};
+        best->level = g.level;
+        best->x = x;
+        best->z = z;
+        best->height = y;
+        best->slope = slope;
+      }
+      best->stamp = ++serial;
+      best->imprint(p, angle, side, strength);
+    }
+}
+bool sample(float u, float v, float &coverage, float &light) {
+  int k = (1 + clamp(int((1 - v) * R), 0, R - 1)) * S + 1 +
+          clamp(int(u * R), 0, R - 1);
+  auto &t = *active;
+  int h = t.relief[k], x = t.nx[k], z = t.nz[k];
+  if (!h && !x && !z)
+    return false;
+  coverage = min(.96f, (abs(h) + abs(x) + abs(z)) * .041f);
+  light = clamp(1.f + h * .004f +
+                    V{float(x), 46, float(z)}.unit().dot(V{-.4f, 0, .27f}),
+                .25f, 1.53f);
+  return true;
+}
+} // namespace powder
