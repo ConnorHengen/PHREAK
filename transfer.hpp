@@ -91,6 +91,7 @@ void transferTick(float dt) {
       detachCover();
       g = nextSector;
       resetManeuver();
+      g.outfit = old.outfit;
       g.credits = old.credits;
       g.ruptured = old.ruptured;
       g.met = old.met;

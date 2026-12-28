@@ -1,7 +1,12 @@
 // Survey strips follow the authored path, including its bends and changes in
 // height.
 namespace field {
-int page, cursor, district;
+int page, cursor, district, row, cell;
+bool grid;
+float turn = 0;
+bool available(int i) {
+  return i < 3 ? (g.outfit.guns & (1u << i)) != 0 : g.bag[i - 3] > 0;
+}
 int sector(int n) { return n ? campaign[n - 1] : 0; }
 int ordinal() {
   for (int n = 1; n < 10; n++)
@@ -22,24 +27,55 @@ float progress() {
 void survey() { g.survey[g.level] |= 1u << int(progress() * 27); }
 void open() {
   survey();
-  page = 0;
+  page = 1;
+  grid = false;
+  row = cell = 0;
+  turn = 0;
   district = ordinal();
   cursor = g.weapon;
   menu(5);
 }
 void key(SDL_Keycode k) {
+  if (k == SDLK_ESCAPE && page == 2 && grid) {
+    grid = false;
+    return;
+  }
   if (k == SDLK_ESCAPE || k == SDLK_TAB || k == SDLK_m) {
     resume();
     return;
   }
   int d = (k == SDLK_DOWN) - (k == SDLK_UP);
-  if (k == SDLK_LEFT || k == SDLK_RIGHT)
-    page = (page + (k == SDLK_LEFT ? 3 : 1)) % 4;
-  else if ((page == 0 || page == 3) && d)
-    district = clamp(district + d, 0, ordinal());
-  else if (page == 1 && d)
-    cursor = (cursor + d + 6) % 6;
+  int h = (k == SDLK_RIGHT) - (k == SDLK_LEFT);
+  if (k == SDLK_q || k == SDLK_e || (h && page != 2 && page != 1)) {
+    page = (page + ((k == SDLK_q || h < 0) ? 3 : 1)) % 4;
+    grid = false;
+  } else if (page == 2) {
+    if (k == SDLK_r)
+      turn += 1.57f;
+    else if (grid) {
+      if (k == SDLK_RETURN) {
+        if (!g.outfit.wear(row, cell)) {
+          sound(123, .11);
+          return;
+        }
+        grid = false;
+      } else
+        cell = (cell + 12 + h + d * 4) % 12;
+    } else if (d)
+      row = (row + d + 5) % 5;
+    else if (h || k == SDLK_RETURN) {
+      grid = true;
+      cell = g.outfit.worn[row];
+    }
+  } else if ((page == 0 || page == 3) && d)
+    district = clamp(district + d, 0, 9);
+  else if (page == 1 && (h || d))
+    cursor = (cursor + 6 + h + 3 * d) % 6;
   else if (k == SDLK_RETURN && page == 1) {
+    if (!available(cursor)) {
+      sound(120, .1);
+      return;
+    }
     if (cursor < 3)
       equip(cursor);
     else {
@@ -54,29 +90,14 @@ void key(SDL_Keycode k) {
     }
     resume();
     return;
-  } else if (k == SDLK_RETURN && page == 2)
-    g.lamp = !g.lamp;
-  else
+  } else
     return;
   sound(615, .055, .25);
 }
 void draw() {
   constexpr U steel = 0xff304959, dark = 0xff081620;
-  for (int i = 0; i < N; i++)
-    pixels[i] = shade(pixels[i], .24f);
-  bezel(36, 23, 728, 404);
-  rect(50, 37, 700, 376, dark);
-  const char *tabs[] = {"CITY MAP", "INVENTORY", "EQUIPMENT", "JOURNAL"};
-  for (int i = 0; i < 4; i++) {
-    int x = 58 + i * 172;
-    rect(x, 46, 167, 32, i == page ? cyan : steel);
-    label(x + 13, 54, tabs[i], 1.8f, i == page ? dark : cream);
-  }
-  rect(59, 365, 682, 2, steel);
-  label(68, 381,
-        pad.active ? "BUMPERS   PAGE     D PAD   SELECT     SELECT   CLOSE"
-                   : "LEFT RIGHT   PAGE     UP DOWN   SELECT     TAB   CLOSE",
-        1.45f, cyan);
+  using namespace ice;
+  bars(page);
   if (page == 0) {
     for (int n = 0; n < 10; n++) {
       int l = sector(n), y = 95 + 26 * n;
@@ -124,53 +145,69 @@ void draw() {
       label(372, 314, "MAIN CLOSED / POOL EAST", 1.4f, amber);
     label(372, 340, to_string(seen * 100 / 216) + "%   MAPPED", 1.5f, amber);
   } else if (page == 1) {
+    photo(35, 87, 280);
     for (int i = 0; i < 6; i++) {
-      int y = 96 + 43 * i;
-      rect(74, y, 294, 38, i == cursor ? steel : 0xff122431);
-      label(86, y + 11, i < 3 ? guns[i].name : goods[i - 3], 1.65f,
-            i == cursor ? amber : cream);
-      string count =
-          i < 3 ? to_string(i == g.weapon ? g.ammo : g.loaded[i]) + " / " +
-                      to_string(i == g.weapon ? g.reserve : g.stock[i])
-                : "X " + to_string(g.bag[i - 3]);
-      label(265, y + 12, count, 1.55f, cyan);
+      int x = 333 + i % 3 * 138, y = 91 + i / 3 * 87;
+      glass(x, y, 126, 78, i == cursor);
+      if (available(i)) {
+        item(x + 23, y - 2, 82, 60 + i);
+        if (i >= 3)
+          type(x + 82, y + 54, "x" + to_string(g.bag[i - 3]), 16);
+      }
     }
-    if (cursor >= 3) {
-      label(405, 112, goods[cursor - 3], 2, cyan);
-      label(405, 157,
-            cursor == 3   ? "20 HP"
-            : cursor == 4 ? "25 HP   /   WARM UP"
-                          : "45 HP",
-            1.75f);
-      label(405, 208,
-            cursor == 3   ? "CITRUS   /   330 ML"
-            : cursor == 4 ? "BREW 9   /   330 ML"
-                          : "OAT BAR   /   65 G",
-            1.5f, amber);
-      label(405, 308, pad.active ? "CONFIRM   USE" : "ENTER   USE", 1.7f);
+    glass(330, 272, 406, 89);
+    if (!available(cursor)) {
+      type(360, 300, "EMPTY SLOT", 20);
       return;
     }
-    auto &gun = guns[cursor];
-    badge(625, 102, cursor);
-    label(407, 115, "WEAPON DATA", 2, cyan);
-    label(407, 162, "MAGAZINE   " + to_string(gun.capacity), 1.8f);
-    label(407, 198,
-          "DAMAGE   " + to_string(gun.damage) + " X " + to_string(gun.pellets),
-          1.8f);
-    label(407, 234, "RPM   " + to_string(int(60 / gun.cycle)), 1.8f);
-    label(407, 308, pad.active ? "CONFIRM   EQUIP" : "ENTER   EQUIP", 1.7f,
-          amber);
+    item(337, 275, 84, 60 + cursor);
+    type(426, 283, cursor < 3 ? guns[cursor].name : goods[cursor - 3], 20,
+         cream, 214);
+    type(648, 284,
+         cursor < 3
+             ? to_string(cursor == g.weapon ? g.ammo : g.loaded[cursor]) +
+                   " / " +
+                   to_string(cursor == g.weapon ? g.reserve : g.stock[cursor])
+             : "x" + to_string(g.bag[cursor - 3]),
+         19, cream, 80);
+    type(429, 318,
+         cursor < 3    ? "EQUIP WEAPON"
+         : cursor == 3 ? "RESTORES 20 HP"
+         : cursor == 4 ? "25 HP AND WARMTH"
+                       : "RESTORES 45 HP",
+         15, cream, 285);
   } else if (page == 2) {
-    label(84, 112, "PERSONAL SYSTEMS", 2, cyan);
-    label(84, 163,
-          "HEALTH   " + to_string(g.hp) + "     COLD   " +
-              to_string(int(g.cold * 100)) + "%",
-          2);
-    label(84, 206, "CASH   " + to_string(g.credits), 2);
-    label(84, 249, g.sold ? "CONCESSION   EMPTY" : "CONCESSION   IN STOCK",
-          1.8f);
-    label(84, 302, g.lamp ? "LAMP   ON" : "LAMP   OFF", 2, amber);
-    label(315, 304, pad.active ? "CONFIRM   TOGGLE" : "ENTER   TOGGLE", 1.6f);
+    for (int i = 0; i < 320; i++) {
+      float a = i * pi / 160;
+      rect(135 + int(90 * cos(a)), 359 + int(10 * sin(a)), 5, 3, 0xffccccff);
+    }
+    turntable(pi + .26f + turn + (row == 4 ? pi : 0));
+    type(43, 94, pad.active ? (playstation() ? "TRIANGLE" : "Y") : "R", 13,
+         cream);
+    type(43, 111, "ROTATE", 12, cream);
+    for (int j = 0; j < 5; j++) {
+      int y = 103 + j * 50;
+      glass(250, y, 155, 42, j == row);
+      item(252, y - 1, 44, j * 12 + g.outfit.worn[j]);
+      type(300, y + 13, slotName[j], 16, cream, 97);
+    }
+    for (int i = 0; i < 12; i++) {
+      int x = 426 + (i % 4) * 82, y = 98 + (i / 4) * 64;
+      glass(x, y, 74, 57, grid && cell == i);
+      if (g.outfit.has(row, i))
+        item(x + 6, y - 2, 62, row * 12 + i);
+      if (i == g.outfit.worn[row])
+        rect(x + 25, y + 52, 22, 3, cyan);
+    }
+    int n = grid ? cell : g.outfit.worn[row];
+    glass(423, 297, 321, 62);
+    if (g.outfit.has(row, n)) {
+      item(428, 298, 60, row * 12 + n);
+      type(493, 308, garment[row][n], 18, cream, 238);
+      type(494, 334, n == g.outfit.worn[row] ? "EQUIPPED" : "SELECT TO EQUIP",
+           13, cyan);
+    } else
+      type(454, 319, "SEARCH HIDDEN CACHES", 16);
   } else {
     label(84, 110, "ACTIVE LEAD", 2, cyan);
     const char *dock[] = {"OPEN THE FREIGHT SHUTTER", "CONNECT THE FEEDER",

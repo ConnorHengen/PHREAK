@@ -55,6 +55,16 @@ void action() {
     sound(560, .16);
     return;
   }
+  if (guideNear()) {
+    handTime = .37f;
+    announce(!g.level ? "SHAMAN   /   EAST STAIRS. LOOK ABOVE CUSTOMS."
+             : g.level == 1
+                 ? "SHAMAN   /   HOLD FORWARD AT A LEDGE. JUMP TO CLIMB."
+             : g.level == 5
+                 ? "SHAMAN   /   FIND THE WEST WINCH. CROSS FOR THE CACHE."
+                 : "SHAMAN   /   BREAK THE TWO FANS ABOVE THE MAST.");
+    return;
+  }
   if (atDeli()) {
     if (g.credits < 2) {
       announce("RAY   /   TWO DOLLARS PLEASE");

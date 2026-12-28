@@ -90,7 +90,7 @@ Shooting a tank vents steam from its side for nine seconds. The cloud interrupts
 
 ## Combat pass
 
-All three weapons are available at spawn. Use 1 / 2 / 3, mouse wheel or controller bumpers to switch. The pistol fires once per press, the SMG repeats while held and the twin shotgun resolves nine separate pellet hits per shell. Ammunition pickups replenish the selected gun. Changing weapons cancels a reload. Space or A/Cross queues one jump per press, with a short input buffer before landing.
+Start with a pistol and recover the SMG and shotgun from fallen guards. Use 1 / 2 / 3, mouse wheel or controller bumpers to switch. The pistol fires once per press, the SMG repeats while held and the twin shotgun resolves nine separate pellet hits per shell. Ammunition pickups replenish the selected gun. Changing weapons cancels a reload. Space or A/Cross queues one jump per press, with a short input buffer before landing.
 
 The patrol atlas supplies clothing, hardware and impact sprites. Hits follow the animated joint, including during falls. Arm injuries slow return fire and leg injuries slow pursuit. Headshots remain lethal. The game recycles 24 wounds per guard, 48 floor stains and 192 airborne droplets. Checkpoints retain weapons, ammo, wounds and floor stains. Older saves start with the pistol selected.
 
@@ -108,7 +108,7 @@ Watch patrols from cover. After losing sight of you, guards investigate your las
 
 The rooftop link leads into Plaza Underpass. Meet Dr Sen, override the bore lift and enter quarantine. In Live Culture, get Dr Vale’s genome key and purge the specimen archive. After Last Light, contact Kim in Skyline Pirate TV, repoint the dish and broadcast the evidence. Follow the cyan distance and amber bearing indicator. At a console, use Up and Down or the D-pad to match the sequence. An incorrect input restarts it. Escape or controller B/Circle disconnects.
 
-Green aliens charge at close range. Scientists are friendly and provide access. Use E, Y or Triangle near a fallen armed guard to equip their gun and recover a magazine. You still start with all three weapon classes. Chapters carry ammunition forward and autosave on entry. Heated sections reverse cold buildup. A full exposure meter costs five health per second. The last 80 snow prints use rotated tangent normals and fade faster in stronger storms. They do not displace terrain.
+Masked Arctic raiders rush or throw at range. Friendly climbers provide access. Use E, Y or Triangle near a fallen armed guard to equip their gun and recover a magazine. Chapters carry ammunition forward and autosave on entry. Heated sections reverse cold buildup. A full exposure meter costs five health per second. The last 80 snow prints use rotated tangent normals and fade faster in stronger storms. They do not displace terrain.
 
 The optional rig generator accepts a hands argument to export assets/glove.glb. Both hands instance this 17-joint glove with procedural finger curls. The tread generator writes assets/tread.png. All ten levels share a CPU renderer, with hand-authored sloped sections and individual props in the later levels. The smoke test checks route continuity at quarter-metre intervals and separately exercises objective interactions, glyph selection, loot, cold and warming.
 
@@ -124,7 +124,7 @@ Look for lit signs over paired doorways. Each chapter has an optional passage th
 
 * Dead Air — Enter Pump 3 along the right-hand wall to vent the tank row. Steam interrupts sight lines.
 * Plaza Underpass — Check the Med Bay on the left after the ice tunnel for a trauma kit.
-* Live Culture — Search the Isolation ward on the right for a control that slows the aliens in this chapter.
+* Live Culture — Search the Isolation ward on the right for a control that slows the raiders in this chapter.
 * Skyline Pirate TV — Find Rescue on the left in the heated station. Contact the pilot to reduce the rate of heat loss.
 
 Shooting marked windowpanes lets freezing air into the immediate area. Shooting ceiling fixtures reduces local illumination. The PHR8 checkpoint stores broken panels and room decisions. Gunfire extends hostile detection range for three seconds. Scientists recoil from gunfire, then gesture after you speak with them.
@@ -170,7 +170,11 @@ The spill uses animated translucent sheets, spray, fragments and a persistent pu
 
 ## Field kit and service lines
 
-Press Tab or M, controller Back / View, or the PlayStation touchpad button during free movement. Left and Right or the bumpers cycle pages. Up and Down select a district or weapon. Confirm equips the highlighted weapon or switches the lamp on the equipment page. Escape or the controller cancel button returns to play.
+Press Tab or M, controller Back / View, or the PlayStation touchpad button during free movement. Use Q/E or the bumpers to cycle pages. Arrows or the D-pad navigate. Enter, A or Cross selects a category, equips a piece or uses an inventory item. R, Y or Triangle rotates the gear preview. Escape or cancel backs out.
+
+Mira starts with one equipped item in each of five categories. Look beside recordings and inside secret annexes for two bundles per chapter. A final set is upstairs in Customs. All 55 additional pieces are cosmetic. Checkpoints and chapter travel retain your finds and selections. Talk to the shaman near the loading dock for a route hint.
+
+The wardrobe uses one base mesh and 60 interchangeable parts on a shared skeleton in assets/mira.glb. The offline tools/alpine.cpp compiler generates the rig and fabric atlas. Run phreak --icons to render wardrobe thumbnails into the runtime assets/icons directory. Inventory uses a fixed portrait. Gear displays the animated model.
 
 The map follows each district's survey path. Amber shows your position and facing, cyan the explored route, and white elevated segments. It records distance along the route rather than individual rooms. PHRE saves preserve explored segments and calls. Earlier checkpoints begin recording from the load position.
 
