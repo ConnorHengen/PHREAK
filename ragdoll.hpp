@@ -14,13 +14,12 @@ void startBody(int index) {
   }
   body.active = true;
 }
-void impulse(int index, V hit) {
+void impulse(int index, V hit, V ray, int weapon) {
   auto &body = g.bodies[index];
   if (!body.active)
     startBody(index);
   body.age = 0;
-  float power = g.weapon == 2 ? .91f : g.weapon == 1 ? 1.85f : 3.25f;
-  V ray = (hit - cam).unit();
+  float power = weapon == 2 ? .91f : weapon == 1 ? 1.85f : 3.25f;
   for (int i = 0; i < 14; i++) {
     V delta = body.p[i] - hit;
     body.velocity[i] =

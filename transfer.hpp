@@ -63,6 +63,7 @@ void transferTick(float dt) {
     if (g.gap <= -.95f) {
       auto old = g;
       V offset = g.p - threshold();
+      detachCover();
       g = nextSector;
       g.credits = old.credits;
       g.ruptured = old.ruptured;

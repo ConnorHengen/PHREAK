@@ -11,7 +11,7 @@ bool lineClear(V a, V b) {
   int steps = max(2, int(d.len() * 3));
   for (int k = 1; k < steps; k++) {
     V p = a + d * (float(k) / steps);
-    if (!valid(p))
+    if (!valid(p) && !(braced && !crouch && lowWall(p) && valid(p + Y * 1.56f)))
       return false;
   }
   return true;

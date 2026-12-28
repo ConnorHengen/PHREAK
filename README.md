@@ -1,6 +1,20 @@
 # PHREAK / Dead Air
 
-A ten-chapter C++ FPS prototype set at Mega Plaza 07, an Arctic city built around a research complex. You play a hacker trying to expose the link between Brew 9 and the specimen labs on the city news feed. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
+A ten-chapter C++ third-person and first-person shooter prototype set at Mega Plaza 07, an Arctic city built around a research complex. You play a hacker trying to expose the link between Brew 9 and the specimen labs on the city news feed. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
+
+## Camera and combat
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Switch third / first person | V | D-pad up |
+| Swap shoulder | Z | D-pad left |
+| Enter / leave low cover | Q | D-pad down |
+| Peek and aim | Hold Left Ctrl | Hold LT / L2 |
+| Arc caster | G | D-pad right |
+
+Face a low crate or divider within one metre. Strafe along it, hold aim to expose yourself, then release to duck. Jump or pull away to disengage. Watch the flanks. Aiming switches to first person, as do close quarters, hacking and hand interactions.
+
+The arc caster seeks a visible guard or alien near the reticle within 18 metres, then jumps twice between nearby targets. It recharges in five seconds. Later sectors have a hovering patrol at the second security mount. Dodge its slow bolt or break the drone. Headshots remain instantly lethal. The final hit determines the short reaction that feeds the ragdoll.
 
 ## macOS
 
@@ -34,7 +48,7 @@ Use arrows and Enter or the mouse in menus. WASD moves, Shift runs, Space jumps,
 
 * C++20, custom 800×450 CPU triangle rasterizer with SDL Direct3D 11 presentation on Windows and Metal on Mac. The backend is checked at startup. Geometry uses software depth, perspective-correct UVs and a material and entity buffer for aiming. No external game engine.
 * The 512×512 plaza atlas contains 16 illustrated cells. A 256×256 finishes sheet supplies district materials. Additional 256×256 PNG atlases for station props, crew, Arctic assets, patrol, the loading dock, equipment and industrial materials, the last with sixteen 64×64 cells, plus a 192×96 glyph atlas. The world and weapon use the same material set. The HUD uses atlas glyphs and solid vector bars. Impact marks recycle after 256 hits. Lift marks travel with the platform. Edges can overhang thin surfaces.
-* Warden is a T-pose GLB with 22 Mixamo-style joints and rigid single-joint weights. Its PNG reference is relative. Keep joint order and bind axes when editing. Locomotion, aiming and falls are procedural. The first-person player has a weapon and hand representation only.
+* Warden is a T-pose GLB with 22 Mixamo-style joints and rigid single-joint weights. Its PNG reference is relative. Keep joint order and bind axes when editing. Locomotion, aiming and falls are procedural. The chase camera uses the animated character rig. First person uses dedicated weapon and hand models.
 * The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. The ten sectors use authored collisions and chapter transitions. Both consoles independently track display, keyboard and breaker damage.
 * Optional offline C++ tools regenerate the rig and console font from the project root. The rig tool requires nlohmann json.hpp 3.11.3 on its include path. Prebuilt assets are included.
 * Third-party code includes Jolt Physics (MIT, see vendor/Jolt-LICENSE.txt), SDL2 (zlib), cgltf (MIT), stb_image, stb_image_write and stb_easy_font (MIT or public domain). See source headers for notices.

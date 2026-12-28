@@ -48,7 +48,7 @@ struct V {
   }
 };
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
-float yaw, pitch, clockTime, bob, kick, hurt;
+float yaw, pitch, clockTime, bob, kick, hurt, reloadTime, flash, stridePose;
 unsigned char *glyphs;
 U retail[4][512 * 512];
 U cityAtlas[512 * 512];
@@ -190,6 +190,12 @@ struct State {
   int ride = 0;
   float rideTime = 0;
   int shieldHits[4]{};
+  struct Finish {
+    float age = 0, duration = 0;
+    int joint = 0, weapon = 0;
+    V hit{}, ray{};
+  } finish[4]{};
+  float arcDelay = 0;
 } g;
 #include "polar.hpp"
 int tankCount() {
@@ -252,7 +258,9 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 160 && t < 224) {
+      if (t == 224)
+        color = 0xff94faff;
+      else if (t >= 160 && t < 224) {
         int slot = (t - 160) % 16;
         int x = 2 + int((u - floor(u)) * 123),
             y = 2 + int((v - floor(v)) * 123);
@@ -464,6 +472,8 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       U src = shade(color, intensity * (1 - fog), fog);
       if (t >= 116 && t <= 118)
         src = color;
+      if (t == 224)
+        src = 0xff94faff;
       if (t == 64 || t == 65) {
         U old = pixels[index];
         auto mix = [&](int shift) {
@@ -722,7 +732,7 @@ float eyelid(int hp, int index, float now) {
 bool shieldUnit(int i) { return g.level > 0 && !role(i) && i == 1; }
 bool rusher(int i) { return g.level > 0 && role(i) == 1 && !specialist(i); }
 void guard(Guard &e, int index, int outfit = -1, float facing = 0,
-           bool scared = false) {
+           bool scared = false, bool hero = false, bool poseOnly = false) {
   bool local = outfit >= 0;
   State::Body plain{};
   Injury neutral{};
@@ -747,6 +757,29 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   auto world = [&](V p) {
     if (body.active)
       return rig[attachment].point(p);
+    if (hero && crouch) {
+      p.z += .22f * max(0.f, p.y - .85f);
+      p.y -= .55f * clamp(p.y, 0.f, 1.f);
+    }
+    if (!local && g.finish[index].duration > 0) {
+      auto &f = g.finish[index];
+      float t = min(1.f, f.age / f.duration);
+      t = t * (2 - t);
+      bool knee = (f.joint >= 10 && f.joint <= 13) || f.joint >= 18;
+      float upper = max(0.f, p.y - .85f);
+      if (f.joint == 5)
+        p.z -= t * (upper * .24f + max(0.f, p.y - 1.42f) * .76f);
+      else if (knee) {
+        p.x += (f.joint >= 18 ? .28f : -.28f) * t * p.y;
+        p.y -= .48f * t * min(p.y, 1.f);
+        p.z += .32f * t * upper;
+      } else if (f.joint >= 6)
+        p.x += (f.joint >= 14 ? -.62f : .62f) * t * upper;
+      else {
+        p.z += .55f * t * upper;
+        p.y -= .3f * t * upper;
+      }
+    }
     if (local && p.y > 1.5f) {
       p.x *= .86f;
       p.y = 1.52f + (p.y - 1.5f) * .91f;
@@ -780,7 +813,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
           p = pivot[5] +
               (p - pivot[5]).pitch(working ? -.25f : .15f * sin(clockTime * 4));
         if (b >= base + 4) {
-          if (b >= base + 5)
+          if (b >= base + 5 && (!hero || e.phase != 0))
             p = pivot[base + 5] +
                 (p - pivot[base + 5]).pitch(max(0.f, cos(e.phase) * s) * .65f);
           p = pivot[base + 4] +
@@ -799,7 +832,8 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
                 (p - origin).roll(-s * (.66f + .65f * e.fall)).yaw(-s * 1.43f);
         }
         if (b >= base && b < base + 4) {
-          float lower = local     ? .98f - shield * 1.63f
+          float lower = hero      ? -g.look + reloadTime * .64f - kick * .11f
+                        : local   ? .98f - shield * 1.63f
                         : working ? .32f + .074f * sin(clockTime * 8 + s * 1.7f)
                         : scientist ? 1.12f - shield * 1.87f -
                                           (!local && g.step && s > 0 ? .91f : 0)
@@ -815,9 +849,20 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         return world(p);
       };
       auto &o = rig[b];
+      // Sample non-linear bends around the joint, not the actor origin.
+      if ((hero && crouch) || (!local && g.finish[index].duration > 0)) {
+        V a = b == 5 ? V{0, 1.67, 0} : pivot[b], c = pose(a);
+        V u = (pose(a + X * .025f) - c) * 40,
+          v = (pose(a + Y * .025f) - c) * 40,
+          w = (pose(a + Z * .025f) - c) * 40;
+        o = {c - u * a.x - v * a.y - w * a.z, u, v, w};
+        continue;
+      }
       V center = pose({});
       o = {center, pose(X) - center, pose(Y) - center, pose(Z) - center};
     }
+  if (poseOnly)
+    return;
   auto region = [&](int b) {
     attachment = b;
     id = local ? 710 : 100 + index * 32 + b;
@@ -932,6 +977,46 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         box(hand - V{.105, .32, .08}, {.21, .31, .16}, outfit ? 221 : 220, 1.2);
       } else
         orb({0, 1.795, 0}, {.158, .074, .162}, cloth, 1.45);
+      if (hero) {
+        orb({0, 1.27, -.176}, {.194, .244, .108}, 39, 1.26);
+        orb({0, 1.46, 0}, {.201, .074, .182}, 214, 1.4);
+        pipe(world({-.15, 1.28, -.21}), world({-.15, 1.85, -.21}), .014, 9);
+        for (int i = 0; i < 3; i++)
+          face({-.068f, 1.23f + .04f * i, -.288f}, .136, .019, 12);
+        V hand = rig[17].point(pivot[17]), axis = Z.pitch(g.look).yaw(g.angle);
+        pipe(hand - axis * .14, hand + axis * .21, .073, 39);
+        pipe(hand,
+             hand + axis * (g.weapon == 0   ? .31f
+                            : g.weapon == 1 ? .48f
+                                            : .68f),
+             g.weapon == 2 ? .061 : .036, 9);
+        if (flash > 0)
+          pipe(hand + axis * .31, hand + axis * .83, .068, 63, 3);
+        pipe(world({-.133, 1.425, -.24}), world({.133, 1.425, -.24}), .021, 7);
+        pipe(world({-.133, 1.126, -.24}), world({.133, 1.126, -.24}), .021, 7);
+      } else {
+        // Market couriers, lens dealers and filtration crew.
+        if (outfit == 1 || outfit == 3) {
+          orb({.071, 1.69, .137}, {.065, .056, .045}, 39, 1.4);
+          orb({.071, 1.69, .175}, {.041, .034, .016}, 44, 2);
+          pipe(world({.072, 1.69, .15}), world({.152, 1.68, 0}), .019, 7);
+        } else {
+          orb({-.158, 1.658, 0}, {.044, .077, .071}, 39, 1.3);
+          pipe(world({-.167, 1.63, .02}), world({-.054, 1.575, .153}), .013, 7);
+        }
+        if (outfit >= 2) {
+          orb({0, 1.59, .137}, {.102, .061, .061}, 39, 1.25);
+          for (float side : {-1.f, 1.f}) {
+            pipe(world({side * .08f, 1.58, .145}),
+                 world({side * .186f, 1.29, .088}), .026, 9);
+            pipe(world({side * .1f, 1.04, -.17}),
+                 world({side * .1f, 1.464, -.17}), .082, 7);
+          }
+        } else {
+          pipe(world({-.16, 1.434, .099}), world({.176, .94, .114}), .031, 9);
+          orb({.194, .937, .071}, {.123, .134, .087}, 39, 1.4);
+        }
+      }
     } else if (alien) {
       if (rusher(index)) {
         for (float side : {-1.f, 1.f}) {
@@ -1270,7 +1355,10 @@ struct Hit {
   V p, n;
 };
 Hit target, pellets[9];
-float reloadTime, flash;
+V discharge[4];
+int arcs = 0;
+bool dischargeRequested = false;
+#include "player.hpp"
 void scene() {
   for (int y = 0; y < H; y++)
     fill_n(pixels + y * W, W, rgb(90 + y * .45, 125 + y * .32, 145 + y * .21));
@@ -1284,6 +1372,7 @@ void scene() {
                    .035f * sin(bob));
   yaw = g.angle;
   pitch = g.look + kick * .05f;
+  followPlayer();
   cameraAxis = Z.pitch(pitch).yaw(yaw);
   rightAxis = X.yaw(yaw);
   upAxis = Y.pitch(pitch).yaw(yaw);
@@ -1321,6 +1410,28 @@ void scene() {
       pipe(origin, cam + cameraAxis * .55f - Y * .16f, .006, 63, 1.8);
     }
 
+  if (g.arcDelay > 4.73f) {
+    V origin = chasing ? g.p + Y * 1.32f
+                       : cam + cameraAxis * .42f + rightAxis * .15f - Y * .13f;
+    for (int i = 0; i < arcs; i++) {
+      V a = origin;
+      for (int j = 1; j <= 12; j++) {
+        V b = origin + (discharge[i] - origin) * (j / 12.f);
+        if (j < 12)
+          b.y += .086f * sin(clockTime * 110 + j * 13.4f);
+        pipe(a, b, .032, 224, 3);
+        a = b;
+      }
+      origin = discharge[i];
+    }
+  }
+  if (chasing) {
+    Guard hero{g.p};
+    hero.phase = abs(g.vy) > .1f ? 1.17f : stridePose;
+    guard(hero, 0, 3, g.angle, false, true);
+    id = 0;
+    return;
+  }
   if (!playing || g.ride || immersed(g.p))
     return;
   lens = 415;
@@ -1403,7 +1514,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRI", 4);
+  f.write("PHRJ", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -1425,15 +1536,15 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRI" || string(header, 4) == "PHRH" ||
-       string(header, 4) == "PHRG" || string(header, 4) == "PHRF" ||
-       string(header, 4) == "PHRE" || string(header, 4) == "PHRD" ||
-       string(header, 4) == "PHRC" || string(header, 4) == "PHRB" ||
-       string(header, 4) == "PHRA" || string(header, 4) == "PHR9" ||
-       string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
-       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
-       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
-       string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHRJ" || string(header, 4) == "PHRI" ||
+       string(header, 4) == "PHRH" || string(header, 4) == "PHRG" ||
+       string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
+       string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
+       string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
+       string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
+       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
+       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
+       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
                            : header[3] == '4' ? offsetof(State, level)
@@ -1443,6 +1554,7 @@ void restore() {
                            : header[3] == '8' ? offsetof(State, freightRoom)
                            : header[3] == '9' ? offsetof(State, transit)
                            : header[3] == 'A' ? offsetof(State, brood)
+                           : header[3] == 'I' ? offsetof(State, finish)
                            : header[3] == 'H' ? offsetof(State, ride)
                            : header[3] == 'G' ? offsetof(State, glassHit)
                            : header[3] == 'F' ? offsetof(State, bills)
@@ -1475,6 +1587,7 @@ void restore() {
     for (auto &p : projectiles)
       p = {};
     charge[0] = charge[1] = 0;
+    detachCover();
     g = tmp;
     if (g.level == 2 && !g.brood.members[0].age)
       g.brood.members[0].p = tankAt(0) + Y * 1.68f;
@@ -1500,7 +1613,7 @@ void equip(int next) {
   drawTime = .21f;
   sound(445, .14, .6);
 }
-void impact(Hit);
+void impact(Hit, int overrideDamage = 0);
 void reload() {
   if (g.reserve && g.ammo < guns[g.weapon].capacity && !reloadTime) {
     reloadTime = guns[g.weapon].reload;
@@ -1510,6 +1623,12 @@ void reload() {
 #include "cargo_actions.hpp"
 #include "patrol.hpp"
 void fire() {
+  if (braced && crouch)
+    return;
+  if (target.target && !clearShot(target.p)) {
+    announce("MUZZLE BLOCKED");
+    return;
+  }
   if (heldCargo >= 0) {
     pushCargo(heldCargo, cameraAxis * 86,
               positionOf(g.freightRoom.cargo[heldCargo].p));
@@ -1545,7 +1664,7 @@ void fire() {
 }
 float ground(V);
 #include "lab_actions.hpp"
-void impact(Hit hit) {
+void impact(Hit hit, int overrideDamage) {
   if (hit.target >= 720 && hit.target < 724) {
     int i = hit.target - 720;
     auto &inj = g.injury[i];
@@ -1630,7 +1749,7 @@ void impact(Hit hit) {
     inj.marks[inj.count++ % 24] = {bones[index][joint].local(p), joint,
                                    g.weapon};
     bool alive = e.hp > 0;
-    int damage = guns[g.weapon].damage;
+    int damage = overrideDamage ? overrideDamage : guns[g.weapon].damage;
     if (alive) {
       e.hp -= head ? 999 : (arm || leg) ? damage * 2 / 3 : damage;
       inj.flinch = 1;
@@ -1646,7 +1765,12 @@ void impact(Hit hit) {
     if (e.hp <= 0) {
       if (targeting.selected == index)
         targeting.selected = -1;
-      impulse(index, p);
+      if (alive)
+        g.finish[index] = {0,     head ? .16f : leg ? .39f : arm ? .24f : .31f,
+                           joint, g.weapon,
+                           p,     (p - cam).unit()};
+      else if (!g.finish[index].duration)
+        impulse(index, p, (p - cam).unit(), g.weapon);
     }
     float power = (head         ? 1.45f
                    : leg || arm ? .72f
@@ -1681,6 +1805,46 @@ void impact(Hit hit) {
     g.hits[g.holes++ % 256] = {p - doorOffset(object), n, t < 4 ? 0 : 9,
                                object};
   }
+}
+void arcCaster() {
+  if (g.arcDelay > 0 || cool > 0 || reloadTime || handTime || cut || g.ride ||
+      g.transit || heldCargo >= 0 || (braced && crouch))
+    return;
+  arcs = 0;
+  V from = cam;
+  int usedMask = 0;
+  for (int link = 0; link < 3; link++) {
+    int pick = -1;
+    float best = link ? 5.5f : 18.f;
+    for (int i = 0; i < 4; i++) {
+      if ((usedMask & (1 << i)) || !targeting.seen[i] || !targeting.hostile(i))
+        continue;
+      V end = targeting.center(i), d = end - from;
+      if (d.len() >= best || (!link && d.unit().dot(cameraAxis) < .945f))
+        continue;
+      if (link ? !lineClear(from - Y * 1.24f, g.guards[i].p) : !clearShot(end))
+        continue;
+      best = d.len();
+      pick = i;
+    }
+    if (pick < 0)
+      break;
+    from = discharge[arcs++] = targeting.center(pick);
+    usedMask |= 1 << pick;
+    impact({102 + 32 * pick, 0, from, Y}, 48 - 8 * link);
+    g.guards[pick].delay = max(1.65f, g.guards[pick].delay);
+  }
+  if (!arcs) {
+    announce("ARC   /   NO LOCK");
+    return;
+  }
+  g.arcDelay = 5;
+  cool = .35f;
+  g.alarm = 3;
+  hear(g.p, 20);
+  pad.pulse(2);
+  sound(1240, .23, .44);
+  sound(91, .33, .4);
 }
 bool nearLift(V p) { return p.z >= 32 && p.z <= 36 && abs(p.x) < 1.8; }
 float obstacleTop(V p) {
@@ -1929,11 +2093,13 @@ void walkAxis(V d) {
   }
 }
 void update(float dt) {
+  g.arcDelay = max(0.f, g.arcDelay - dt);
   if (g.ride) {
     rideTick(dt);
     return;
   }
-  if (!g.level && !(g.loot & cacheMask) && g.p.y >= 2.96f && (g.p - dockCache).len() < 1.06f) {
+  if (!g.level && !(g.loot & cacheMask) && g.p.y >= 2.96f &&
+      (g.p - dockCache).len() < 1.06f) {
     g.loot |= cacheMask;
     g.reserve += guns[g.weapon].capacity;
     g.credits += 3;
@@ -1962,8 +2128,11 @@ void update(float dt) {
   }
   if (g.level >= 4 && !hacking)
     for (int i : {0, 1}) {
-      V foot = mount(i), d = g.p - foot;
-      bool sees = sentryDamage(i) < 60 && d.len() < 15 && !inRoom(g.p);
+      V foot = securityHub(i);
+      foot.y = ground(mount(i));
+      V d = g.p - foot;
+      bool sees = !hiddenFrom(foot) && sentryDamage(i) < 60 && d.len() < 15 &&
+                  !inRoom(g.p);
       for (int k = 2; sees && k < 24; k++) {
         V p = foot + d * (k / 24.f);
         p.y = ground(p);
@@ -1981,6 +2150,12 @@ void update(float dt) {
       if (charge[i] > 2.1f) {
         soundAt(foot, 173, .27, .68, 2);
         charge[i] = 0;
+        if (i) {
+          V origin = securityHub(i);
+          projectiles[4] = {origin, (g.p + Y * 1.21f - origin).unit() * 8.4f,
+                            2.f, 0xff57f4ff};
+          continue;
+        }
         hurt = 1;
         pad.pulse(3);
         g.hp -= 8;
@@ -1997,7 +2172,8 @@ void update(float dt) {
       p.p = p.p + p.v * dt;
       V feet = p.p;
       feet.y = ground(feet);
-      if (!valid(feet)) {
+      if (!valid(feet) &&
+          (&p != &projectiles[4] || (feet - mount(1)).len() > .75f)) {
         p.age = 0;
         continue;
       }
@@ -2054,6 +2230,17 @@ void update(float dt) {
                                        : aim    ? 2.7f
                                        : sprint ? 6
                                                 : 4));
+  if (braced) {
+    float push = motion.dot(rail);
+    if (push < -.6f * dt || jumpBuffer > 0 || !lowWall(g.p + rail * .14f))
+      detachCover();
+    else {
+      crouch = !aim;
+      motion = motion - rail * push;
+      if (!lowWall(g.p + motion + rail * .14f))
+        motion = {};
+    }
+  }
   if (g.stage == 2) {
     float delta = min(7 - g.lift, dt * 1.5f);
     g.lift += delta;
@@ -2094,6 +2281,7 @@ void update(float dt) {
     g.vy = 0;
     float prev = bob;
     bob += motion.len() * 3;
+    stridePose = motion.len() > .001f ? bob : 0;
     if (int(prev / pi) != int(bob / pi)) {
       bool snow = outside(g.p);
       float stride = (int(bob / pi) % 2) ? .96f : 1.04f;
@@ -2139,7 +2327,9 @@ void update(float dt) {
     inj.flinch = max(0.f, inj.flinch - 5 * dt);
     if (e.hp <= 0) {
       int slot = int(&e - g.guards);
-      if (g.bodies[slot].active)
+      if (g.finish[slot].duration)
+        finishTick(slot, dt);
+      else if (g.bodies[slot].active)
         stepBody(slot, dt);
       else
         e.fall = min(1.f, e.fall + dt * 2.7f);
@@ -2156,6 +2346,8 @@ void update(float dt) {
       continue;
     }
     V d = g.p - e.p;
+    if (hiddenFrom(e.p))
+      continue;
     if (g.level) {
       if (!aware(slot, dt))
         continue;
@@ -2302,6 +2494,7 @@ void activate() {
     resetFreight();
     for (auto &p : projectiles)
       p = {};
+    detachCover();
     g = State{};
     for (auto &d : drops)
       d = {};
@@ -2523,6 +2716,10 @@ void overlay() {
     label(30, 401, "+ " + to_string(g.hp), 3, cyan);
     rect(28, 425, g.hp, 2, cyan);
     bezel(614, 383, 175, 55);
+    label(25, 354, pad.active ? "RIGHT   ARC" : "G   ARC", 1.45, cyan);
+    rect(26, 373, 116, 3, ink);
+    rect(26, 373, int(116 * clamp(1 - g.arcDelay / 5, 0.f, 1.f)), 3,
+         g.arcDelay > 0 ? amber : cyan);
     label(617, 361, guns[g.weapon].name, 1.65, cyan);
     label(632, 401, to_string(g.ammo) + " / " + to_string(g.reserve), 2.7,
           amber);
@@ -2549,12 +2746,21 @@ void overlay() {
     label(240, 65, "LIVE TANK   /   GLASS BREAKABLE", 1.5f, amber);
   if (playing && g.level == 5 && g.p.x > 14 && g.p.z >= 95 && g.p.z < 105)
     label(240, 65, "FLUMES   /   NORTH THROUGH ARCH", 1.5f, cyan);
+  if (playing && braced) {
+    rect(260, 332, 281, 25, ink);
+    label(268, 338,
+          crouch ? (pad.active ? "LT  PEEK    DOWN  EXIT"
+                               : "CTRL  PEEK    Q  EXIT")
+                 : "EXPOSED",
+          1.6, cyan);
+  }
   if (noticeTime > 0 && !cut && !hacking)
     label(214, 414, notice, 1.48, cyan);
 }
 int main(int argc, char **argv) {
   SDL_SetMainReady();
   bool test = argc > 1 && string(argv[1]) == "--test";
+  thirdPerson = !test;
   char *base = SDL_GetBasePath();
   if (base) {
     filesystem::current_path(base);
@@ -2667,6 +2873,52 @@ int main(int argc, char **argv) {
     overlay();
     record("dock.png");
     record("plaza.png");
+    {
+      auto before = g;
+      bool run = playing;
+      playing = thirdPerson = true;
+      g.p = {-1.25f, 0, -13};
+      scene();
+      overlay();
+      record("third.png");
+      if (!chasing)
+        return 212;
+      g.p.z = -10;
+      if (!takeCover() || !hiddenFrom(g.p + Z * 3) || hiddenFrom(g.p - Z * 3))
+        return 213;
+      scene();
+      overlay();
+      record("cover.png");
+      detachCover();
+      g.p = {1, 0, 6};
+      g.guards[0].p = {1.6, 0, 10};
+      g.guards[1].p = {.51, 0, 11};
+      scene();
+      cool = 0;
+      arcCaster();
+      if (arcs != 2 || g.guards[0].hp != 27 || g.guards[1].hp != 35)
+        return 215;
+      scene();
+      overlay();
+      record("arc.png");
+      cool = 0;
+      arcCaster();
+      if (g.guards[0].hp != 27)
+        return 216;
+      impact({102, 0, targeting.center(0), Y});
+      finishTick(0, .18f);
+      if (g.bodies[0].active || g.finish[0].joint != 2)
+        return 217;
+      finishTick(0, .18f);
+      if (!g.bodies[0].active)
+        return 218;
+      arcs = 0;
+      cool = 0;
+      playing = run;
+      thirdPerson = false;
+      g = before;
+      scene();
+    }
     field::survey();
     if (!g.survey[0])
       return 180;
@@ -3220,6 +3472,7 @@ int main(int argc, char **argv) {
           if (level == 5) {
             V head = bones[alien][5].point({0, 1.69, .16});
             impact({100 + alien * 32 + 5, 88, head, Z});
+            finishTick(alien, .5f);
             if (g.guards[alien].hp > 0 || !g.bodies[alien].active)
               return 143;
             for (auto &drop : drops)
@@ -3322,7 +3575,8 @@ int main(int argc, char **argv) {
       update(.01f);
     }
     if (abs(g.p.y - 3) > .05f || !(g.loot & cacheMask)) {
-      fprintf(stderr,"dock landing %.2f %.2f %.2f loot %d\n",g.p.x,g.p.y,g.p.z,g.loot);
+      fprintf(stderr, "dock landing %.2f %.2f %.2f loot %d\n", g.p.x, g.p.y,
+              g.p.z, g.loot);
       return 209;
     }
     g = State{};
@@ -3406,6 +3660,9 @@ int main(int argc, char **argv) {
     fire();
     if (g.guards[0].hp > 0)
       return 8;
+    if (g.bodies[0].active || g.finish[0].joint != 5)
+      return 214;
+    finishTick(0, .18f);
     if (!g.bodies[0].active)
       return 80;
     auto &body = g.bodies[0];
@@ -3787,6 +4044,16 @@ int main(int argc, char **argv) {
         pad.active = true;
         int b = ev.cbutton.button;
         key = pad.key(b, playing);
+        if (playing && !hacking) {
+          if (b == SDL_CONTROLLER_BUTTON_DPAD_UP)
+            key = SDLK_v;
+          if (b == SDL_CONTROLLER_BUTTON_DPAD_DOWN)
+            key = SDLK_q;
+          if (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT)
+            key = SDLK_z;
+          if (b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
+            key = SDLK_g;
+        }
         if (b == SDL_CONTROLLER_BUTTON_BACK ||
             b == SDL_CONTROLLER_BUTTON_TOUCHPAD)
           key = SDLK_TAB;
@@ -3835,6 +4102,24 @@ int main(int argc, char **argv) {
         if (key == SDLK_RETURN)
           activate();
       } else {
+        if (key == SDLK_g)
+          dischargeRequested = true;
+        if (key == SDLK_v) {
+          thirdPerson = !thirdPerson;
+          announce(thirdPerson ? "CHASE CAMERA" : "FIRST PERSON");
+        }
+        if (key == SDLK_z)
+          shoulder = -shoulder;
+        if (key == SDLK_q) {
+          if (braced)
+            detachCover();
+          else if (!takeCover())
+            announce("FACE LOW COVER");
+        }
+        if (key == SDLK_c && braced) {
+          detachCover();
+          continue;
+        }
         if (key == SDLK_SPACE)
           jumpBuffer = .14f;
         if (key >= SDLK_1 && key <= SDLK_3)
@@ -3863,6 +4148,9 @@ int main(int argc, char **argv) {
       for (float remaining = dt; remaining > 0 && playing; remaining -= .01f)
         update(min(.01f, remaining));
     scene();
+    if (playing && dischargeRequested && !hacking && !immersed(g.p))
+      arcCaster();
+    dischargeRequested = false;
     if (playing && g.weapon == 1 &&
         (pad.trigger ||
          (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)))
