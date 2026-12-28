@@ -1,0 +1,280 @@
+// Four persistent encounter slots per sector. Coordinates use the local survey.
+enum Frame {
+  Scout,
+  Strider,
+  Carrier,
+  Beast,
+  Kite,
+  Bomber,
+  Hound,
+  Rail,
+  Hunter,
+  Beam,
+  Roller,
+  Seeker,
+  Rider,
+  Eel,
+  Syringe,
+  Triplet,
+  Stilt,
+  Viper,
+  Trap,
+  Battery,
+  Bailiff,
+  Jet,
+  Crane,
+  Mother,
+  Champion
+};
+struct Encounter {
+  int level, slot;
+  Frame frame;
+  const char *name;
+  float z, offset, height, scale;
+  int hp;
+  float speed, range, period;
+};
+constexpr Encounter encounters[] = {
+    {0, 0, Roller, "BAGGAGE TUG", -7, 20, .55, .92, 58, 1.4, 8, 2.8},
+    {1, 0, Scout, "LAMPREY", 13, 1, 2, .73, 38, 1, 11, 3},
+    {1, 1, Beast, "RIME APE", 59, 2, .97, 1.25, 112, 2, 2, 1.7},
+    {1, 2, Strider, "METER MAID", 71, -2, 1.58, 1.13, 136, 1, 13, 2.5},
+    {2, 0, Hound, "SNIFFER", 26, 1, .45, .77, 47, 3.7, 1.55, 1.4},
+    {2, 1, Syringe, "PHLEBOTOMIST", 52, 3, 1.63, .72, 43, 2, 6, 1.9},
+    {2, 2, Beam, "EYELET", 72, -2, 1.47, .65, 35, 0, 11, 2},
+    {4, 0, Roller, "KEG ROACH", 60, 2, .55, .89, 48, 1.8, 7, 2},
+    {4, 1, Crane, "PALLET KING", 95, -20.5, 1.52, 1.36, 175, 1.28, 3.1, 2},
+    {4, 2, Trap, "MASH MOUTH", 144, -2, .25, 1.28, 84, 0, 3, 1.7},
+    {5, 0, Rider, "COURIER", 42, 2, .83, 1, 74, 4.6, 8, 2.3},
+    {5, 1, Eel, "DRAIN SNAKE", 87, 33, .55, .93, 58, 2.4, 2, 1.9},
+    {5, 2, Mother, "WEIR QUEEN", 83, 59.5, 1.1, 1.68, 202, 0, 13, 2.5},
+    {6, 0, Kite, "CROSSWIND", 40, -1, 3, .93, 55, 1.4, 14, 2.2},
+    {6, 1, Bomber, "HAILMAKER", 65, -2, 3.6, 1.34, 105, .82, 15, 3},
+    {6, 2, Carrier, "SNOWPRESS", 147, 2, 2.24, 1.64, 218, .62, 14, 3.1},
+    {7, 0, Seeker, "WAKE BELL", 33, -3, 1.65, .67, 34, 2.3, 9, 2},
+    {7, 1, Triplet, "FOLDOUT", 100, 7.5, 1.56, .76, 55, 0, 11, 2.9},
+    {7, 2, Hunter, "ORDERLY", 151, 1, 1.34, .94, 86, 1.65, 10, 2.55},
+    {9, 0, Stilt, "CUSTODIAN", 86, 3, 1.8, .85, 68, 2.35, 8, 1.9},
+    {9, 1, Bailiff, "REPOSSESSOR", 118, -1, 1.54, 1.19, 164, 2.1, 12, 2.6},
+    {8, 0, Rail, "CABLE BUG", 36, -2, 2.6, .8, 45, 1.7, 12, 2.35},
+    {8, 1, Jet, "FLUE DIVER", 74, 2, 2.65, .94, 103, 1.85, 13, 2.2},
+    {8, 2, Champion, "THE EXECUTOR", 181, -2, 1.55, 1.4, 214, 1.05, 12, 2.65},
+    {3, 0, Viper, "CUTLASS", 24, 2, 3.35, 1.12, 93, 1.55, 15, 2.55},
+    {3, 1, Battery, "FLOODLIGHT", 69, -3, 1.6, 1.06, 90, 0, 14, 2.9}};
+const Encounter *encounter(int slot) {
+  for (auto &e : encounters)
+    if (e.level == g.level && e.slot == slot)
+      return &e;
+  return nullptr;
+}
+bool aquatic(Frame k) { return k == Eel || k == Mother; }
+bool airborne(Frame k) {
+  return k == Scout || k == Kite || k == Bomber || k == Rail || k == Seeker ||
+         k == Syringe || k == Viper || k == Jet;
+}
+V originOf(const Encounter &e) {
+  if (!e.level)
+    return {e.offset, 0, e.z};
+  if (aquatic(e.frame))
+    return {e.offset, 13.35f, e.z};
+  return route(e.z, e.offset);
+}
+V unitCenter(const Encounter &e) {
+  auto &s = g.units[e.slot];
+  V p = s.ready ? s.base : originOf(e);
+  float y = e.height;
+  if (airborne(e.frame) || aquatic(e.frame))
+    y += sin(s.phase * 2) * (e.frame == Jet ? .88f : .17f);
+  return p + Y * y;
+}
+void drawUnits() {
+  for (auto &e : encounters) {
+    if (e.level != g.level)
+      continue;
+    auto &s = g.units[e.slot];
+    V c = unitCenter(e);
+    if ((c - cam).len() > 43)
+      continue;
+    if (s.damage >= e.hp) {
+      if (!aquatic(e.frame)) {
+        V p = s.base + Y * .07f;
+        for (int j = 0; j < 5; j++) {
+          V axis = X.yaw(j * 2.4f);
+          pipe(p + axis * .12f, p + axis * (.36f + .063f * j), .082f,
+               j % 2 ? 9 : 39);
+        }
+      }
+      continue;
+    }
+    Frame k = e.frame;
+    id = 800 + e.slot;
+    float f = e.scale, phase = s.phase;
+    float facing = s.ready ? s.yaw : pi;
+    V front = Z.yaw(facing) * f, right = X.yaw(facing) * f, up = Y * f;
+    auto point = [&](float x, float y, float z) {
+      return c + right * x + up * y + front * z;
+    };
+    auto tube = [&](V a, V b, float r, int t) {
+      pipe(a, b, r * f, t, s.flash > 0 ? 2.6f : 1.25f);
+    };
+    bool flesh = k == Beast || aquatic(k) || k == Trap;
+    int skin = flesh                       ? (k == Beast ? 81 : 88)
+               : k == Hunter || k == Crane ? 6
+               : k == Champion             ? 39
+                                           : 7;
+    int glow = s.timer > (k == Champion && s.damage > e.hp / 2 ? e.period * .58f
+                                                               : e.period) -
+                             .53f
+                   ? 63
+                   : (s.damage > e.hp / 2 ? 110 : 94);
+    // Tapered, chamfered hulls. A full atlas cell covers each panel.
+    auto shell = [&](V center, float w, float h, float d, int plate) {
+      auto rim = [&](int i, float height, float taper) {
+        float a = (i + .5f) * pi / 4;
+        return center + right * (w * taper * sin(a)) +
+               front * (d * taper * cos(a)) + up * height;
+      };
+      for (int j = 0; j < 8; j++) {
+        V a = rim(j, -h, .77), b = rim(j, 0, 1), cc = rim(j, h, .72);
+        V u = rim(j + 1, -h, .77), v = rim(j + 1, 0, 1),
+          w1 = rim(j + 1, h, .72);
+        auto panel = [&](V l, V r, V top, V other, int t, float gain) {
+          tri({l, 0, .999}, {r, .999, .999}, {other, .999, 0}, t, gain);
+          tri({l, 0, .999}, {other, .999, 0}, {top, 0, 0}, t, gain);
+        };
+        panel(a, u, b, v, plate, .94);
+        panel(b, v, cc, w1, j % 4 == 1 && !flesh ? 233 : plate, 1.36);
+        tri({cc, 0, 0}, {w1, 1, 0}, {center + up * h, .5, 1}, plate, 1.45);
+        tri({a, 0, 0}, {u, 1, 0}, {center - up * h, .5, 1}, plate, .71);
+      }
+    };
+    bool large = k == Carrier || k == Strider || k == Crane || k == Champion;
+    int plate = flesh                        ? skin
+                : k == Carrier || k == Crane ? 231
+                : k == Bailiff               ? 39
+                                             : 232;
+    shell(c, large ? .63f : .41f, large ? .34f : .265f,
+          k == Carrier ? .93f : .43f, plate);
+    float nose = k == Carrier ? .87f : .41f;
+    V visor = c + front * nose + up * .05f;
+    tube(visor - right * .19f, visor + right * .19f, .078, 9);
+    quad(visor - right * .147f + front * .079f - up * .028f, right * .294f,
+         up * .056f, glow, 2.45);
+    if (large) {
+      for (int side : {-1, 1}) {
+        V mount = point(side * .48f, .09f, .25f);
+        tube(mount, mount + front * .52f, .092, 4);
+        tube(mount + front * .47f, mount + front * .57f, .115, 6);
+        tube(mount + front * .56f, mount + front * .584f, .071, glow);
+        tube(point(side * .39f, .17f, -.14f), point(side * .39f, .55f, -.14f),
+             .04, 9);
+      }
+    }
+    if (k == Hunter || k == Bailiff || k == Jet || k == Champion ||
+        k == Beast || k == Rider) {
+      V h = c + up * (k == Rider ? .68f : .47f);
+      shell(h, .234f, .191f, .216f, skin);
+      quad(h - front * (-.226f) - right * .154f - up * .01f, right * .308f,
+           up * .046f, glow, 2.42);
+    }
+    tube(c + front * .24f, c + front * .39f, .135f, glow);
+    if (aquatic(k) || k == Trap) {
+      for (int j = 0; j < (k == Eel ? 4 : 8); j++) {
+        V axis = front.yaw(j * pi / (k == Eel ? 2 : 4)), a = c;
+        for (int n = 1; n <= 5; n++) {
+          V b = a + axis * .235f + up * (.14f * sin(phase * 4 + n + j) - .05f);
+          tube(a, b, .14f - .018f * n, 89);
+          a = b;
+        }
+      }
+      tube(c, c + up * .49f, .1, 88);
+      V eye = c + up * .5f;
+      shell(eye, .23, .217, .225, 89);
+      quad(eye + front * .224f - right * .133f - up * .133f, right * .266f,
+           up * .266f, 91, 1.74);
+    } else if (k == Beam || k == Triplet || k == Battery) {
+      tube(c - Y * e.height, c, .13, 9);
+      for (int j = -1; j <= 1; j++)
+        if (!j || k == Triplet || (k == Battery && j > 0))
+          tube(point(j * .2f, 0, .12),
+               point(j * .2f, 0,
+                     k == Triplet ? .28f + min(.48f, s.timer * .44f) : .76f),
+               .078, 6);
+    } else
+      for (int side : {-1, 1}) {
+        V u = right * side;
+        if (k == Kite || k == Bomber || k == Viper) {
+          V tip = c + u * (k == Bomber ? .98f : 1.36f) -
+                  front * (k == Viper ? .87f : .22f);
+          tri({c + front * .63f, 0, 0}, {tip, 1, .5}, {c - front * .67f, 0, 1},
+              232, 1.5);
+          tube(tip - front * .36f, tip + front * .26f,
+               k == Bomber ? .22f : .11f, 7);
+          tube(tip - front * .4f, tip - front * .36f, .105, 94);
+        } else if (k == Roller || k == Rider) {
+          V axle = c + front * (side * .47f) - up * (k == Rider ? .49f : .26f);
+          tube(c, axle, .16, 6);
+          tube(axle - right * .18f, axle + right * .18f, .34, 9);
+          tube(axle - right * .19f, axle + right * .19f, .17, 7);
+          if (k == Rider) {
+            tube(c, c + up * .52f, .21, 39);
+            tube(c + up * .49f, c + up * .78f, .16, 7);
+            tube(c + up * .44f, point(side * .24, .17, .45), .086, 39);
+          }
+        } else if (airborne(k) && k != Jet) {
+          V pod = c + u * (k == Rail ? .72f : .47f);
+          tube(c, pod, .073, 4);
+          tube(pod - up * .23f, pod + up * .19f, .13, skin);
+          tube(pod - up * .28f, pod - up * .23f, .09, 94);
+          if (k == Syringe)
+            tube(pod, pod + front * .86f - up * .45f, .027, 7);
+          if (k == Scout || k == Rail)
+            tube(pod, pod + up * .56f, .026, 4);
+          if (k == Seeker)
+            tube(pod, pod + front * .46f, .08, 6);
+        } else {
+          int pairs = k == Carrier || k == Hound ? 2 : 1;
+          for (int n = 0; n < pairs; n++) {
+            float z = pairs == 1 ? 0 : n ? .44f : -.44f;
+            float swing = side * (n ? -1 : 1) * sin(phase * 5);
+            V hip = point(side * .23f, -.12f, z),
+              foot = point(side * .39f,
+                           k == Jet
+                               ? -.84f
+                               : -e.height / f + .09f + .12f * max(0.f, swing),
+                           z + .2f * swing);
+            V knee = (hip + foot) * .5f + front * (k == Strider ? -.33f : .21f);
+            tube(hip, knee, k == Stilt ? .07f : .13f, skin);
+            tube(knee, foot, .09, skin);
+            if (large) {
+              tube(knee - right * .174f, knee + right * .174f, .154, 9);
+              tube(knee - right * .18f, knee + right * .18f, .104, 6);
+              tube(knee, (knee + foot) * .5f, .139, 4);
+              tube(foot - up * .04f, foot + up * .07f, .17, 9);
+            }
+            tube(foot - front * .1f, foot + front * .15f, .097, skin);
+          }
+          if (pairs == 2) {
+            tube(c - front * .5f, c + front * .48f, .25, skin);
+            continue;
+          }
+          V elbow = point(side * .53f, -.11f, .11);
+          tube(c, elbow, .15, skin);
+          float extension =
+              k == Crane || k == Beast
+                  ? .54f * max(0.f, 1 - abs(e.period - s.timer) * 3)
+                  : 0.f;
+          V hand = elbow + front * ((k == Crane ? .91f : .52f) + extension);
+          tube(elbow, hand, .095, skin);
+          if (k == Crane || k == Beast)
+            tube(hand, hand + up * .46f, .092, skin);
+          if (k == Champion || k == Bailiff)
+            tube(elbow, elbow + up * .57f, .18, 6);
+          if (k == Jet)
+            tube(elbow, elbow - up * .52f, .095, 94);
+          tube(c + up * .2f, c + up * (k == Stilt ? .75f : .54f), .17, skin);
+        }
+      }
+    id = 0;
+  }
+}

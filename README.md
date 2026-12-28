@@ -2,6 +2,10 @@
 
 A ten-chapter C++ third-person and first-person shooter prototype set at Mega Plaza 07, an Arctic city built around a research complex. You play a hacker trying to expose the link between Brew 9 and the specimen labs on the city news feed. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
 
+[Encounter roster and locations](ENCOUNTERS.md)
+
+The east doors beside the loading dock lead into Customs. Take the stairs up to the inspection bridge or follow the belt below. Brew 9 has a raised filler inspection deck and the Nursery has a crossover above the registry hall. Pickups, hacking, food and drinks keep the selected shoulder view.
+
 ## Car Six
 
 Forty workers took the night tram. The city published an empty manifest. Follow Len's tip at the loading dock and climb the left stack for the first of ten optional recordings. Walk over a cassette for ammunition and a text transcript. Use Up and Down in the journal to review earlier transcripts or location hints. Amber squares on the city map mark recovered tapes. The ending changes at five and ten tapes.

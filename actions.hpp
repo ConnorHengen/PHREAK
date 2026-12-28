@@ -205,8 +205,10 @@ void action() {
       hacking = true;
       hackIndex = 0;
       handTime = 1;
-      g.look = -.37f;
-      g.angle = atan2(goal().x - g.p.x, goal().z - g.p.z);
+      if (!thirdPerson) {
+        g.look = -.37f;
+        g.angle = atan2(goal().x - g.p.x, goal().z - g.p.z);
+      }
     } else if (jamming() && !alternativeFeed()) {
       g.reserve = max(g.reserve, guns[g.weapon].capacity * 2);
       sound(350, .2, .44);

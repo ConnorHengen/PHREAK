@@ -33,7 +33,13 @@ void yard() {
     quad({-7, 0, -22}, X * 14, Y * 6, 7, 1, 3);
     for (int side : {-1, 1}) {
       float x = side * 7;
-      quad({x, 0, -22}, Z * 21, Y * 9, 2, .92f, 3);
+      if (side < 0)
+        quad({x, 0, -22}, Z * 21, Y * 9, 2, .92f, 3);
+      else {
+        for (auto span : {pair<float, float>{-22, 1}, {-17, 8}, {-5, 4}})
+          box({6.98f, 0, span.first}, {.12f, 4, span.second}, 232, 1.1, 2);
+        quad({x, 4, -22}, Z * 21, Y * 5, 2, .92f, 3);
+      }
       quad({x * .998f, 4, -22}, Z * 21, Y * 2, 13, 1, 3);
       for (int j = 0; j < 5; j++) {
         float z = -21 + j * 4.5f;

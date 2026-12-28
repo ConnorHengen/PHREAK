@@ -217,6 +217,12 @@ struct State {
     V base{}, top{}, normal{};
     float progress = 0;
   } grip;
+  struct Unit {
+    V base{};
+    float timer = 0, phase = 0, yaw = 0, flash = 0;
+    int damage = 0;
+    bool ready = false;
+  } units[4]{};
 } g;
 struct Visits {
   unsigned mask = 0;
@@ -1273,6 +1279,21 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   }
   face({-.048, 1.55, .159}, .096, .07, 5);
   face({-.091, 1.62, .122}, .182, .053, 4);
+  if (g.level == 1 || g.level == 5) {
+    // Heated collar and rebreather on ice patrol. Reflective shoulder webbing
+    // on transit security.
+    region(2);
+    if (g.level == 1) {
+      pipe(world({0, 1.41f, 0}), world({0, 1.52f, 0}), .198f, 81, 1.4f);
+      for (float x : {-.115f, .115f})
+        pipe(world({x, 1.14f, -.16f}), world({x, 1.45f, -.16f}), .065f, 4);
+    } else {
+      for (float x : {-.137f, .137f})
+        pipe(world({x, 1.15f, .139f}), world({x, 1.43f, .112f}), .031, 110,
+             1.7);
+    }
+    region(5);
+  }
   if (shieldUnit(index) && e.hp > 0 && !state.arm) {
     id = 720 + index;
     auto plate = [&](float x, float y, float w, float h, int tile) {
@@ -1334,7 +1355,9 @@ void terminal(V p, bool relay) {
 #include "habitat.hpp"
 #include "steam.hpp"
 #include "lab_draw.hpp"
+#include "threats.hpp"
 #include "targeting.hpp"
+#include "galleries.hpp"
 #include "yard.hpp"
 #include "passage.hpp"
 #include "freight.hpp"
@@ -1492,7 +1515,9 @@ void world() {
         }
       }
   }
+  galleryWorld();
   sentries();
+  drawUnits();
   tracks();
   weaponDrops();
   drawLocals();
@@ -1690,7 +1715,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRM", 4);
+  f.write("PHRN", 4);
   f.write((char *)&g, sizeof g);
   f.write((char *)&visits.mask, sizeof visits.mask);
   for (int i = 0; i < 10; ++i)
@@ -1731,17 +1756,17 @@ void restore() {
     return true;
   };
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRM" || string(header, 4) == "PHRL" ||
-       string(header, 4) == "PHRK" || string(header, 4) == "PHRJ" ||
-       string(header, 4) == "PHRI" || string(header, 4) == "PHRH" ||
-       string(header, 4) == "PHRG" || string(header, 4) == "PHRF" ||
-       string(header, 4) == "PHRE" || string(header, 4) == "PHRD" ||
-       string(header, 4) == "PHRC" || string(header, 4) == "PHRB" ||
-       string(header, 4) == "PHRA" || string(header, 4) == "PHR9" ||
-       string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
-       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
-       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
-       string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHRN" || string(header, 4) == "PHRM" ||
+       string(header, 4) == "PHRL" || string(header, 4) == "PHRK" ||
+       string(header, 4) == "PHRJ" || string(header, 4) == "PHRI" ||
+       string(header, 4) == "PHRH" || string(header, 4) == "PHRG" ||
+       string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
+       string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
+       string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
+       string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
+       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
+       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
+       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
       readState(header[3] == '2'   ? offsetof(State, open)
                 : header[3] == '3' ? offsetof(State, weapon)
                 : header[3] == '4' ? offsetof(State, level)
@@ -1751,6 +1776,7 @@ void restore() {
                 : header[3] == '8' ? offsetof(State, freightRoom)
                 : header[3] == '9' ? offsetof(State, transit)
                 : header[3] == 'A' ? offsetof(State, brood)
+                : header[3] == 'M' ? offsetof(State, units)
                 : header[3] == 'L' ? offsetof(State, descending)
                 : header[3] == 'K' ? offsetof(State, sales)
                 : header[3] == 'J' ? offsetof(State, bridge)
@@ -1779,12 +1805,15 @@ void restore() {
     }
     static Visits restored;
     restored.mask = 0;
-    if (header[3] == 'M') {
+    if (header[3] >= 'M') {
       if (!f.read((char *)&restored.mask, sizeof restored.mask) ||
           restored.mask >= 1024)
         return;
+      size_t span = header[3] == 'M' ? offsetof(State, units) : sizeof g;
+      for (auto &room : restored.rooms)
+        room = State{};
       for (int i = 0; i < 10; ++i)
-        if (restored.has(i) && (!f.read((char *)&restored.rooms[i], sizeof g) ||
+        if (restored.has(i) && (!f.read((char *)&restored.rooms[i], span) ||
                                 restored.rooms[i].level != i))
           return;
       if (tmp.returning && tmp.transit == 2 &&
@@ -1893,6 +1922,27 @@ void fire() {
 float ground(V);
 #include "lab_actions.hpp"
 void impact(Hit hit, int overrideDamage) {
+  if (hit.target >= 800 && hit.target < 804) {
+    int slot = hit.target - 800;
+    auto e = encounter(slot);
+    auto &s = g.units[slot];
+    if (!e || s.damage >= e->hp)
+      return;
+    s.damage += overrideDamage ? overrideDamage : guns[g.weapon].damage;
+    s.flash = .11f;
+    if (aquatic(e->frame) || e->frame == Beast || e->frame == Trap)
+      spray(hit.p, (hit.p - cam).unit(), 17, 2, true);
+    else
+      fixtureBurst(hit.p, hit.n, true);
+    soundAt(hit.p, s.damage >= e->hp ? 76 : 427, .31, .59);
+    if (s.damage >= e->hp) {
+      if (targeting.selected == Targeting::extra + slot)
+        targeting.selected = -1;
+      announce(string(e->name) + "   /   CLEAR");
+      ++g.credits;
+    }
+    return;
+  }
   if (hit.target >= 740 && hit.target <= 742) {
     if (!jamming())
       return;
@@ -2087,6 +2137,10 @@ void arcCaster() {
       break;
     from = discharge[arcs++] = targeting.center(pick);
     usedMask |= 1 << pick;
+    if (pick >= Targeting::extra) {
+      impact({800 + pick - Targeting::extra, 0, from, Y}, 48 - 8 * link);
+      continue;
+    }
     if (pick >= Targeting::machines) {
       impact(
           {(g.level == 3 ? 740 : 240) + pick - Targeting::machines, 0, from, Y},
@@ -2144,6 +2198,9 @@ float obstacleTop(V p) {
   return top;
 }
 float ground(V p) {
+  float hDeck = raisedFloor(p);
+  if (hDeck > -50 && p.y >= hDeck - .21f)
+    return hDeck;
   if (inCinema(p) || brewHall(p)) {
     float h = venueTop(p);
     if (h > -50 && p.y >= h - .24f)
@@ -2170,6 +2227,10 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if (slabBlocks(p))
+    return false;
+  if (customs(p))
+    return insideCustoms(p);
   if (inCinema(p))
     return cinemaWalk(p);
   if (brewHall(p))
@@ -2405,12 +2466,12 @@ void walkAxis(V d) {
     return;
   if (!g.level && g.lift > 3 && nearLift(g.p) && q.z < 32)
     return;
-  if (valid(q)) {
+  if (valid(q) && fitsLanding(q)) {
     g.p = q;
     return;
   }
   // Catch the last few centimetres only on a rising jump into a usable top.
-  float h = obstacleTop(q);
+  float h = max(obstacleTop(q), raisedFloor(q));
   tryLedge(d, h);
   if (g.vy > 0 && h > q.y && h - q.y < .35f && d.dot(d) > 0) {
     q.y = h;
@@ -2426,6 +2487,7 @@ void incoming(V source) {
   hitBearing = atan2(d.x, d.z);
   hurt = 1;
 }
+#include "unit_ai.hpp"
 void update(float dt) {
   slideRest = max(0.f, slideRest - dt);
   newsTime = max(0.f, newsTime - dt);
@@ -2542,12 +2604,20 @@ void update(float dt) {
         }
       }
     }
+  unitTick(dt);
+  if (g.hp <= 0)
+    return;
   for (auto &p : projectiles)
     if (p.age > 0) {
       p.age -= dt;
       p.p = p.p + p.v * dt;
       V feet = p.p;
-      feet.y = ground(feet);
+      if (slabBlocks(feet)) {
+        p.age = 0;
+        continue;
+      }
+      if (&p < &projectiles[7])
+        feet.y = ground(feet);
       if (!valid(feet) &&
           (&p != &projectiles[4] || (feet - mount(1)).len() > .75f)) {
         p.age = 0;
@@ -2696,6 +2766,10 @@ void update(float dt) {
       }
       g.vy -= 18 * dt;
       g.p.y += g.vy * dt;
+      if (g.vy > 0 && !fitsLanding(g.p)) {
+        g.p.y = raisedFloor(g.p) - 2.04f;
+        g.vy = 0;
+      }
       if (g.vy > 0 && g.p.y > 1.55f)
         for (int i = 0; i < tankCount(); ++i) {
           V d = g.p - tankAt(i);
@@ -2857,7 +2931,10 @@ void update(float dt) {
       soundAt(e.p + Y * 1.4f, marksman ? 1660 : 802, .18, .18, 3.1);
     }
     if ((e.delay -= dt) <= 0) {
-      e.delay = special ? 3.2f : inj.arm ? 2.8f : 1.7f;
+      e.delay = special                     ? 3.2f
+                : inj.arm                   ? 2.8f
+                : kind == 0 && g.level == 5 ? 1.24f
+                                            : 1.7f;
       if (spitter) {
         auto origin = e.p + Y * 1.56f;
         projectiles[&e - g.guards] = {
@@ -3182,6 +3259,14 @@ void overlay() {
       rect(399 + 7 * s, 225, 4, 1, cream);
       rect(400, 224 + 7 * s, 1, 4, cream);
     }
+    if (targeting.selected >= Targeting::extra) {
+      int i = targeting.selected - Targeting::extra;
+      if (auto e = encounter(i)) {
+        label(322, 86, e->name, 1.5f, cream);
+        rect(322, 103, 156 * max(0, e->hp - g.units[i].damage) / e->hp, 3,
+             amber);
+      }
+    }
     if (targeting.selected >= 0 && targeting.seen[targeting.selected]) {
       V q = (targeting.point() - cam).yaw(-yaw).pitch(-pitch);
       if (q.z > .1f) {
@@ -3447,6 +3532,69 @@ int main(int argc, char **argv) {
     overlay();
     record("dock.png");
     {
+      auto old = g;
+      for (auto &e : encounters) {
+        g = State{};
+        g.level = e.level;
+        V base = originOf(e);
+        if (!valid(base)) {
+          fprintf(stderr, "blocked %s %.2f %.2f %.2f\n", e.name, base.x, base.y,
+                  base.z);
+          return 245;
+        }
+        if (e.frame == Mother || e.frame == Carrier || e.frame == Strider ||
+            e.frame == Jet) {
+          g.p = base - Z * (e.frame == Strider ? 2.95f : 4.7f);
+          g.p.y = ground(g.p);
+          V d = unitCenter(e) - g.p - Y * 1.57f;
+          g.angle = 0;
+          g.look = atan2(d.y, d.z);
+          scene();
+          record((string(e.name) + ".png").c_str());
+          if (e.frame == Mother && !targeting.seen[Targeting::extra + e.slot])
+            return 246;
+        }
+        auto i = Targeting::extra + e.slot;
+        if (!targeting.hostile(i))
+          return 241;
+        impact({800 + e.slot, 0, unitCenter(e), Y}, 300);
+        if (targeting.hostile(i))
+          return 242;
+      }
+      g = old;
+      targeting = {};
+      noticeTime = 0;
+      for (auto &d : drops)
+        d = {};
+      for (auto &s : shards)
+        s.life = 0;
+      g.p = {10, 0, -19.3f};
+      for (int i = 0; i < 200; ++i) {
+        walkAxis(Z * .04f);
+        g.p.y = ground(g.p);
+      }
+      if (abs(g.p.y - 3.24f) > .01f)
+        return 243;
+      g.angle = 1.88f;
+      g.look = -.28f;
+      scene();
+      record("customs.png");
+      for (auto &span : landings) {
+        g.level = span.level;
+        V p{span.x + span.w * .5f, span.low, span.z + span.d * .5f};
+        p.y = span.at(p);
+        if (!valid(p) || abs(ground(p) - p.y) > .01f) {
+          fprintf(stderr, "deck %d at %.1f %.1f\n", g.level, p.x, p.z);
+          return 247;
+        }
+      }
+      g = old;
+      g.p = {17.25f, 0, -11};
+      if (!valid(g.p) || ground(g.p) != 0 || !slabBlocks(g.p + Y * 2.98f))
+        return 244;
+      g = old;
+    }
+    {
       auto saved = g;
       g.p = tapeSite();
       update(.01f);
@@ -3470,17 +3618,32 @@ int main(int argc, char **argv) {
       scene();
       overlay();
       record("third.png");
+      V beforeCam = cam, beforeAim = cameraAxis;
+      auto stable = [&]() {
+        return (cam - beforeCam).len() < .001f &&
+               (cameraAxis - beforeAim).len() < .001f;
+      };
       g.sip = 1.13f;
       scene();
-      if (!chasing)
+      if (!chasing || !stable())
         return 233;
       record("drink-third.png");
       g.sip = 0;
       handTime = .52f;
       typing = true;
       scene();
-      if (!chasing)
+      if (!chasing || !stable())
         return 234;
+      typing = false;
+      scene();
+      if (!stable())
+        return 237;
+      typing = true;
+      hacking = true;
+      scene();
+      if (!stable())
+        return 238;
+      hacking = false;
       record("use-third.png");
       handTime = 0;
       typing = false;

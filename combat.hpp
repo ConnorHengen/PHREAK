@@ -38,7 +38,7 @@ struct Drop {
   U color = 0;
 };
 Drop drops[192];
-Drop projectiles[7];
+Drop projectiles[19];
 unsigned nextDrop;
 void spray(V p, V dir, int count, float speed, bool alien = false) {
   for (int i = 0; i < count; i++) {
