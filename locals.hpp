@@ -121,8 +121,8 @@ void drawLocals() {
   }
   for (int i = 0; i < 4; i++)
     if (g.bills[i] > 0) {
-      V p = g.guards[i].p + Y * (.21f + .037f * sin(clockTime * 3));
-      V w = X.yaw(yaw) * .39f;
-      quad(p - w * .5f, w, Y * .195f, 207, 1.6);
+      V p = g.guards[i].p + Y * (.40f + .037f * sin(clockTime * 3));
+      V w = rightAxis * .46f;
+      quad(p - w * .5f, w, upAxis * .23f, 225 + clamp(g.bills[i], 1, 3), 1.25);
     }
 }

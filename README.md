@@ -19,7 +19,11 @@ On High Street, patch the cinema ticket desk before leaving. Its return line let
 | Arc caster | G | D-pad right |
 | Slide while moving | Hold Left Shift and tap C | Hold left stick click and tap B or Circle |
 
-Face a low crate or divider within one metre. Strafe along it, hold aim to expose yourself, then release to duck. Jump or pull away to disengage. Watch the flanks. Aiming switches to first person, as do close quarters, hacking and hand interactions.
+Face a low crate or divider within one metre. Strafe along it, hold aim to expose yourself, then release to duck. Jump or pull away to disengage. Watch the flanks. Aim pulls the third-person camera in over your shoulder. Interacting, consuming items and riding flumes retain your selected view. Use V or D-pad Up for first person.
+
+Hold LT / L2 near a visible enemy. Tilt the right stick gently up for the head, down for the legs, or sideways to move across the torso. Push toward the outer edge to change enemies in that direction. Return toward centre to rearm the switch. Released aim returns to free look.
+
+The character solver bends both legs against the local floor. Walking, running, crouching, slides and jumps use the existing GLB joints. The first-person gloves remain separate. The footstep mixer uses five concrete and five snow samples with distance-based timing.
 
 The arc caster seeks a visible guard or alien near the reticle within 18 metres, then jumps twice between nearby targets. It recharges in five seconds. Later sectors have a hovering patrol at the second security mount. Dodge its slow bolt or break the drone. Headshots remain instantly lethal. The final hit determines the short reaction that feeds the ragdoll.
 
@@ -82,7 +86,7 @@ The smoke test checks the jump arc, switching, shot consumption, pellet hits, li
 
 ## Life in Plaza 07
 
-Spend one dollar with E, Y or Triangle. You start with two dollars and collect one to three dollars by walking over the folded bills dropped by defeated enemies. Each district kiosk has one serving. Its breakable TV cycles between animated local news, signal loss and static. Once the item drops into your bag, open the field kit with Tab or Select, change to Inventory, scroll past the guns and confirm to use it. Fizz restores 20 HP, Brew 9 restores 25 and clears cold, and a Power Brick restores 45. PHRG checkpoints keep supplies and in-progress purchases.
+Spend one dollar with E, Y or Triangle. You start with two dollars and collect one to three dollars by walking over the colour-coded bills dropped by defeated enemies. Each district kiosk and each of the three concourse machines has 30 servings. The front prompt shows the remaining stock. Its breakable TV cycles between animated local news, signal loss and static. Once the item drops into your bag, open the field kit with Tab or Select, change to Inventory, scroll past the guns and confirm to use it. Fizz restores 20 HP, Brew 9 restores 25 and clears cold, and a Power Brick restores 45. PHRG checkpoints keep supplies and in-progress purchases.
 
 Halfway through chapter 05, High Street opens into the shopping concourse. Ride the right escalator up to Cinema 7 for the looping Jurassic Parking trailer and explore the side balconies. The left escalator returns you to the fountains. Under the cinema, three machines sell all three products while you have cash. Continue under the balcony to the brake house and the second outdoor span. The retail art and two eight-frame sequences use assets/mall.png and assets/reels.png.
 
@@ -158,7 +162,13 @@ Press Tab or M, controller Back / View, or the PlayStation touchpad button durin
 
 The map follows each district's survey path. Amber shows your position and facing, cyan the explored route, and white elevated segments. It records distance along the route rather than individual rooms. PHRE saves preserve explored segments and calls. Earlier checkpoints begin recording from the load position.
 
-Stand slightly left of a concession to reach the service handset, or use it from the front after buying the last item. Call twice for the resident's tip. Calls are text transmissions. The TV can be shot independently.
+Stand to the left of a concession to use its handset, or at the front to buy supplies. Call twice for the resident's tip. Calls are text transmissions. The TV can be shot independently.
+
+## New interiors
+
+* In Brew 9, enter the west doors near the long green-tiled hall. Follow the linked fermentation vessels to the canning line. Use the small control beside the first filler to stop or restart it. A second doorway leads back to the main aisle.
+* At Cinema 7, take the upper west doorway beside the box office. The foyer leads to two auditoriums with separate looping short animations. The cinema news relay remains at the original box office.
+* In Palm Springs, choose either open slide or the faster centre tube. Go east from the landing pool through the tiled arch to the river. Swim with the current or cross to the palm island.
 
 ## High Street service loop
 

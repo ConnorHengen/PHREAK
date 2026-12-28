@@ -1,4 +1,13 @@
 void action() {
+  if (lineControl()) {
+    g.survey[4] ^= lineStopped;
+    typing = true;
+    handTime = .48f;
+    sound(128, .37, .54);
+    announce(g.survey[4] & lineStopped ? "FILLER   /   STANDBY"
+                                       : "FILLER   /   RUNNING");
+    return;
+  }
   if (atWinch()) {
     if (!g.bridge) {
       g.bridge = .001f;
@@ -62,6 +71,8 @@ void action() {
     return;
   }
   if (shopping() || counter() >= 0) {
+    if (g.dropTime || !remainingStock())
+      return;
     if (!g.credits) {
       announce("INSUFFICIENT FUNDS   /   ONE DOLLAR");
       return;
@@ -69,11 +80,12 @@ void action() {
     --g.credits;
     g.snack = product();
     g.chute = counter() < 0 ? kiosk() : V{3.86f + counter() * 1.64f, 14, 91};
-    if (counter() < 0)
-      g.sold = true;
+    ++g.sales[counter() + 1];
+    g.sold = g.sales[0] >= 30;
+    typing = true;
     g.dropTime = 1;
     sound(175, .21, .54);
-    announce("ONE DOLLAR LESS   ONE PROBLEM MORE");
+    announce("PAYMENT ACCEPTED");
     return;
   }
   if (nearSpeaker()) {

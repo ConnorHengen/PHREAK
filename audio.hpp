@@ -1,5 +1,10 @@
 struct Score {
-  vector<short> tracks[6];
+  vector<short> tracks[8];
+  struct Step {
+    int track = 6, start = 0;
+    float phase = 17640, gain = 0, speed = 1;
+  } steps[3];
+  unsigned foot = 0;
   size_t water = 0, splash = 0, smash = 0;
   float wet = 0, waterTarget = 0;
   size_t cursor = 0, fx = 0;
@@ -8,7 +13,8 @@ struct Score {
     int i = 0;
     for (auto path :
          {"assets/ice.wav", "assets/pulse.wav", "assets/seal.wav",
-          "assets/natatorium.wav", "assets/splash.wav", "assets/shatter.wav"}) {
+          "assets/natatorium.wav", "assets/splash.wav", "assets/shatter.wav",
+          "assets/soles.wav", "assets/snowstep.wav"}) {
       SDL_AudioSpec spec{};
       Uint8 *data = nullptr;
       Uint32 bytes = 0;
@@ -22,6 +28,8 @@ struct Score {
       if (!valid)
         return false;
     }
+    if (tracks[6].size() != 88200 || tracks[7].size() != 88200)
+      return false;
     splash = tracks[4].size();
     smash = tracks[5].size();
     fx = tracks[2].size();
@@ -58,6 +66,11 @@ struct Score {
       v += tracks[4][splash++] * .18f;
     if (smash < tracks[5].size())
       v += tracks[5][smash++] * .16f;
+    for (auto &s : steps)
+      if (s.phase < 17640) {
+        v += tracks[s.track][s.start + int(s.phase)] * s.gain;
+        s.phase += s.speed;
+      }
     return v;
   }
 } score;
@@ -117,6 +130,18 @@ struct Mixer {
 } mixer;
 void audioCallback(void *, Uint8 *data, int bytes) {
   mixer.mix(reinterpret_cast<short *>(data), bytes / 4);
+}
+void footfall(bool snow, bool running) {
+  if (!device)
+    return;
+  SDL_LockAudioDevice(device);
+  unsigned i = score.foot++;
+  score.steps[i % 3] = {snow ? 7 : 6, int((i * 3) % 5) * 17640, 0,
+                        crouch    ? .019f
+                        : running ? .057f
+                                  : .038f,
+                        (running ? 1.08f : .97f) + .018f * (i % 4)};
+  SDL_UnlockAudioDevice(device);
 }
 void sound(float hz, float duration, float noise = 0, float pan = 0,
            float strength = 1, float delay = 0) {

@@ -31,11 +31,11 @@ constexpr Resident tenants[] = {
 bool handset() {
   V d = g.p - kiosk();
   return !g.transit && abs(d.x) < 1.55f && d.z < 0 && d.z > -1.8f &&
-         abs(d.y) < 1 && (g.sold || d.x < -.72f);
+         abs(d.y) < 1 && d.x < -.72f;
 }
 bool shopping() {
   V d = g.p - kiosk();
-  return !g.sold && !g.transit && d.z < 0 && d.len() < 2.15f;
+  return !g.transit && d.x>=-.72f && d.z < 0 && d.len() < 2.15f;
 }
 bool medical() { return g.level == 2 || g.level == 7 || g.level == 9; }
 struct BroadcastPanel {

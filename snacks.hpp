@@ -8,6 +8,7 @@ int counter() {
       return i;
   return -1;
 }
+int remainingStock() { return max(0, 30 - g.sales[counter() + 1]); }
 int product() { return counter() >= 0 ? counter() : localProduct(); }
 void packageModel(V bottom, int kind, float tilt, float pop) {
   V up = Y.pitch(tilt), front = Z.pitch(tilt);

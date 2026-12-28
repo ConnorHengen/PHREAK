@@ -2,7 +2,7 @@ bool inFreight() { return !g.level && g.p.x < -7 && g.p.z > 20 && g.p.z < 32; }
 bool canTakeCargo() {
   return inFreight() && target.target >= 400 &&
          target.target < 400 + freight::count &&
-         (target.p - cam).len() < 2.55f &&
+         (target.p - g.p - Y * (crouch ? 1.02f : 1.57f)).len() < 2.55f &&
          (positionOf(g.freightRoom.cargo[target.target - 400].p) - g.p).len() <
              3.15f;
 }

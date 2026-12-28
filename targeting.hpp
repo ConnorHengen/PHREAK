@@ -3,6 +3,18 @@
 struct Targeting {
   int selected = -1;
   bool latched = false;
+  float vertical = 0, lateral = 0;
+  V point() const {
+    V base = center(selected);
+    if (selected >= 4)
+      return base;
+    V head = bones[selected][5].point({0, 1.665f, 0});
+    if (role(selected) == 1)
+      base.y = g.guards[selected].p.y + (rusher(selected) ? 1.01f : 1.22f);
+    V p = vertical > 0 ? base + (head - base) * vertical
+                       : base + Y * (vertical * .76f);
+    return p + X.yaw(g.angle) * (lateral * (vertical > .85f ? .078f : .205f));
+  }
   bool seen[4 + specimens]{};
   bool hostile(int i) const {
     if (i < 4)
@@ -41,6 +53,7 @@ struct Targeting {
   bool track(bool held, Pad::Stick stick, float dt) {
     if (!held || handTime > 0 || hacking || cut > 0) {
       selected = -1;
+      vertical = lateral = 0;
       latched = false;
       return false;
     }
@@ -54,7 +67,7 @@ struct Targeting {
     if (selected >= 0 && (!visible(selected) || direction(selected).z < .55f))
       selected = -1;
     float magnitude = hypot(stick.x, stick.y);
-    if (magnitude < .2f)
+    if (magnitude < .32f)
       latched = false;
     if (selected < 0) {
       float best = cos(19.f * pi / 180);
@@ -66,8 +79,9 @@ struct Targeting {
             selected = i;
           }
         }
-      latched = magnitude > .55f;
-    } else if (!latched && magnitude > .55f) {
+      vertical = lateral = 0;
+      latched = false;
+    } else if (!latched && magnitude > .78f) {
       latched = true;
       int choice = selected;
       float best = 1e6f;
@@ -89,11 +103,22 @@ struct Targeting {
             choice = i;
           }
         }
+      if (choice != selected)
+        vertical = lateral = 0;
+      else {
+        vertical = clamp(-stick.y / .22f, -1.f, 1.f);
+        lateral = clamp(stick.x / .48f, -1.f, 1.f);
+      }
       selected = choice;
     }
     if (selected < 0)
       return false;
-    V d = center(selected) - eye;
+    // Stick values have already passed the radial dead zone and response curve.
+    if (!latched) {
+      vertical = clamp(-stick.y / .22f, -1.f, 1.f);
+      lateral = clamp(stick.x / .48f, -1.f, 1.f);
+    }
+    V d = point() - eye;
     float blend = 1 - exp(-19 * dt);
     g.angle += remainder(atan2(d.x, d.z) - g.angle, 2 * pi) * blend;
     g.look = clamp(g.look + (atan2(d.y, hypot(d.x, d.z)) - g.look) * blend,

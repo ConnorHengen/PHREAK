@@ -35,25 +35,55 @@ bool hiddenFrom(V p) {
   return braced && crouch && (p - g.p).unit().dot(rail) > .28f;
 }
 void followPlayer() {
-  chasing = false;
-  if (!playing || !thirdPerson || zoom > .05f || handTime > 0 || cut ||
-      hacking || g.sip || g.ride || immersed(g.p))
+  chasing = playing && thirdPerson;
+  if (!chasing)
     return;
-  V boom = X.yaw(yaw) * (.69f * shoulder) - Z.pitch(pitch).yaw(yaw) * 3.12f +
-           Y * .55f;
-  V eye = cam;
+  V eye = cam, axis = Z.pitch(pitch).yaw(yaw);
+  float focus = max(zoom, (g.sip || handTime || hacking || cut) ? .54f : 0.f);
+  V boom = X.yaw(yaw) * ((.69f - .17f * focus) * shoulder) -
+           axis * (3.12f - 1.48f * focus) + Y * (.55f - .31f * focus);
+  float action = g.sip ? clamp(min(g.sip, 2.25f - g.sip) * 4, 0.f, 1.f)
+                 : hacking
+                     ? 1.f
+                     : clamp(max({handTime, g.dropTime, cut}) * 4, 0.f, 1.f);
+  if (action > 0) {
+    V side = X.yaw(yaw) * shoulder;
+    V check = eye + side * 1.25f;
+    if (!valid(check) && valid(eye - side * 1.25f))
+      side = side * -1;
+    boom = boom * (1 - action) +
+           (side * 1.82f - Z.yaw(yaw) * .84f + Y * .23f) * action;
+  }
+  if (g.ride) {
+    float t = min(1.f, g.rideTime / (g.ride == 3 ? 2.10f : 2.75f));
+    t = t * (.35f + .65f * t);
+    boom = chutePath(g.ride - 1, max(0.f, t - .14f)) + Y * 1.57f -
+           Z * max(0.f, 1.62f - t * 11.6f) - eye;
+  }
   for (int i = 1; i <= 40; i++) {
-    V p = eye + boom * (i / 40.f);
-    if (!valid(p) || p.y < ground(p) + .22f || p.y > ground(p) + 3.45f)
+    V q = eye + boom * (i / 40.f);
+    if (!g.ride &&
+        (!valid(q) || q.y < ground(q) + .19f || q.y > ground(q) + 4.05f))
       break;
-    cam = p;
+    cam = q;
   }
-  if ((cam - eye).len() < 1.1f) {
-    cam = eye;
-    return;
-  }
-  chasing = true;
-  pitch = clamp(pitch - .115f, -1.51f, 1.51f);
+  // Keep the avatar in frame at a wall by raising the shoulder pivot.
+  if ((cam - eye).len() < .98f)
+    cam = cam + Y * .81f;
+  V focusPoint =
+      targeting.selected >= 0 ? targeting.point() : eye + axis * 10.f;
+  V aim = (focusPoint - cam).unit();
+  if (action > 0)
+    aim =
+        (aim * (1 - action) +
+         (g.p + Y * (crouch ? .61f : 1.24f) + Z.yaw(yaw) * .31f - cam).unit() *
+             action)
+            .unit();
+  if (g.ride)
+    aim = (g.p + Y * .68f + Z.yaw(yaw) * 1.4f - cam).unit();
+  yaw = atan2(aim.x, aim.z);
+  pitch = asin(clamp(aim.y, -.999f, .999f)) -
+          .075f * (1 - focus) * (targeting.selected < 0);
 }
 bool clearShot(V hit) {
   if (!chasing)

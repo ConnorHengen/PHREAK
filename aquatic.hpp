@@ -1,9 +1,11 @@
 // Palm Springs: the former spectator pool opens north into a second hall.
+#include "river.hpp"
 bool bath(V p) {
-  return g.level == 5 && p.x >= 14 && p.x <= 41 && p.z >= 71 && p.z < 95;
+  return g.level == 5 && p.x >= 14 && p.x <= 65 && p.z >= 71 && p.z < 95;
 }
 bool deepWater(V p) {
-  return bath(p) && p.x > 20 && p.x < 38 && p.z > 82 && p.z < 92;
+  return currentPool(p) ||
+         (bath(p) && p.x > 20 && p.x < 38 && p.z > 82 && p.z < 92);
 }
 bool shallows(V p) {
   return g.level == 5 && p.x > 18.4f && p.x < 25.6f && p.z > 100.4f &&
@@ -22,8 +24,19 @@ float deckHeight(V p) {
   return 14;
 }
 bool bathValid(V p) {
-  if (p.x < 14.45f || p.x > 40.55f || p.z < 71.45f)
+  if (p.x < 14.45f || p.x > 64.55f || p.z < 71.45f)
     return false;
+  if (abs(p.x - 41) < .36f && (p.z < 85.3f || p.z > 90.7f))
+    return false;
+  if (p.x > 41) {
+    if (hypot(p.x - 53, abs(p.z - 83) - 2.54f) < 1 || radiusAt(p) < .37f)
+      return false;
+    if (hypot(abs(p.x - 53) - 10, abs(p.z - 83) - 10) < 1)
+      return false;
+    if (p.z < 74.14f &&
+        ((p.x > 45.68f && p.x < 48.7f) || (p.x > 59.68f && p.x < 62.7f)))
+      return false;
+  }
   if (p.z > 94.55f && (p.x < 16 || p.x > 26))
     return false;
   if (p.x > 18.7f && p.x < 19.3f && p.z > 76 && p.z < 83.8f)
@@ -33,6 +46,8 @@ bool bathValid(V p) {
   return p.y + .22f >= deckHeight(p);
 }
 V chutePath(int lane, float t) {
+  if (lane == 2)
+    return {28 + .97f * sin(3 * pi * t), 18 - 4.36f * t * (2 - t), 76 + 14 * t};
   float x = lane ? 32 : 24;
   return {x + (lane ? 2.35f * sin(2 * pi * t) : 1.4f * sin(pi * t)),
           18 - 4.18f * t * t, 76 + 11 * t};
@@ -40,7 +55,7 @@ V chutePath(int lane, float t) {
 int startLane() {
   if (!bath(g.p) || g.p.y < 17.9f || g.p.z < 74 || g.p.z >= 76)
     return -1;
-  for (int j = 0; j < 2; j++)
+  for (int j = 0; j < 3; j++)
     if (abs(g.p.x - chutePath(j, 0).x) < 1.2f)
       return j;
   return -1;
@@ -65,8 +80,12 @@ void aquaticHall() {
   floor(14, 92, 27, 3);
   poolSurface(20, 82, 18, 10);
   quad({14, 24, 71}, X * 27, Z * 24, 197, .85, 12);
-  for (float x : {14.f, 41.f})
-    quad({x, 14, 71}, Z * 24, Y * 10, 198, .82, 3);
+  quad({14, 14, 71}, Z * 24, Y * 10, 198, .82, 3);
+  quad({41, 14, 71}, Z * 14, Y * 10, 198, .82, 3);
+  quad({41, 14, 91}, Z * 4, Y * 10, 198, .82, 3);
+  quad({41, 18, 85}, Z * 6, Y * 6, 198, .82, 3);
+  quad({40.96, 18.1, 91}, Z * -6, Y * 3, 204, 1.3);
+  conservatory();
   quad({14, 14, 71}, X * 27, Y * 10, 199, 1, 3);
   quad({14, 22, 95}, X * 27, Y * 2, 199, 1, 3);
   quad({32, 18.6, 71.06}, X * (-7), Y * 4.6, 204, 1.22);
@@ -87,11 +106,21 @@ void aquaticHall() {
   for (float x : {19.f, 27.f, 36.f}) {
     pipe({x, 18, 75.9f}, {x, 19.1f, 75.9f}, .056, 4);
   }
-  for (auto r : {pair<float, float>{19, 23}, {25, 31}, {33, 37}})
+  for (auto r : {pair<float, float>{19, 23}, {25, 27}, {29, 31}, {33, 37}})
     pipe({r.first, 19.1f, 75.9f}, {r.second, 19.1f, 75.9f}, .065, 4);
-  for (int lane : {0, 1}) {
+  for (int lane : {0, 1, 2}) {
     for (int i = 0; i < 36; i++) {
       V a = chutePath(lane, i / 36.f), b = chutePath(lane, (i + 1) / 36.f);
+      if (lane == 2 && i < 18) {
+        for (int k = 0; k < 10; k++) {
+          auto rim = [](int n) {
+            return V{1.14f * cos(pi * n / 10), .84f + 1.24f * sin(pi * n / 10),
+                     0};
+          };
+          quad(a + rim(k), rim(k + 1) - rim(k), b - a, i % 6 ? 203 : 94,
+               i % 6 ? 1.22f : 1.9f);
+        }
+      }
       if (i % 10 == 4)
         pipe({a.x, 12, a.z}, a - Y * .04f, .115, 4);
       quad(a - X * .86f, X * 1.72f, b - a, 153, 1.12);

@@ -28,6 +28,24 @@ void habitat() {
     if (a.h && !(g.level == 5 && (i == 3 || i == 4)))
       trusses(a, b, i);
     for (int side : {-1, 1}) {
+      if (g.level == 5 && i == 3 && side < 0) {
+        quad(l, Z * 24, Y * 4, 199, 1, 2);
+        quad(l + Y * 4, Z * 17.7f, Y * 5, 199, 1, 2);
+        quad(l + Y * 4 + Z * 20.9f, Z * 3.1f, Y * 5, 199, 1, 2);
+        quad(l + Y * 7.1f + Z * 17.7f, Z * 3.2f, Y * 1.9f, 199, 1, 2);
+        continue;
+      }
+      if (g.level == 4 && i == 4 && side < 0) {
+        for (auto seg :
+             {pair<float, float>{85, 86.3f}, {89.7f, 99.3f}, {102.7f, 104}})
+          quad({-16, -10, seg.first}, Z * (seg.second - seg.first), Y * 5, 122,
+               1.2, 2);
+        for (float z : {88.f, 101.f}) {
+          box({-16.12f, -6.75f, z - 1.7f}, {.24f, 1.75f, 3.4f}, 7);
+          quad({-15.97f, -6.68f, z - 1.59f}, Z * 3.18f, Y * 1.56f, 168, 1.4);
+        }
+        continue;
+      }
       if (g.level == 5 && i == 4 && side > 0)
         continue;
       V p = side < 0 ? l : r, q = side < 0 ? L : R;
