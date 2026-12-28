@@ -99,7 +99,7 @@ struct MetalDevice : Device {
     enc->setFragmentBuffer(constants.get(), 0, 1);
     enc->setFragmentBuffer(mask.get(), 0, 2);
     enc->setFragmentTexture(sheet.get(), 0);
-    enc->drawPrimitives(MTL::PrimitiveTypeTriangle, 0, f.vertices.size());
+    enc->drawPrimitives(MTL::PrimitiveTypeTriangle, NS::UInteger(0), f.vertices.size());
     return true;
   }
 };
