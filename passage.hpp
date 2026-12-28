@@ -96,14 +96,16 @@ void chamber(V p, float rear, float front, float width, bool arrival) {
     V base = p + Z * (6 * i);
     float h = i ? front : rear;
     id = i == arrival ? 70 + i : 0;
-    quad(base - X * 1.9 + Y * h, X * 3.8, Y * 3.3, 54, 1.2);
+    box(base - X * 1.9f + Y * h - Z * .09f, {3.8, 3.3, .18}, 54, 1.2);
     quad(base - X * 1.9 + Y * h + Z * (i ? -.02f : .02f), X * 3.8, Y * .16, 6,
          1, .7);
     id = 0;
     if (i == arrival) {
       for (int s : {-1, 1})
-        quad(base + X * (s * 1.9f), X * (s * (width - 1.9f)), Y * 5, 7, 1, 2);
-      quad(base - X * 1.9 + Y * 3.3, X * 3.8, Y * 1.7, 4);
+        if (width > 1.9f)
+          box(base + X * (s > 0 ? 1.9f : -width) - Z * .18f,
+              {width - 1.9f, 5, .36}, 7, 1, 2);
+      box(base - X * 1.9f + Y * 3.3f - Z * .18f, {3.8, 1.7, .36}, 4);
     }
   }
 }

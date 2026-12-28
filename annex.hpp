@@ -1,5 +1,19 @@
 void annex() {
   auto &r = room();
+  // Wall-mounted sample flasks above a steel rail. Each glass shell breaks
+  // independently.
+  for (int i = 0; i < 6; i++) {
+    V p = local(.78f + i * .56f, .024f, 1.09f);
+    box(p - V{.27, .08, .18}, {.54, .08, .36}, 4);
+    pipe(p, p + Y * .09f, .146, 6);
+    if (g.smashed >> i & 1)
+      continue;
+    id = 820 + i;
+    pipe(p + Y * .09f, p + Y * .56f, .126, 116, 1.4);
+    pipe(p + Y * .56f, p + Y * .62f, .136, 39);
+    pipe(p + Y * .14f, p + Y * .34f, .078, i % 2 ? 94 : 63, 1.6);
+    id = 0;
+  }
   float w = r.depth;
 
   auto wall = [](float x, float a, float b, float h, float top, int mat,
@@ -48,13 +62,35 @@ void annex() {
            1.55f + .32f * sin(clockTime * 9 + t));
     }
   }
-  // Counterweighted lockers hide a records vault in each annex.
+  // Recessed steel door and a continuous lintel with deep jambs.
   wall(w, .125, .375, 2.5, 3.5, 111);
+  V axis = X * room().side;
+  auto slab = [&](V a, V b, float h, float depth, int material) {
+    V d = b - a, back = axis * depth;
+    quad(a, d, Y * h, material, 1, 2);
+    quad(a + back, d, Y * h, material, .84, 2);
+    for (V edge : {a, b})
+      quad(edge, back, Y * h, 4);
+    for (float y : {0.f, h})
+      quad(a + Y * y, d, back, 6, 1, 1);
+  };
+  for (float t : {.08f, .73f}) {
+    slab(local(0, t, 2.45), local(0, t + .19f, 2.45), 1.05, .34, 111);
+    for (float u : {t, t + .19f})
+      quad(local(0, u), axis * .34, Y * 2.45, 4, 1, 1);
+  }
+  for (float t : {.125f, .375f})
+    quad(local(w - .2f, t), axis * .56, Y * 2.5, 4, 1, 1);
+  quad(local(w - .2, .125, 2.5), local(w, .375) - local(w, .125), axis * .56,
+       6);
   id = 72;
-  for (int i = 0; i < 4; i++) {
-    float t = .125f + i * .0625f;
-    wall(w - .08, t, t + .0625f, g.panelHeight, 2.5f + g.panelHeight,
-         i == 2 ? 101 : 100, 1.3);
+  if (g.panelHeight < 2.5f) {
+    V a = local(w - .14, .125, g.panelHeight),
+      b = local(w - .14, .375, g.panelHeight);
+    slab(a, b, 2.5f - g.panelHeight, .22, 22);
+    if (g.panelHeight < .6f)
+      pipe(a + (b - a) * .15 + Y * 1.77 - axis * .04,
+           b - (b - a) * .15 + Y * 1.77 - axis * .04, .045, 94, 2);
   }
   id = 0;
   float farEnd = bypass() ? .875f : .375f;
@@ -67,7 +103,9 @@ void annex() {
   if (bypass()) {
     wall(w, .625, .875, 2.5, 3.5, 111);
     id = 73;
-    wall(w, .625, .875, g.returnDoor, 2.5f + g.returnDoor, 22);
+    if (g.returnDoor < 2.5f)
+      slab(local(w, .625, g.returnDoor), local(w, .875, g.returnDoor),
+           2.5f - g.returnDoor, .24, 22);
     id = 0;
     wall(w + 3.95, .58, .82, .4, 2.65, 104, 1.3);
     for (float t : {.42f, .64f, .8f}) {

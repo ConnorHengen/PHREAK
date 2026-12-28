@@ -226,6 +226,14 @@ struct State {
     bool ready = false;
   } units[4]{};
   Outfit outfit;
+  unsigned opened = 0, smashed = 0, ammoDrops = 0;
+  float hatches[2]{};
+  struct Cave {
+    bool active = false, cleared = false;
+    int phase = 0, hp = 140;
+    float retreat = 0, beat = 0, flash = 0;
+    V anchor{}, beast{}, from{};
+  } cave;
 } g;
 struct Visits {
   unsigned mask = 0;
@@ -297,7 +305,24 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 234 && t < 250) {
+      if (t >= 250 && t <= 253) {
+        // Tiled, streaked guard hairs, dark skin, packed snow and blue ice.
+        int a = int((u - floor(u)) * 128), b = int((v - floor(v)) * 128);
+        int grain = int((unsigned(a + b * 128) * 2654435761u) >> 28);
+        if (t < 252) {
+          int tuft = ((a + b / 12) * 73 % 47) - 23;
+          int f = grain + tuft - b / 6;
+          color = t == 250 ? rgb(217 + f, 227 + f, 241 + f)
+                           : rgb(44 + f, 53 + f, 72 + f);
+        } else {
+          int k = arctic[(b / 2) * 256 + a / 2] & 255;
+          float seam =
+              abs(sin(u * 13 + sin(v * 4 + u * 2) + .75f * sin(11 * v + u)));
+          int glow = grain + k / 4 + (t == 253 && seam < .035f ? 16 : 0);
+          color = t == 252 ? rgb(116 + glow, 149 + glow, 181 + glow)
+                           : rgb(9 + glow, 54 + glow, 104 + glow);
+        }
+      } else if (t >= 234 && t < 250) {
         int tile = t - 234;
         color = fabric[(tile / 4 * 64 + int(63 * (v - floor(v)))) * 256 +
                        tile % 4 * 64 + int(63 * (u - floor(u)))];
@@ -343,13 +368,25 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
         int gy = clamp(128 + int(v * 127) - hit.y, 0, 255);
         color = fractureMap[gy * 256 + gx];
       } else if (t == 153) {
-        float wave = sin(7 * u + 4 * v + clockTime * 2.8f) *
-                     sin(8 * v - 3 * u + clockTime * 1.7f);
-        float caustic = pow(max(0.f, 1 - abs(wave) * 3), 5.f);
-        float shimmer = sin(19 * v + 5 * u - clockTime * 5 + wave * 2);
-        color = rgb(18 + caustic * 64 + shimmer * 11,
-                    123 + wave * 23 + caustic * 64 + shimmer * 12,
-                    155 + shimmer * 14 + caustic * 62);
+        // World coordinates keep ripples continuous across slide panels and fan
+        // caps.
+        V point = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
+                         upAxis * ((225 - y) / lens)) *
+                            z;
+        float a = point.x + .43f * point.z, b = point.z + 1.27f * point.y;
+        float wave =
+            sin(a * 3.7f + clockTime * 1.95f + sin(b * 2 + clockTime)) * .58f +
+            sin(b * 5.4f - a * 1.9f - clockTime * 2.56f) * .42f;
+        float streak = 1 - abs(sin(6 * a - 3 * b + wave * 2.5f + clockTime));
+        float shine = streak * streak * streak * streak * streak;
+        float grazing = 1 - abs(norm.dot((point - cam).unit()));
+        float foam = shine * 74 + grazing * grazing * 49 + wave * 18;
+        U under = pixels[index];
+        float pass = depth[index] > 0 ? .38f : .13f;
+        color = rgb(8 + foam + pass * (under >> 16 & 255),
+                    99 + foam + pass * (under >> 8 & 255),
+                    136 + foam + pass * (under & 255));
+        intensity = 1;
       } else if (t == 152) {
         unsigned noise = (unsigned(index) * 2654435761u) ^
                          unsigned(clockTime * 24) * 16777619u;
@@ -544,7 +581,17 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
       normals[index] = norm;
     }
 }
+struct WaterFace {
+  Point a, b, c;
+  float light;
+};
+vector<WaterFace> waterFaces;
+bool resolvingWater = false;
 void tri(Point a, Point b, Point c, int t, float light) {
+  if (t == 153 && !resolvingWater) {
+    waterFaces.push_back({a, b, c, light});
+    return;
+  }
   V n = (b.p - a.p).cross(c.p - a.p).unit();
   if (!viewmodel)
     light *= .65f + .42f * abs(n.dot(V{.36f, .87f, -.32f}));
@@ -611,7 +658,11 @@ void pipe(V a, V b, float r, int t, float light = 1) {
                    .5f + .49f * offset.dot(v) / (r * r)};
     };
     for (V o : {a, b})
-      tri({o, .5, .5}, cap(o, p), cap(o, q), mat >= 112 ? 9 : t, light);
+      tri({o, .5, .5}, cap(o, p), cap(o, q),
+          mat == 153   ? 153
+          : mat >= 112 ? 9
+                       : t,
+          light);
   }
 }
 struct Vertex {
@@ -979,7 +1030,11 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         V p{side * .145f, 1.23f, .46f};
         if (g.grip.mode)
           p = {side * .24f,
-               1.67f + (g.grip.mode == 1 ? .22f * side * sin(g.p.y * 9) : 0.f),
+               1.67f + (g.grip.mode == 1 || g.grip.mode == 4
+                            ? .24f * side * sin(g.p.y * 9)
+                        : g.grip.mode == 3
+                            ? clamp(g.grip.top.y - g.p.y - 1.67f, -.81f, 0.f)
+                            : .07f * side * sin((g.p.x + g.p.z) * 9)),
                .35f};
         else if (g.sip) {
           float sip = clamp(min(2.25f - g.sip, g.sip) * 1.7f, 0.f, 1.f);
@@ -1008,6 +1063,12 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     id = 710;
     alpine::avatar(rig, g.outfit.worn, true);
     V hand = rig[17].point(pivot[17]), axis = Z.pitch(g.look).yaw(g.angle);
+    if (g.grip.mode == 4)
+      for (int k : {9, 17}) {
+        V a = rig[k].point(pivot[k]), b = a + Y * .36f;
+        pipe(a - Y * .085f, b, .023, 39);
+        pipe(b - Z * .07f, b + Z * .19f, .032, 6);
+      }
     if (g.sip)
       packageModel(hand - Y * .038f, g.snack, g.sip < 1.7f ? -.8f : 0,
                    g.sip < 1.7f);
@@ -1198,9 +1259,11 @@ void terminal(V p, bool relay) {
 #include "fixtures.hpp"
 #include "sentry.hpp"
 #include "interceptor.hpp"
+#include "lockers.hpp"
 #include "habitat.hpp"
 #include "steam.hpp"
 #include "lab_draw.hpp"
+#include "hollow.hpp"
 #include "threats.hpp"
 #include "targeting.hpp"
 #include "galleries.hpp"
@@ -1230,7 +1293,7 @@ void world() {
   dispenseModel();
   furnishings();
   drawTape();
-  parcels();
+  cabinets();
   mentor();
   annex();
   if (g.level)
@@ -1422,12 +1485,23 @@ void renderScene() {
   cameraAxis = Z.pitch(pitch).yaw(yaw);
   rightAxis = X.yaw(yaw);
   upAxis = Y.pitch(pitch).yaw(yaw);
-  world();
-  fixtureLight();
-  freightLighting();
+  if (g.cave.active)
+    hollow::draw();
+  else {
+    world();
+    fixtureLight();
+    freightLighting();
+  }
   drawShards();
+  resolvingWater = true;
+  id = 0;
+  for (auto &w : waterFaces)
+    tri(w.a, w.b, w.c, 153, w.light);
+  resolvingWater = false;
+  waterFaces.clear();
   targeting.observe();
-  snowfall();
+  if (!g.cave.active)
+    snowfall();
   vapor();
   particles();
   auto &gun = guns[g.weapon];
@@ -1580,7 +1654,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRO", 4);
+  f.write("PHRP", 4);
   f.write((char *)&g, sizeof g);
   f.write((char *)&visits.mask, sizeof visits.mask);
   for (int i = 0; i < 10; ++i)
@@ -1621,19 +1695,20 @@ void restore() {
     return true;
   };
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRO" || string(header, 4) == "PHRN" ||
-       string(header, 4) == "PHRM" || string(header, 4) == "PHRL" ||
-       string(header, 4) == "PHRK" || string(header, 4) == "PHRJ" ||
-       string(header, 4) == "PHRI" || string(header, 4) == "PHRH" ||
-       string(header, 4) == "PHRG" || string(header, 4) == "PHRF" ||
-       string(header, 4) == "PHRE" || string(header, 4) == "PHRD" ||
-       string(header, 4) == "PHRC" || string(header, 4) == "PHRB" ||
-       string(header, 4) == "PHRA" || string(header, 4) == "PHR9" ||
-       string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
-       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
-       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
-       string(header, 4) == "PHR2") &&
-      readState(header[3] == '2'   ? offsetof(State, open)
+      (string(header, 4) == "PHRP" || string(header, 4) == "PHRO" ||
+       string(header, 4) == "PHRN" || string(header, 4) == "PHRM" ||
+       string(header, 4) == "PHRL" || string(header, 4) == "PHRK" ||
+       string(header, 4) == "PHRJ" || string(header, 4) == "PHRI" ||
+       string(header, 4) == "PHRH" || string(header, 4) == "PHRG" ||
+       string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
+       string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
+       string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
+       string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
+       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
+       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
+       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
+      readState(header[3] == 'O'   ? offsetof(State, opened)
+                : header[3] == '2' ? offsetof(State, open)
                 : header[3] == '3' ? offsetof(State, weapon)
                 : header[3] == '4' ? offsetof(State, level)
                 : header[3] == '5' ? offsetof(State, bodies)
@@ -1676,7 +1751,8 @@ void restore() {
       if (!f.read((char *)&restored.mask, sizeof restored.mask) ||
           restored.mask >= 1024)
         return;
-      size_t span = header[3] == 'M'   ? offsetof(State, units)
+      size_t span = header[3] == 'O'   ? offsetof(State, opened)
+                    : header[3] == 'M' ? offsetof(State, units)
                     : header[3] == 'N' ? offsetof(State, outfit)
                                        : sizeof g;
       for (auto &room : restored.rooms)
@@ -1811,6 +1887,44 @@ void fire() {
 float ground(V);
 #include "lab_actions.hpp"
 void impact(Hit hit, int overrideDamage) {
+  if (g.cave.active) {
+    auto &c = g.cave;
+    if (hit.target != 803 || c.retreat > 0 || c.cleared ||
+        hollow::shelf(g.p.z) != c.phase)
+      return;
+    c.hp -= overrideDamage ? overrideDamage : guns[g.weapon].damage;
+    c.flash = .11f;
+    spray(hit.p, (hit.p - cam).unit(), 12, 2, false);
+    if (c.hp <= 0) {
+      targeting = {};
+      c.beat = 0;
+      projectiles[18] = {};
+      if (c.phase == 3) {
+        c.cleared = true;
+        c.hp = 0;
+        saveGame();
+        announce("BLACK ICE   /   EXIT UNSEALED");
+      } else {
+        c.from = c.beast;
+        ++c.phase;
+        c.retreat = 4;
+        c.hp = 140;
+        g.reserve += guns[g.weapon].capacity;
+        announce("FOLLOW THE YETI   /   USE AXES AT ICE WALL");
+      }
+    }
+    return;
+  }
+  if (hit.target >= 820 && hit.target < 826) {
+    unsigned mask = 1u << (hit.target - 820);
+    if (!(g.smashed & mask)) {
+      g.smashed |= mask;
+      fixtureBurst(hit.p, hit.n, false);
+      waterSound(5);
+      g.alarm = 2;
+    }
+    return;
+  }
   if (hit.target >= 800 && hit.target < 804) {
     int slot = hit.target - 800;
     auto e = encounter(slot);
@@ -1828,6 +1942,14 @@ void impact(Hit hit, int overrideDamage) {
       if (targeting.selected == Targeting::extra + slot)
         targeting.selected = -1;
       announce(string(e->name) + "   /   CLEAR");
+      if (e->speed > 0 && !aquatic(e->frame) && e->frame != Beast &&
+          ((g.level * 5 + slot * 7 + int(s.phase)) % 3 != 0)) {
+        if (!s.ready) {
+          s.base = originOf(*e);
+          s.ready = true;
+        }
+        g.ammoDrops |= 1u << slot;
+      }
       ++g.credits;
     }
     return;
@@ -2086,6 +2208,8 @@ float obstacleTop(V p) {
   return top;
 }
 float ground(V p) {
+  if (g.cave.active)
+    return hollow::rise * hollow::shelf(p.z);
   float hDeck = raisedFloor(p);
   if (hDeck > -50 && p.y >= hDeck - .21f)
     return hDeck;
@@ -2115,6 +2239,8 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if (g.cave.active)
+    return hollow::walk(p);
   if (slabBlocks(p))
     return false;
   if (customs(p))
@@ -2184,6 +2310,8 @@ bool valid(V p) {
 }
 #include "traversal.hpp"
 string prompt() {
+  if (g.grip.mode == 4)
+    return "MOVE UP   /   ICE AXES";
   if (g.grip.mode == 1)
     return "E   /   RELEASE     MOVE TO CLIMB";
   if (g.grip.mode == 2)
@@ -2196,6 +2324,15 @@ string prompt() {
   if (g.ride)
     return "";
   Ladder ladder;
+  int cabinetId = cabinetNear();
+  if (cabinetId >= 0)
+    return (g.opened >> cabinetId & 1) ? "E   /   CLOSE LOCKER"
+           : cabinetId                 ? "E   /   PANTS   BOOTS   PACKS"
+                                       : "E   /   HEADWEAR   JACKETS";
+  if (g.cave.active)
+    return hollow::exitNear() ? "E   /   LEAVE BLACK ICE"
+           : iceWall()        ? "E   /   PLANT ICE AXES"
+                              : "";
   if (upPanel())
     return "E   /   LIFT UP";
   if (returnPanel())
@@ -2229,7 +2366,7 @@ string prompt() {
                                   "   LEFT " + to_string(remainingStock())
                             : "SOLD OUT";
   if (lockerNear())
-    return "E   /   SEARCH LOCKERS";
+    return "E   /   OPEN GEAR VAULT";
   if (cacheNear())
     return "E   /   READ FIELD LOG";
   if (g.transit == 6 && (g.p - goal()).len() < 2.4f)
@@ -2368,8 +2505,9 @@ void walkAxis(V d) {
     return;
   }
   // Catch the last few centimetres only on a rising jump into a usable top.
-  float h = max(obstacleTop(q), raisedFloor(q));
-  tryLedge(d, h);
+  float h = g.cave.active ? ground(q) : max(obstacleTop(q), raisedFloor(q));
+  if (!g.cave.active || hollow::shelf(q.z) <= g.cave.phase)
+    tryLedge(d, h);
   if (g.vy > 0 && h > q.y && h - q.y < .35f && d.dot(d) > 0) {
     q.y = h;
     if (valid(q)) {
@@ -2385,17 +2523,19 @@ void incoming(V source) {
   hurt = 1;
 }
 #include "unit_ai.hpp"
+#include "hollow_ai.hpp"
 void update(float dt) {
   alpine::tick(dt);
-  for (int j = 0; j < (g.level ? 2 : 3); j++) {
-    if (collected(j) || (j == 1 && g.panelHeight < 2.2f) ||
-        (cacheLocation(j) - g.p).len() > .93f)
-      continue;
-    for (int row = firstSlot(j); row < endSlot(j); row++)
-      g.outfit.owned[row] |= 1u << rewardIndex(j);
-    announce("GEAR   /   " + string(garment[firstSlot(j)][rewardIndex(j)]) +
-             "   +" + to_string(endSlot(j) - firstSlot(j) - 1));
-  }
+  for (int i = 0; i < 4; i++)
+    if ((g.ammoDrops >> i & 1) && (g.p - g.units[i].base).len() < 1.36f) {
+      g.ammoDrops &= ~(1u << i);
+      g.reserve += guns[g.weapon].capacity;
+      sound(632, .132, .24);
+      announce("SALVAGE   /   " + string(guns[g.weapon].name) + " AMMO");
+    }
+  for (int j : {0, 1})
+    g.hatches[j] +=
+        clamp(float(g.opened >> j & 1) - g.hatches[j], -dt * 3, dt * 3);
   slideRest = max(0.f, slideRest - dt);
   newsTime = max(0.f, newsTime - dt);
   if (slideLeft > 0) {
@@ -2511,7 +2651,10 @@ void update(float dt) {
         }
       }
     }
-  unitTick(dt);
+  if (g.cave.active)
+    beastTick(dt);
+  else
+    unitTick(dt);
   if (g.hp <= 0)
     return;
   for (auto &p : projectiles)
@@ -2743,135 +2886,143 @@ void update(float dt) {
       handTime = .36f;
       g.loot |= 1 << i;
     }
-  V oldFeet[4];
-  for (int i = 0; i < 4; i++)
-    oldFeet[i] = g.guards[i].p;
-  for (auto &e : g.guards) {
-    auto &inj = g.injury[&e - g.guards];
-    inj.flinch = max(0.f, inj.flinch - 5 * dt);
-    if (e.hp <= 0) {
-      int slot = int(&e - g.guards);
-      if (g.finish[slot].duration)
-        finishTick(slot, dt);
-      else if (g.bodies[slot].active)
-        stepBody(slot, dt);
-      else
-        e.fall = min(1.f, e.fall + dt * 2.7f);
-      continue;
-    }
-    int kind = role(&e - g.guards);
-    int slot = int(&e - g.guards);
-    if (kind == 2) {
-      V approach = g.p - e.p;
-      faceToward(
-          slot,
-          approach.len() < 3.25f || g.fear > .1f ? heading(approach) : 0.f, dt);
-      e.phase = 0;
-      continue;
-    }
-    V d = g.p - e.p;
-    if (hiddenFrom(e.p))
-      continue;
-    if (g.level) {
-      if (!aware(slot, dt))
+  if (!g.cave.active) {
+    V oldFeet[4];
+    for (int i = 0; i < 4; i++)
+      oldFeet[i] = g.guards[i].p;
+    for (auto &e : g.guards) {
+      auto &inj = g.injury[&e - g.guards];
+      inj.flinch = max(0.f, inj.flinch - 5 * dt);
+      if (e.hp <= 0) {
+        int slot = int(&e - g.guards);
+        if (g.finish[slot].duration)
+          finishTick(slot, dt);
+        else if (g.bodies[slot].active)
+          stepBody(slot, dt);
+        else
+          e.fall = min(1.f, e.fall + dt * 2.7f);
         continue;
-    } else {
-      if (abs(d.y) > 1.8f || d.len() > (g.alarm > 0 ? 22 : 14) ||
-          !lineClear(e.p, g.p))
-        continue;
-    }
-    bool special = specialist(int(&e - g.guards));
-    bool spitter = special && kind == 1;
-    bool marksman = special && kind == 0;
-    bool rush = rusher(slot) && !inj.limp && d.len() < 6 && d.len() > 1.1f;
-    bool brace = shieldUnit(slot) && !inj.arm;
-    if (rush && e.delay > .82f) {
-      e.delay -= dt;
-      if (e.delay <= .82f)
-        soundAt(e.p, 65, .4, .44, 2.4);
-      continue;
-    }
-    if (kind == 1 && d.len() < 9 && e.phase < .001f)
-      sound(78, .43f, .53f, -d.unit().dot(X.yaw(g.angle)));
-    if (d.len() > (marksman ? 12.f : spitter ? 7.f : kind == 1 ? 1.1f : 3.f)) {
-      V pursuit = V{d.x, 0, d.z}.unit();
-      // Healthy hunters arc around a target before closing for a bite.
-      if (!rush && g.level && kind == 1 && !spitter && !inj.limp &&
-          d.len() > 3 && d.len() < 9) {
-        V flank = pursuit.yaw(slot % 2 ? .58f : -.58f);
-        V probe = e.p + flank * .45f;
-        if (valid(probe) && abs(ground(probe) - e.p.y) < .16f)
-          pursuit = flank;
       }
-      V q = e.p + pursuit * (dt * (rush        ? 6.35f
+      int kind = role(&e - g.guards);
+      int slot = int(&e - g.guards);
+      if (kind == 2) {
+        V approach = g.p - e.p;
+        faceToward(slot,
+                   approach.len() < 3.25f || g.fear > .1f ? heading(approach)
+                                                          : 0.f,
+                   dt);
+        e.phase = 0;
+        continue;
+      }
+      V d = g.p - e.p;
+      if (hiddenFrom(e.p))
+        continue;
+      if (g.level) {
+        if (!aware(slot, dt))
+          continue;
+      } else {
+        if (abs(d.y) > 1.8f || d.len() > (g.alarm > 0 ? 22 : 14) ||
+            !lineClear(e.p, g.p))
+          continue;
+      }
+      bool special = specialist(int(&e - g.guards));
+      bool spitter = special && kind == 1;
+      bool marksman = special && kind == 0;
+      bool rush = rusher(slot) && !inj.limp && d.len() < 6 && d.len() > 1.1f;
+      bool brace = shieldUnit(slot) && !inj.arm;
+      if (rush && e.delay > .82f) {
+        e.delay -= dt;
+        if (e.delay <= .82f)
+          soundAt(e.p, 65, .4, .44, 2.4);
+        continue;
+      }
+      if (kind == 1 && d.len() < 9 && e.phase < .001f)
+        sound(78, .43f, .53f, -d.unit().dot(X.yaw(g.angle)));
+      if (d.len() > (marksman    ? 12.f
+                     : spitter   ? 7.f
+                     : kind == 1 ? 1.1f
+                                 : 3.f)) {
+        V pursuit = V{d.x, 0, d.z}.unit();
+        // Healthy hunters arc around a target before closing for a bite.
+        if (!rush && g.level && kind == 1 && !spitter && !inj.limp &&
+            d.len() > 3 && d.len() < 9) {
+          V flank = pursuit.yaw(slot % 2 ? .58f : -.58f);
+          V probe = e.p + flank * .45f;
+          if (valid(probe) && abs(ground(probe) - e.p.y) < .16f)
+            pursuit = flank;
+        }
+        V q =
+            e.p + pursuit * (dt * (rush        ? 6.35f
                                    : brace     ? .82f
                                    : inj.limp  ? .55f
                                    : kind == 1 ? (g.level == 2 && used() ? 1.1f
                                                   : d.len() < 4          ? 3.8f
                                                                          : 2.5f)
                                                : 1.3f));
-      if (valid(q) && abs(ground(q) - e.p.y) < .08f) {
-        e.p = q;
-        e.p.y = ground(q);
-        e.phase += dt * (kind == 1 ? 10 : 6);
+        if (valid(q) && abs(ground(q) - e.p.y) < .08f) {
+          e.p = q;
+          e.p.y = ground(q);
+          e.phase += dt * (kind == 1 ? 10 : 6);
+        }
       }
-    }
-    if (g.level && kind == 0 && !brace && !marksman && !inj.limp &&
-        d.len() <= 3 && e.delay > .55f) {
-      V side = V{d.z, 0, -d.x}.unit() * (slot % 2 ? 1.f : -1.f);
-      V next = e.p + side * (dt * 1.45f);
-      if (valid(next) && abs(ground(next) - e.p.y) < .11f) {
-        e.p = next;
-        e.p.y = ground(next);
-        e.phase += dt * 6;
+      if (g.level && kind == 0 && !brace && !marksman && !inj.limp &&
+          d.len() <= 3 && e.delay > .55f) {
+        V side = V{d.z, 0, -d.x}.unit() * (slot % 2 ? 1.f : -1.f);
+        V next = e.p + side * (dt * 1.45f);
+        if (valid(next) && abs(ground(next) - e.p.y) < .11f) {
+          e.p = next;
+          e.p.y = ground(next);
+          e.phase += dt * 6;
+        }
       }
-    }
-    if (g.level && marksman && !inj.limp && d.len() < 5 && e.delay > .65f) {
-      V retreat = e.p - V{d.x, 0, d.z}.unit() * (dt * 1.2f);
-      if (valid(retreat) && abs(ground(retreat) - e.p.y) < .08f) {
-        e.p = retreat;
-        e.p.y = ground(retreat);
-        e.phase += dt * 6;
+      if (g.level && marksman && !inj.limp && d.len() < 5 && e.delay > .65f) {
+        V retreat = e.p - V{d.x, 0, d.z}.unit() * (dt * 1.2f);
+        if (valid(retreat) && abs(ground(retreat) - e.p.y) < .08f) {
+          e.p = retreat;
+          e.p.y = ground(retreat);
+          e.phase += dt * 6;
+        }
       }
-    }
-    if (brace && d.len() > 3.3f)
-      continue;
-    if (kind == 1 && d.len() > (spitter ? 9.f : 1.65f))
-      continue;
-    if (kind == 0 && e.delay > .42f && e.delay - dt <= .42f) {
-      soundAt(e.p + Y * 1.4f, marksman ? 1660 : 802, .18, .18, 3.1);
-    }
-    if ((e.delay -= dt) <= 0) {
-      e.delay = special                     ? 3.2f
-                : inj.arm                   ? 2.8f
-                : kind == 0 && g.level == 5 ? 1.24f
-                                            : 1.7f;
-      if (spitter) {
-        auto origin = e.p + Y * 1.56f;
-        projectiles[&e - g.guards] = {
-            origin, (g.p + Y * 1.23f - origin).unit() * 7.f, 1.52f, 0xffbaff18};
-        soundAt(origin, 314, .44, .77);
+      if (brace && d.len() > 3.3f)
         continue;
-      }
-      if (kind == 0 && slideLeft > .07f && slideLeft < .4f) {
-        sound(1140, .22, .64, slot % 2 ? .86f : -.86f);
+      if (kind == 1 && d.len() > (spitter ? 9.f : 1.65f))
         continue;
+      if (kind == 0 && e.delay > .42f && e.delay - dt <= .42f) {
+        soundAt(e.p + Y * 1.4f, marksman ? 1660 : 802, .18, .18, 3.1);
       }
-      incoming(e.p);
-      pad.pulse(3);
-      g.hp -= marksman ? 17 : kind == 1 ? 14 : 6;
-      sound(110, .18, .66, -d.unit().dot(X.yaw(g.angle)) * .8f);
-      if (g.hp <= 0) {
-        session = false;
-        menu(4);
-        return;
+      if ((e.delay -= dt) <= 0) {
+        e.delay = special                     ? 3.2f
+                  : inj.arm                   ? 2.8f
+                  : kind == 0 && g.level == 5 ? 1.24f
+                                              : 1.7f;
+        if (spitter) {
+          auto origin = e.p + Y * 1.56f;
+          projectiles[&e - g.guards] = {origin,
+                                        (g.p + Y * 1.23f - origin).unit() * 7.f,
+                                        1.52f, 0xffbaff18};
+          soundAt(origin, 314, .44, .77);
+          continue;
+        }
+        if (kind == 0 && slideLeft > .07f && slideLeft < .4f) {
+          sound(1140, .22, .64, slot % 2 ? .86f : -.86f);
+          continue;
+        }
+        incoming(e.p);
+        pad.pulse(3);
+        g.hp -= marksman ? 17 : kind == 1 ? 14 : 6;
+        sound(110, .18, .66, -d.unit().dot(X.yaw(g.angle)) * .8f);
+        if (g.hp <= 0) {
+          session = false;
+          menu(4);
+          return;
+        }
       }
     }
+    for (int i = 0; i < 4; i++)
+      guardMotion[i] = (g.guards[i].p - oldFeet[i]).len() > .0001f
+                           ? .07f
+                           : max(0.f, guardMotion[i] - dt);
   }
-  for (int i = 0; i < 4; i++)
-    guardMotion[i] = (g.guards[i].p - oldFeet[i]).len() > .0001f
-                         ? .07f
-                         : max(0.f, guardMotion[i] - dt);
   if (reloadTime > 0 && (reloadTime -= dt) <= 0) {
     int count = min(guns[g.weapon].capacity - g.ammo, g.reserve);
     g.reserve -= count;
@@ -3106,7 +3257,18 @@ void overlay() {
                 compass[(face + i + 80) % 8 < 0 ? ((face + i) % 8 + 8) % 8
                                                 : (face + i + 80) % 8],
                 15, i ? cream : amber);
-    if (g.level && !cut && !(jamming() && g.p.z > 81)) {
+    if (!g.cave.active && !g.secret && inRoom(g.p)) {
+      V d = local(room().depth, .25f) - g.p;
+      label(252, 91, "GEAR VAULT   /   " + to_string(int(d.len())) + " M", 1.6f,
+            amber);
+    }
+    if (g.cave.active) {
+      label(302, 58,
+            "BLACK ICE  /  YETI " + to_string(g.cave.phase + 1) + " OF 4", 1.5,
+            cream);
+      rect(303, 76, 192, 5, 0xff17112b);
+      rect(303, 76, 192 * g.cave.hp / 140, 5, amber);
+    } else if (g.level && !cut && !(jamming() && g.p.z > 81)) {
       V delta = (needsPanel()     ? devicePos()
                  : g.transit == 1 ? threshold()
                                   : goal()) -
@@ -3165,7 +3327,11 @@ void overlay() {
                            "04   /   TRANSMIT FROM ROOF"};
     ice::glass(498, 12, 284, 41);
     ice::type(510, 25,
-              g.transit == 1   ? "BOARD AIRLOCK BEYOND TERMINAL"
+              g.cave.active    ? (g.cave.cleared ? "REACH THE UPPER EXIT"
+                                  : g.cave.phase > hollow::shelf(g.p.z)
+                                      ? "FOLLOW   /   CLIMB THE ICE"
+                                      : "DODGE ICE   /   JUMP THE SLAM")
+              : g.transit == 1 ? "BOARD AIRLOCK BEYOND TERMINAL"
               : g.transit == 2 ? "PRESSURE CYCLE"
               : g.transit == 6 ? "EVAC READY   /   RETURN TO TERMINAL"
               : g.transit == 5 ? "AWAIT RESCUE"
@@ -3804,6 +3970,35 @@ int main(int argc, char **argv) {
 
       for (int i = 0; i < 225; i++)
         transferTick(.01f);
+      if (level == 8 && g.cave.active) {
+
+        scene();
+        overlay();
+        record("black-ice.png");
+        if (!targeting.seen[Targeting::extra + 3])
+          return false;
+        for (int n = 0; n < 4; n++) {
+          impact({803, 250, g.cave.beast + Y, Z}, 160);
+          if (n == 3)
+            break;
+          for (int j = 0; j < 410; j++)
+            beastTick(.01f);
+          g.p = {100, n * hollow::rise, 14.f * (n + 1) - .66f};
+          g.vy = 0;
+          if (!iceWall())
+            return false;
+          action();
+          for (int j = 0; j < 180 && g.grip.mode; j++)
+            gripTick(1, .01f);
+          if (g.grip.mode || hollow::shelf(g.p.z) != n + 1)
+            return false;
+        }
+        g.p = {100, hollow::rise * 3, 54};
+        if (!hollow::exitNear())
+          return false;
+        action();
+        transferTick(.01f);
+      }
       if (g.level != following(level) || abs(g.p.z + 3) > .01 ||
           abs(g.p.x - .4f) > .01 || g.transit != 3)
         return false;
@@ -4678,6 +4873,7 @@ int main(int argc, char **argv) {
       return 90;
     g.level = 1;
     g.angle = 0;
+    targeting = {}; // The visibility buffer belongs to the previous district.
     targeting.seen[0] = true;
     for (int i = 1; i < 4; i++)
       g.guards[i].hp = 0;
@@ -4755,11 +4951,40 @@ int main(int argc, char **argv) {
       for (float x = w - 1; x < w + 2.45f; x += .1f)
         if (!valid(local(x, .25f)))
           return 132;
+      for (int j : {0, 1}) {
+        g.p = local(w + 1.24f, j ? .32f : .18f);
+        g.angle = j ? 0 : pi;
+        if (!l && !j) {
+          g.p = local(w + 1.24f, .25f);
+          g.look = -.18f;
+          scene();
+          overlay();
+          record("locker.png");
+          g.p = local(w + 1.24f, .18f);
+        }
+        if (!valid(g.p) || cabinetNear() != j) {
+          fprintf(stderr, "cabinet %d %d\n", l, j);
+          return 155;
+        }
+        action();
+        if (!l && !j) {
+          g.p = local(w + 1.24f, .25f);
+          g.hatches[0] = 1;
+          scene();
+          overlay();
+          record("opened.png");
+        }
+        if (!g.outfit.has(j ? 4 : 1, g.level + 1))
+          return 156;
+        action();
+      }
       g.p = local(w + 2, .25f);
       if (!cacheNear())
         return 133;
       action();
       restore();
+      if (g.opened || !g.outfit.has(0, l + 1) || !g.outfit.has(4, l + 1))
+        return 157;
       if (g.secret != 2 || cacheNear())
         return 134;
       if (bypass()) {

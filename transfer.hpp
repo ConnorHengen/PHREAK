@@ -85,6 +85,26 @@ void transferTick(float dt) {
       prepareSector();
     g.gap -= dt * 2.1f;
     if (g.gap <= -.95f) {
+      if (g.level == 8 && !g.returning && !g.cave.cleared) {
+        g.cave.active = true;
+        g.cave.anchor = g.p;
+        g.cave.beast = hollow::perch(0);
+        g.p = {100, 0, 2};
+        g.angle = g.look = g.vy = 0;
+        g.transit = 0;
+        prepared = false;
+        detachCover();
+        resetManeuver();
+        targeting = {};
+        g.grip = {};
+        for (auto &p : projectiles)
+          p = {};
+        g.hp = max(75, g.hp);
+        g.reserve = max(g.reserve, 3 * guns[g.weapon].capacity);
+        saveGame();
+        announce("BLACK ICE   /   FOUR SHELVES TO THE MAST");
+        return;
+      }
       auto old = g;
       visits.remember();
       V offset = g.returning ? g.p + Z * 6 : g.p - threshold();

@@ -189,6 +189,10 @@ void thermalCue(float old, float now) {
   SDL_UnlockAudioDevice(device);
 }
 float intensityTarget() {
+  if (g.cave.active)
+    return g.cave.cleared                         ? 0.f
+           : g.cave.phase == hollow::shelf(g.p.z) ? 1.f
+                                                  : .28f;
   if (aboard() || inRoom(g.p))
     return 0;
   if (g.alarm > 0 || hurt > .1f || g.fear > .3f)

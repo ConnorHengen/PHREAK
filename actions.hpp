@@ -1,4 +1,30 @@
 void action() {
+  if (g.cave.active) {
+    if (hollow::exitNear()) {
+      g.p = g.cave.anchor;
+      g.cave.active = false;
+      g.transit = 2;
+      g.gap = -.94f;
+      g.vy = g.angle = g.look = 0;
+      prepareSector();
+    } else if (iceWall())
+      plantAxes();
+    return;
+  }
+  int boxId = cabinetNear();
+  if (boxId >= 0) {
+    g.opened ^= 1u << boxId;
+    int n = (g.opened >> boxId & 1) ? claim(boxId) : 0;
+    sound(208, .19, .52);
+    if (n) {
+      saveGame();
+      announce(
+          "GEAR +" + to_string(n) +
+          (boxId ? "   /   PANTS BOOTS PACKS" : "   /   HEADWEAR JACKETS"));
+    } else
+      announce(g.opened >> boxId & 1 ? "LOCKER EMPTY" : "LOCKER CLOSED");
+    return;
+  }
   if (upPanel()) {
     g.transit = 2;
     sealSound();
@@ -57,7 +83,7 @@ void action() {
   }
   if (guideNear()) {
     handTime = .37f;
-    announce(!g.level ? "SHAMAN   /   EAST STAIRS. LOOK ABOVE CUSTOMS."
+    announce(!g.level ? "SHAMAN   /   PUMP 3. OPEN BOTH GEAR LOCKERS."
              : g.level == 1
                  ? "SHAMAN   /   HOLD FORWARD AT A LEDGE. JUMP TO CLIMB."
              : g.level == 5
@@ -134,7 +160,7 @@ void action() {
   if (lockerNear()) {
     g.secret = 1;
     sealSound();
-    announce("HIDDEN ACCESS   /   RECORDS");
+    announce("GEAR VAULT   /   CHECK BOTH WALLS");
     return;
   }
   if (cacheNear()) {

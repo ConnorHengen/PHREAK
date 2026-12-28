@@ -109,13 +109,15 @@ void habitat() {
                                                      : 3.12f);
       for (float side : {-1.f, 1.f}) {
         V base = mid + X * (side * gate.r);
-        quad(base, X * (a.x + side * a.r - base.x), Y * high, cladding(i), 1.14,
-             2);
+        float end = a.x + side * a.r;
+        box({min(base.x, end), base.y, base.z - .16f},
+            {abs(end - base.x), high, .32f}, cladding(i), 1.14, 2);
         box(base + V{-.12, 0, -.19}, {.24, height, .38}, 9, 1.3, .86);
         quad(base + V{-.094, .7, -.2}, X * .188, Y * .96, 6, 1.4, .65);
       }
       V top = mid + V{-gate.r, height, 0};
-      quad(top, X * (2 * gate.r), Y * (high - height), plan().ceiling, 1.1, 2);
+      box(top - Z * .16f, {2 * gate.r, high - height, .32f}, plan().ceiling,
+          1.1, 2);
       box(top + V{-.12, -.1, -.2}, {2 * gate.r + .24f, .23, .4}, 4, 1.2, 1);
       box(mid + V{-.72f, height - .09f, -.23f}, {1.44, .086, .46},
           i < 5 ? 94 : 110, 2.25);

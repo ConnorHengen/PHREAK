@@ -49,9 +49,48 @@ void mountLadder(Ladder l) {
   targeting = {};
   sound(194, .12, .26);
 }
+bool iceWall() {
+  if (!g.cave.active || g.grip.mode)
+    return false;
+  int n = hollow::shelf(g.p.z) + 1;
+  return n <= g.cave.phase && 14 * n - g.p.z < 1.22f && abs(g.vy) < .01f &&
+         abs(g.p.x - 100) < 5;
+}
+void plantAxes() {
+  int n = hollow::shelf(g.p.z) + 1;
+  mountLadder({{g.p.x, (n - 1) * hollow::rise, 14 * n - .41f},
+               {g.p.x, n * hollow::rise, 14 * n + .73f}});
+  g.grip.mode = 4;
+}
 void gripTick(float push, float dt, float side = 0) {
   auto &r = g.grip;
   g.angle = atan2(r.normal.x, r.normal.z);
+  if (r.mode == 4) {
+    float prev = g.p.y;
+    g.p.y = clamp(prev + push * dt * 1.27f, r.base.y, r.top.y - 1.45f);
+    g.p.x = clamp(g.p.x + side * dt, 95.2f, 104.8f);
+    if (int(prev * 3) != int(g.p.y * 3))
+      sound(684, .14, .73);
+    if (g.p.y >= r.top.y - 1.46f || jumpBuffer) {
+      r.top.x = g.p.x;
+      r.base = g.p;
+      r.mode = 3;
+      jumpBuffer = 0;
+    } else if (push < 0 && g.p.y <= r.base.y)
+      releaseGrip();
+    return;
+  }
+  if (r.mode == 5) {
+    float t = min(1.f, r.progress += dt * 2.8f);
+    g.p = r.base + (r.top - r.base) * t + Y * (.32f * sin(pi * t));
+    if (t >= 1) {
+      r.base = g.p;
+      r.top = g.p + r.normal * .67f + Y * 1.65f;
+      r.mode = 2;
+      r.progress = 0;
+    }
+    return;
+  }
   if (r.mode == 1) {
     float old = g.p.y;
     g.p.y += push * dt * 2.25f;
@@ -66,6 +105,23 @@ void gripTick(float push, float dt, float side = 0) {
       releaseGrip();
     }
   } else if (r.mode == 2) {
+    if (jumpBuffer && abs(side) > .52f) {
+      V dir = Y.cross(r.normal) * (side > 0 ? 1.f : -1.f);
+      for (float reach : {2.1f, 1.55f, 1.f}) {
+        V h = r.base + dir * reach, t = r.top + dir * reach;
+        bool clear = valid(t) && abs(ground(t) - t.y) < .06f;
+        for (int i = 1; clear && i <= 10; i++)
+          clear = valid(r.base + dir * (i * .1f * reach));
+        if (clear && ground(h) < h.y + .05f) {
+          r.top = h;
+          r.progress = 0;
+          r.mode = 5;
+          jumpBuffer = 0;
+          sound(135, .18, .42);
+          return;
+        }
+      }
+    }
     if (abs(side) > .13f) {
       V shift = Y.cross(r.normal) * (side * dt * 1.42f);
       V hang = r.base + shift, top = r.top + shift;
@@ -73,6 +129,22 @@ void gripTick(float push, float dt, float side = 0) {
           ground(hang) < hang.y + .05f) {
         g.p = r.base = hang;
         r.top = top;
+      } else {
+        V tangent = Y.cross(r.normal) * (side > 0 ? 1.f : -1.f);
+        for (float dir : {-1.f, 1.f}) {
+          V n = tangent * dir, corner = r.base +
+                                        r.normal * (dir < 0 ? .58f : -.21f) +
+                                        tangent * (dir < 0 ? .37f : -.35f);
+          V landing = corner + n * .67f + Y * 1.65f;
+          if (valid(corner) && valid(landing) &&
+              ground(corner) < corner.y + .05f &&
+              abs(ground(landing) - landing.y) < .06f) {
+            r.normal = n;
+            r.top = landing;
+            r.base = g.p = corner;
+            break;
+          }
+        }
       }
     }
     if (jumpBuffer) {
@@ -92,11 +164,28 @@ void gripTick(float push, float dt, float side = 0) {
     if (t >= 1) {
       g.p = r.top;
       releaseGrip();
+      if (g.cave.active) {
+        g.hp = min(100, g.hp + 18);
+        saveGame();
+      }
       footfall(outside(g.p), false);
     }
   }
 }
 void tryLedge(V d, float h) {
+  if (!g.cave.active && !g.grip.mode && g.vy > 0 && h - g.p.y > .33f &&
+      h - g.p.y < .95f && d.dot(d) > 0 && heldCargo < 0 && !immersed(g.p)) {
+    V n = d.unit(), dest = g.p + n * .64f;
+    dest.y = h;
+    if (n.dot(Z.yaw(g.angle)) > .65f && valid(dest) &&
+        abs(ground(dest) - h) < .05f) {
+      detachCover();
+      g.grip = {3, g.p, dest, n};
+      g.vy = jumpBuffer = 0;
+      targeting = {};
+      return;
+    }
+  }
   if (g.grip.mode || g.vy > 0 || g.vy < -4 || h - g.p.y < 1.36f ||
       h - g.p.y > 1.81f || g.p.y - ground(g.p) < .45f || heldCargo >= 0 ||
       immersed(g.p) || !d.dot(d))

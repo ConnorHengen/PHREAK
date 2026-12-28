@@ -104,6 +104,8 @@ V route(float z, float dx = 0) {
 }
 bool flankValid(V);
 bool outside(V p) {
+  if (g.cave.active)
+    return false;
   if (g.level == 5 && flankValid(p))
     return false;
   if (g.level ? p.z < 0 : p.z > 49)

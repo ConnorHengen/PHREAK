@@ -35,6 +35,16 @@ struct Encounter {
   float speed, range, period;
 };
 constexpr Encounter encounters[] = {
+    {0, 3, Scout, "YARD EYE", -10, -5.4, 2, .76, 32, 1.5, 9, 3.6},
+    {1, 3, Hound, "TRACKER", 42, -1, .54, .89, 56, 2.7, 2, 1.8},
+    {2, 3, Roller, "SAMPLE CART", 16, 2, .56, .85, 42, 1.7, 7, 3},
+    {4, 3, Scout, "INSPECTOR", 29, 1, 2, .79, 42, 1.6, 11, 3},
+    {5, 3, Seeker, "LOST PROPERTY", 59, -1, 1.7, .8, 49, 1.6, 9, 2.8},
+    {6, 3, Hound, "TRACKER", 104, -1, .54, .89, 62, 3, 2, 1.8},
+    {7, 3, Scout, "WARD EYE", 65, 1, 2, .75, 45, 1.6, 11, 3},
+    {9, 3, Hound, "TRACKER", 69, -1, .54, .89, 65, 3, 2, 1.7},
+    {8, 3, Seeker, "BUS WATCH", 114, 1, 2, .89, 58, 1.9, 10, 2.6},
+    {3, 3, Hound, "RIDGE HOUND", 45, 2, .54, .89, 66, 3, 2, 1.75},
     {0, 0, Roller, "BAGGAGE TUG", -7, 20, .55, .92, 58, 1.4, 8, 2.8},
     {1, 0, Scout, "LAMPREY", 13, 1, 2, .73, 38, 1, 11, 3},
     {1, 1, Beast, "RIME APE", 59, 2, .97, 1.25, 112, 2, 2, 1.7},
@@ -77,6 +87,13 @@ V originOf(const Encounter &e) {
     return {e.offset, 0, e.z};
   if (aquatic(e.frame))
     return {e.offset, 13.35f, e.z};
+  if (e.slot == 3)
+    for (float dz : {0.f, 1.5f, -1.5f, 3.f, -3.f})
+      for (float side : {e.offset, -e.offset, 0.f, 2.f, -2.f}) {
+        V p = route(e.z + dz, side);
+        if (valid(p))
+          return p;
+      }
   return route(e.z, e.offset);
 }
 V unitCenter(const Encounter &e) {
@@ -98,6 +115,12 @@ void drawUnits() {
     if (s.damage >= e.hp) {
       if (!aquatic(e.frame)) {
         V p = s.base + Y * .07f;
+        if (g.ammoDrops >> e.slot & 1) {
+          V a = p + Y * (.21f + .046f * sin(clockTime * 4));
+          box(a - V{.19, 0, .12}, {.38, .19, .24}, 4);
+          for (float x : {-.14f, .1f})
+            box(a + X * x - Z * .126f, {.042, .20, .252}, 94, 2);
+        }
         for (int j = 0; j < 5; j++) {
           V axis = X.yaw(j * 2.4f);
           pipe(p + axis * .12f, p + axis * (.36f + .063f * j), .082f,

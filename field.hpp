@@ -207,7 +207,7 @@ void draw() {
       type(494, 334, n == g.outfit.worn[row] ? "EQUIPPED" : "SELECT TO EQUIP",
            13, cyan);
     } else
-      type(454, 319, "SEARCH HIDDEN CACHES", 16);
+      type(454, 319, "SEARCH GEAR VAULTS", 16);
   } else {
     label(84, 110, "ACTIVE LEAD", 2, cyan);
     const char *dock[] = {"OPEN THE FREIGHT SHUTTER", "CONNECT THE FEEDER",

@@ -19,6 +19,9 @@ struct Targeting {
   }
   bool seen[count]{};
   bool hostile(int i) const {
+    if (g.cave.active)
+      return i == extra + 3 && !g.cave.cleared && g.cave.retreat <= 0 &&
+             hollow::shelf(g.p.z) == g.cave.phase;
     if (i < 4)
       return role(i) != 2 && g.guards[i].hp > 0;
     if (i >= extra) {
@@ -31,6 +34,8 @@ struct Targeting {
     return i - 4 < organismCount() && s.age >= 1.1f && s.hp > 0;
   }
   V center(int i) const {
+    if (g.cave.active)
+      return g.cave.beast + Y * 1.61f;
     if (i >= extra) {
       auto e = encounter(i - extra);
       return e ? unitCenter(*e) : V{};

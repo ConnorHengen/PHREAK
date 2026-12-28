@@ -37,7 +37,7 @@ bool load() {
 struct Strand {
   float offset = 0, speed = 0;
   void tick(float force, float dt) {
-    speed += dt * (force - 86 * offset - 11 * speed);
+    speed += dt * (force - 64 * offset - 6.2f * speed);
     offset = clamp(offset + speed * dt, -.89f, .89f);
   }
 };
@@ -46,8 +46,16 @@ float lastTurn;
 void tick(float dt) {
   float turn = clamp(remainder(g.angle - lastTurn, 2 * pi) / dt, -6.f, 6.f);
   lastTurn = g.angle;
-  sway.tick(turn * 8 + sin(stridePose) * 14, dt);
-  trail.tick(clamp(-g.vy * 8, -42.f, 42.f) + (stridePose ? 21.f : 0.f), dt);
+  static V prev{};
+  V velocity = (g.p - prev) * (1 / max(dt, .001f));
+  prev = g.p;
+  if (velocity.len() > 16)
+    velocity = {};
+  V local = velocity.yaw(-g.angle);
+  sway.tick(turn * 9 - local.x * 6 + sin(stridePose) * 31, dt);
+  trail.tick(clamp(-g.vy * 7, -44.f, 44.f) + abs(local.z) * 7 +
+                 (stridePose ? 11 * cos(stridePose * 2) : 0),
+             dt);
 }
 int actorIndex;
 void piece(int i, const Basis *rig, bool actor = false) {
@@ -74,8 +82,8 @@ void avatar(const Basis *rig, const int *worn, bool live) {
   V a = rig[5].point({0, 1.681, -.158});
   for (int j = 0; j < 7; j++) {
     float t = j / 6.f;
-    V d = {live ? sway.offset * t : 0.f, -.34f - t,
-           -.96f + t * .76f - (live ? trail.offset * t : 0)};
+    V d = {live ? sway.offset * t * 1.82f : 0.f, -.34f - t,
+           -.96f + t * .76f - (live ? trail.offset * t * 1.65f : 0)};
     V b = a + (rig[5].point(d.unit() * .074f) - rig[5].o);
     pipe(a, b, .056f - .005f * j, j == 1 ? 39 : 247, 1.32);
     a = b;

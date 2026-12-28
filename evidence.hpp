@@ -49,6 +49,8 @@ bool used() { return (g.evidence >> g.level) & 1; }
 V devicePos() { return local(room().depth - .6f, .48f); }
 bool nearPanel() { return (g.p - devicePos()).len() < 1.84f; }
 bool inRoom(V v) {
+  if (g.cave.active)
+    return false;
   return v.z > startZ() && v.z < endZ() &&
          (v.x - wallX(v.z)) * room().side > .15f;
 }

@@ -51,6 +51,12 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
              .36f + .09f * sin(handTime * 3)};
     else if (side < 0)
       pos.y += .095f * sin(reload * pi);
+    if (g.grip.mode == 4) {
+      pos.y += side * .076f * sin(g.p.y * 9);
+      V pick = pos + Y * .148f;
+      pipe(pos - Y * .12f, pick, .013, 39);
+      pipe(pick - Z * .035, pick + Z * .115, .017, 6);
+    }
     for (int i = 0; i < mitten.size(); i += 3) {
       Point q[3];
       int tile = 0;

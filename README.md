@@ -20,6 +20,12 @@ On High Street, patch the cinema ticket desk before leaving. Its return line let
 * The nursery's eight cylinders share one hall. Shoot out the glass, then jump over the metal lip between the supports. The raised base stays solid.
 * Hold LT or L2 to acquire visible turrets, patrol drones and exposed interceptor fans. Push the right stick firmly toward another target to switch.
 
+## Black Ice
+
+Travel from Bus B toward the rescue mast to reach the Black Ice cave. The Yeti winds up before throwing ice at range or slamming at close quarters. Jump the slam. Each of the first three stands ends with a retreat. Follow to the ice lip, use E, Y or Triangle and push up to ascend with the picks. The top of each ascent is a checkpoint. Defeat the Yeti on the fourth shelf, then use the far door to resume the route to the mast. Cleared crossings stay clear.
+
+Elsewhere, jump into low edges to scramble over them. While hanging, hold sideways to follow supported corners or jump sideways to transfer to another grip on the same face. Mobile machines occasionally leave a glowing magazine on their wreck. Walk over it to recover ammo for the current weapon.
+
 ## Camera and combat
 
 | Action | Keyboard | Controller |
@@ -147,7 +153,7 @@ Seven cargo bodies run at 90 Hz in a local Jolt simulation. Cargo stays inside t
 
 Use the last terminal in each of the first nine sectors, walk around it, then follow the striped sill into the airlock. You can turn back until you reach the inner trigger. When the rear door seals, the game prepares the next sector's guards and simulation using resident map data. The closed cabin preserves your position relative to the doors, view direction, health, exposure, weapon and ammo across the handoff. Travel between sectors is one-way. After the final transmission, wait for the pilot's response and interact with the terminal again when ready to evacuate.
 
-Search the open locker in each signed side room. Ten hidden records vaults contain field reports and spare ammunition. In the med bay, isolation wing and six middle sectors, reading the log unlocks a second exit behind the control station. Doors use the same E, Y or Triangle interaction as terminals.
+Open the steel gear vault door in each signed side room with E, Y or Triangle. Ten hidden records vaults contain field reports and spare ammunition. In the med bay, isolation wing and six middle sectors, reading the log unlocks a second exit behind the control station. Doors use the same E, Y or Triangle interaction as terminals.
 
 The audio mixer crossfades two original loops as you move between shelter and threat volumes. The airlock and secret panels use a pneumatic seal sample. The CRT sweep uses local glass coordinates, leaving the housing and broken display static. PHRB checkpoints include airlock and records-room state and can load PHRA and older saves.
 
@@ -178,7 +184,7 @@ The spill uses animated translucent sheets, spray, fragments and a persistent pu
 
 Press Tab or M, controller Back / View, or the PlayStation touchpad button during free movement. Use Q/E or the bumpers to cycle pages. Arrows or the D-pad navigate. Enter, A or Cross selects a category, equips a piece or uses an inventory item. R, Y or Triangle rotates the gear preview. Escape or cancel backs out.
 
-Mira starts with one equipped item in each of five categories. Look beside recordings and inside secret annexes for two bundles per chapter. A final set is upstairs in Customs. All 55 additional pieces are cosmetic. Checkpoints and chapter travel retain your finds and selections. Talk to the shaman near the loading dock for a route hint.
+Mira starts with one equipped item in each of five categories. After opening the first shutter look to the right for Pump 3. Enter the side room, use the steel vault door with a light strip and check both walls just inside. Open or close lockers using E, Y or Triangle. Opening one transfers its gear immediately. The first pair contains two sets and each remaining district holds one set, split between upper and lower gear lockers. All 55 additional pieces are cosmetic. Checkpoints and chapter travel retain your finds and selections. Talk to the shaman near the loading dock for a route hint.
 
 The wardrobe uses one base mesh and 60 interchangeable parts on a shared skeleton in assets/mira.glb. The offline tools/alpine.cpp compiler generates the rig and fabric atlas. Run phreak --icons to render wardrobe thumbnails into the runtime assets/icons directory. Inventory uses a fixed portrait. Gear displays the animated model.
 
