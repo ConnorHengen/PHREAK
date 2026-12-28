@@ -1,8 +1,11 @@
+#include "crossing.hpp"
 // High Street station, concourse at 14m, cinema mezzanine at 18m.
 bool atrium(V p) {
   return g.level == 5 && p.z >= 71 && p.z < 115 && abs(p.x) < 14;
 }
 float mallFloor(V p) {
+  if (p.y > 17.5f && crossingLane(p))
+    return 18;
   if (p.y > 17.5f && abs(p.x) >= 9.7f && p.z >= 79 && p.z < 87)
     return 18;
   if (p.z >= 78 && p.z < 87 && abs(abs(p.x) - 7) < 1.18f)
@@ -19,6 +22,16 @@ float beltSpeed(V p) {
 }
 bool mallBlocked(V p) {
   float x = abs(p.x);
+  if (ticketCounter(p) || p.y < terraceTop(p) - .01f)
+    return true;
+  if (p.y > 17.5f && p.x < -12.18f && abs(p.z - 81.65f) < .65f)
+    return true;
+  if (p.y > 17.5f && crossingLane(p) && x < 12.6f)
+    return false;
+  if (g.bridge >= 1 && p.y > 17.5f && x < 10 && abs(p.z - crossingZ) < 1.16f)
+    return true;
+  if (p.y > 17.5f && p.x < -9.55f && p.x > -11.4f && p.z >= 79 && p.z < 79.4f)
+    return false;
   if (p.y < 17.5f && abs(p.z - 93) < .59f &&
       (abs(x - 8.6f) < .56f || abs(x - 2.5f) < .56f))
     return true;
@@ -56,6 +69,8 @@ void mall() {
   if (g.level != 5 || cam.z < 45 || cam.z > 132)
     return;
   wing();
+  highCrossing();
+  boxOffice();
   // Clerestory, suspended brass lights and tile-faced piers.
   for (float z : {72.f, 80.f, 88.f, 96.f, 104.f, 112.f}) {
     box({-14, 22.54f, z}, {28, .45f, .25f}, 196, 1, 2);
@@ -75,9 +90,11 @@ void mall() {
     // Side galleries look across the fountain court.
     box({s < 0 ? -13.f : 9.7f, 17.68f, 79}, {3.3f, .32f, 8}, 4, 1.5, 2);
     V edge{9.7f * s, 18, 79};
-    pipe(edge + Y, edge + Y + Z * 8, .057f, 4);
-    pipe(edge + Y, edge + Y + X * (3.3f * s), .057f, 4);
-    for (int k = 0; k < 9; k++)
+    pipe(edge + Y, edge + Y + Z * .65f, .057f, 4);
+    pipe(edge + Y + Z * 2.65f, edge + Y + Z * 8, .057f, 4);
+    pipe(edge + Y + X * (s < 0 ? -1.8f : 0.f), edge + Y + X * (3.3f * s), .057f,
+         4);
+    for (int k : {0, 3, 4, 5, 6, 7, 8})
       pipe(edge + Z * k, edge + Z * k + Y, .035f, 4);
     fountain({3.55f * s, 14, 83});
     V start{7.f * s, 14, 78};
@@ -118,9 +135,10 @@ void mall() {
       pipe({x, 18, 87}, {x, 19, 87}, .03, 4);
   }
   box({-13.9, 18, 93.9}, {27.8, 5, .15}, 9, 1, 2);
-  quad({-4, 18.66, 93.84}, X * 8, Y * 4, 184 + int(clockTime * 3) % 8, 1.42);
-  for (int j = 0; j < 3; j++)
-    quad({-13.3f + j * 3, 18.54, 93.81}, X * 2.72, Y * 3.72, 164 + j, 1.35);
+  quad({-4, 18.66, 93.84}, X * 8, Y * 4,
+       g.relayLive ? 176 + int(clockTime * 6) % 8
+                   : 184 + int(clockTime * 3) % 8,
+       1.42);
   quad({5, 18.36, 93.8}, X * 7, Y * 4.3, 167, 1.6);
   for (int i = 0; i < 3; ++i) {
     V p{3.1f + i * 1.64f, 14, 91};

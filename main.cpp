@@ -196,6 +196,8 @@ struct State {
     V hit{}, ray{};
   } finish[4]{};
   float arcDelay = 0;
+  float bridge = 0;
+  bool relayLive = false;
 } g;
 #include "polar.hpp"
 int tankCount() {
@@ -1514,7 +1516,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRJ", 4);
+  f.write("PHRK", 4);
   f.write((char *)&g, sizeof g);
   announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
@@ -1536,15 +1538,16 @@ void restore() {
   char header[4];
   State tmp;
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRJ" || string(header, 4) == "PHRI" ||
-       string(header, 4) == "PHRH" || string(header, 4) == "PHRG" ||
-       string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
-       string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
-       string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
-       string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
-       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
-       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
-       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
+      (string(header, 4) == "PHRK" || string(header, 4) == "PHRJ" ||
+       string(header, 4) == "PHRI" || string(header, 4) == "PHRH" ||
+       string(header, 4) == "PHRG" || string(header, 4) == "PHRF" ||
+       string(header, 4) == "PHRE" || string(header, 4) == "PHRD" ||
+       string(header, 4) == "PHRC" || string(header, 4) == "PHRB" ||
+       string(header, 4) == "PHRA" || string(header, 4) == "PHR9" ||
+       string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
+       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
+       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
+       string(header, 4) == "PHR2") &&
       f.read((char *)&tmp, header[3] == '2'   ? offsetof(State, open)
                            : header[3] == '3' ? offsetof(State, weapon)
                            : header[3] == '4' ? offsetof(State, level)
@@ -1554,6 +1557,7 @@ void restore() {
                            : header[3] == '8' ? offsetof(State, freightRoom)
                            : header[3] == '9' ? offsetof(State, transit)
                            : header[3] == 'A' ? offsetof(State, brood)
+                           : header[3] == 'J' ? offsetof(State, bridge)
                            : header[3] == 'I' ? offsetof(State, finish)
                            : header[3] == 'H' ? offsetof(State, ride)
                            : header[3] == 'G' ? offsetof(State, glassHit)
@@ -1848,7 +1852,7 @@ void arcCaster() {
 }
 bool nearLift(V p) { return p.z >= 32 && p.z <= 36 && abs(p.x) < 1.8; }
 float obstacleTop(V p) {
-  float top = -100;
+  float top = terraceTop(p);
   if (!g.level)
     for (V a : dockCrates)
       if (p.x > a.x - .3f && p.x < a.x + 1.8f && p.z > a.z - .3f &&
@@ -1942,6 +1946,12 @@ string prompt() {
     return "";
   if (g.ride)
     return "";
+  if (atWinch())
+    return g.bridge == 0  ? "E   /   EXTEND SKYBRIDGE"
+           : g.bridge < 1 ? "BRIDGE IN MOTION"
+                          : "SKYBRIDGE OPEN";
+  if (atBooth())
+    return g.relayLive ? "NEWS FEED CONNECTED" : "E   /   PATCH CINEMA FEED";
   if (startLane() >= 0)
     return "E   /   RIDE FLUME";
   if (tankCount() && target.target >= 500 && target.target < 500 + tankCount())
@@ -2071,6 +2081,7 @@ void rideTick(float dt) {
     waterSound(4);
   }
 }
+float ledgeGrace = 0;
 void walkAxis(V d) {
   V q = g.p + d;
   if (inFreight() && d.dot(d) > 0 && bumpCargo(q, d))
@@ -2093,6 +2104,13 @@ void walkAxis(V d) {
   }
 }
 void update(float dt) {
+  if (g.level == 5 && g.bridge > 0 && g.bridge < 1) {
+    g.bridge = min(1.f, g.bridge + dt * .37f);
+    if (g.bridge == 1) {
+      soundAt({-10, 18, 81}, 180, .35, .65);
+      announce("SKYBRIDGE OPEN");
+    }
+  }
   g.arcDelay = max(0.f, g.arcDelay - dt);
   if (g.ride) {
     rideTick(dt);
@@ -2269,6 +2287,19 @@ void update(float dt) {
     } else
       walkAxis(d);
   }
+  // A short step-off window preserves running jumps at the lip of a ledge.
+  if (wet || g.stage == 2 || g.vy > 0)
+    ledgeGrace = 0;
+  else if (g.p.y <= ground(g.p) + .005f)
+    ledgeGrace = .095f;
+  else
+    ledgeGrace = max(0.f, ledgeGrace - dt);
+  if (jumpBuffer > 0 && ledgeGrace > 0 && g.p.y > ground(g.p) + .005f) {
+    g.vy = 6.85f;
+    ledgeGrace = jumpBuffer = 0;
+    crouch = false;
+    sound(145, .085, .45);
+  }
   g.vy -= 18 * dt;
   g.p.y += g.vy * dt;
   if (!wet && immersed(g.p))
@@ -2302,7 +2333,7 @@ void update(float dt) {
     }
     if (jumpBuffer > 0 && g.stage != 2) {
       g.vy = immersed(g.p) ? 3.2f : 6.85f;
-      jumpBuffer = 0;
+      ledgeGrace = jumpBuffer = 0;
       crouch = false;
       sound(145, .085, .45);
     }
@@ -3216,6 +3247,39 @@ int main(int argc, char **argv) {
         g.p = {-6, 18, 87.6f};
         scene();
         record("cinema.png");
+        g.p = {-9.1f, 14, 71.9f};
+        g.look = .24f;
+        g.angle = -.19f;
+        scene();
+        record("terraces.png");
+        g.p = {-11.8f, 18, 81.65f};
+        action();
+        if (g.bridge <= 0)
+          return 219;
+        g.bridge = 1;
+        handTime = 0;
+        for (float x = -11; x <= 11; x += .1f) {
+          V q{x, 18, crossingZ};
+          if (!valid(q) || ground(q) != 18)
+            return 220;
+        }
+        for (auto t : terraces) {
+          V q{t.x + t.w * .5f, t.top, t.z + .7f};
+          if (!valid(q) || ground(q) != t.top)
+            return 221;
+        }
+        g.p = {-7.4f, 18, 91.1f};
+        action();
+        if (!g.relayLive)
+          return 222;
+        handTime = 0;
+        typing = false;
+        g.p = {-9, 18, 80.65f};
+        g.angle = 1.05f;
+        g.look = -.18f;
+        scene();
+        record("crossing.png");
+        g = saved;
         g.p = {0, 14, 85};
         g.angle = 1.25f;
         scene();

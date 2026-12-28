@@ -1,4 +1,23 @@
 void action() {
+  if (atWinch()) {
+    if (!g.bridge) {
+      g.bridge = .001f;
+      handTime = .36f;
+      sound(83, .65, .64);
+      announce("STAND CLEAR   /   BRIDGE EXTENDING");
+    }
+    return;
+  }
+  if (atBooth()) {
+    if (!g.relayLive) {
+      g.relayLive = true;
+      handTime = .65f;
+      typing = true;
+      sound(620, .23);
+      announce("PUBLIC RELAY   /   CINEMA ONLINE");
+    }
+    return;
+  }
   if (startLane() >= 0) {
     g.ride = startLane() + 1;
     g.rideTime = 0;

@@ -17,10 +17,10 @@ constexpr Resident tenants[] = {
      "VALE KEEPS THE ORIGINAL"},
     {"DOT / PIRATE RADIO", "WE HAVE NINE THOUSAND LISTENERS",
      "MAKE IT TEN THOUSAND"},
-    {"FERM / MASTER BREWER", "THE YEAST APPLIED FOR CITIZENSHIP",
-     "DRAIN THE TANKS BEFORE IT VOTES"},
-    {"LIN TWO / TRAM INSPECTOR", "I PUNCHED MY OWN TICKET TWICE",
-     "THE OTHER LIN CUT THE CABLE"},
+    {"FERM / MASTER BREWER", "THE INTAKE IS STILL RUNNING",
+     "DRAIN THE TANKS BEFORE SECOND SHIFT"},
+    {"LIN TWO / TRAM INSPECTOR", "THE LAST CAR NEVER CHECKED IN",
+     "THE BRAKE HOUSE LOST POWER"},
     {"GUS / CLOUD TECH", "THE SNOW IS ON A METER", "BASU CAN SPOOF THE BEACON"},
     {"SISTER STATIC / NIGHT NURSE", "ALL THE BEDS ARE STILL WARM",
      "THE WING WOKE UP AT ONCE"},
@@ -85,6 +85,28 @@ void dockStreet() {
       box(v + V{-.6f + i * .14f, .04f, -.4f}, {.05f, .025f, .8f}, 4);
   }
   relayMast({-4, 8, 14});
+  // The depot sits under the inhabited ring. Set each upper wing back
+  // behind the transit viaduct, leaving a slot for the broadcast mast.
+  for (int side : {-1,1}) {
+    float x=side<0?-21.f:2.f;
+    int floors=side<0?4:6;
+    for(int j=0;j<floors;j++){
+      V a{x,8.f+3.25f*j,4.f+(j/2)*2.25f};
+      box(a,{19,3.25,6},120,.87,4);
+      box(a+V{0,0,-.65},{19,.24,1},4,1.1,3);
+      for(int k=0;k<6;k++){
+        V bay=a+V{.46f+k*3.04f,.63,-.04};
+        quad(bay,X*2.58,Y*1.86,13,(k+j*3+side)%4==0?1.68f:.72f);
+        pipe(bay+X*1.29,bay+X*1.29+Y*1.86,.045,9);
+      }
+      if(j%2==1){
+        V deck=a+V{0,.21,-1.26};
+        box(deck,{19,.16,1.3},196,1.1,4);
+        pipe(deck+Y*1.1,deck+X*19+Y*1.1,.058,4);
+        for(int i=0;i<=10;i++)pipe(deck+X*(i*1.9f),deck+X*(i*1.9f)+Y*1.1,.04,4);
+      }
+    }
+  }
   // Elevated commuter line. Endpoints disappear behind the two facades.
   for (float y : {8.8f, 11.2f})
     box({-8, y, -2.6f}, {16, .2f, .6f}, 4, 1, 2);
