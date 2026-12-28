@@ -215,6 +215,8 @@ Approach a resident and use E, Y or Triangle to speak. Return for a second line.
 
 ## Renderer checks
 
+PHREAK uses C and C++ only for host code. On macOS CMake downloads Apple’s pinned metal-cpp headers. SDL manages native windows and input. Shader source targets Metal and Direct3D 11.
+
 Use F3 in windowed mode to see the backend, frame rate, CPU draw time and triangle counts in the title bar. Set PHREAK_REFERENCE=1 before launching to compare against software rendering. Run the executable with --gpu-smoke on a native desktop for a single presented frame or --render-check for a headless submission test.
 
 After changing level geometry, run the rebuilt executable with --bake-lighting and copy its assets/light PNGs back into the source assets/light directory. See [engine progress](docs/PROGRESS.md) and [verification limits](docs/KNOWN_ISSUES.md).
