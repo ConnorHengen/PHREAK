@@ -8,7 +8,7 @@ struct Targeting {
     if (i < 4)
       return role(i) != 2 && g.guards[i].hp > 0;
     auto &s = g.brood.members[i - 4];
-    return g.level == nursery && s.age >= 1.1f && s.hp > 0;
+    return i - 4 < organismCount() && s.age >= 1.1f && s.hp > 0;
   }
   V center(int i) const {
     return i < 4 ? g.guards[i].p + Y * 1.24f

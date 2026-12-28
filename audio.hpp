@@ -1,11 +1,14 @@
 struct Score {
-  vector<short> tracks[3];
+  vector<short> tracks[6];
+  size_t water = 0, splash = 0, smash = 0;
+  float wet = 0, waterTarget = 0;
   size_t cursor = 0, fx = 0;
   float blend = 0, target = 0;
   bool load() {
     int i = 0;
     for (auto path :
-         {"assets/ice.wav", "assets/pulse.wav", "assets/seal.wav"}) {
+         {"assets/ice.wav", "assets/pulse.wav", "assets/seal.wav",
+          "assets/natatorium.wav", "assets/splash.wav", "assets/shatter.wav"}) {
       SDL_AudioSpec spec{};
       Uint8 *data = nullptr;
       Uint32 bytes = 0;
@@ -19,6 +22,8 @@ struct Score {
       if (!valid)
         return false;
     }
+    splash = tracks[4].size();
+    smash = tracks[5].size();
     fx = tracks[2].size();
     return tracks[0].size() == tracks[1].size();
   }
@@ -40,6 +45,19 @@ struct Score {
       cursor = fade;
     if (fx < tracks[2].size())
       v += .15f * tracks[2][fx++];
+    wet += clamp(waterTarget - wet, -.000018f, .000018f);
+    const auto &pool = tracks[3];
+    size_t end = pool.size() - fade;
+    float w = pool[water];
+    if (water >= end)
+      w += (pool[water - end] - w) * float(water - end) / fade;
+    if (++water == pool.size())
+      water = fade;
+    v += w * wet * .115f;
+    if (splash < tracks[4].size())
+      v += tracks[4][splash++] * .18f;
+    if (smash < tracks[5].size())
+      v += tracks[5][smash++] * .16f;
     return v;
   }
 } score;
@@ -114,6 +132,13 @@ void ambience() {
   if (!device)
     return;
   SDL_LockAudioDevice(device);
+  score.waterTarget =
+      g.level == 5
+          ? (bath(g.p) || shallows(g.p) || g.ride
+                 ? 1.f
+                 : clamp(1 - (g.p - V{18, 14, 103}).len() / 19, 0.f, .7f) +
+                       .35f * clamp(1 - abs(g.p.z - 83) / 10, 0.f, 1.f))
+          : 0;
   mixer.hiss = 0;
   score.target = playing && tension() ? 1.f : 0.f;
   for (int i = 0; i < 5; i++)
@@ -134,5 +159,16 @@ void sealSound() {
     return;
   SDL_LockAudioDevice(device);
   score.fx = 0;
+  SDL_UnlockAudioDevice(device);
+}
+
+void waterSound(int effect) {
+  if (!device)
+    return;
+  SDL_LockAudioDevice(device);
+  if (effect == 4)
+    score.splash = 0;
+  else
+    score.smash = 0;
   SDL_UnlockAudioDevice(device);
 }

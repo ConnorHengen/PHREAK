@@ -1,20 +1,22 @@
 bool labHit(Hit h) {
-  if (g.level != nursery || h.target < 500 || h.target >= 520 + specimens)
+  if (!tankCount() || h.target < 500 || h.target >= 520 + specimens)
     return false;
   int i = h.target % 10;
-  if (i >= specimens)
+  if (i >= organismCount())
     return false;
   auto &s = g.brood.members[i];
   if (h.target < 510) {
     if (s.age || i >= cylinders)
       return true;
     s.age = .001;
-    V d = g.p - vats[i];
+    waterSound(5);
+    V d = g.p - tankAt(i);
     d.y = 0;
     s.yaw = atan2(d.x, d.z);
     for (int k = 0; k < 9; k++) {
       V a = X.yaw(k * 2 * pi / 9);
-      fixtureBurst(vats[i] + a * 1.12 + Y * (.74f + (k % 4) * .66f), a, false);
+      fixtureBurst(tankAt(i) + a * 1.12 + Y * (.74f + (k % 4) * .66f), a,
+                   false);
     }
     soundAt(h.p, 1540, .55, .86, 2.4);
     soundAt(h.p, 88, 1.65, .94, 2);
@@ -37,17 +39,17 @@ bool labHit(Hit h) {
 float ground(V);
 bool valid(V);
 void labTick(float dt) {
-  if (g.level != nursery)
+  if (!tankCount())
     return;
-  for (int i = 0; i < specimens; i++) {
+  for (int i = 0; i < organismCount(); i++) {
     auto &s = g.brood.members[i];
     if (!s.age)
       continue;
     s.age += dt;
     s.hit = max(0.f, s.hit - dt * 5);
-    if (i < cylinders && s.age < 1.1f) {
+    if (i < tankCount() && s.age < 1.1f) {
       float t = s.age;
-      s.p = vats[i] + Z.yaw(s.yaw) * (1.91f * min(1.f, t / .82f)) +
+      s.p = tankAt(i) + Z.yaw(s.yaw) * (1.91f * min(1.f, t / .82f)) +
             Y * (max(.36f, 1.68f + .9f * t - 4.9f * t * t) +
                  .16f * max(0.f, sin((t - .62f) * 9)));
       continue;

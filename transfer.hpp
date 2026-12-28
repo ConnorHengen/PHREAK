@@ -6,6 +6,8 @@ void prepareSector() {
   nextSector = State{};
   auto &n = nextSector;
   n.level = following(g.level);
+  if (n.level == 2)
+    n.brood.members[0].p = {2, 1.68f, 20};
   n.open = n.feed = n.lamp = 1;
   auto &m = missions[n.level - 1];
   for (int i = 0; i < 4; i++) {
@@ -63,9 +65,9 @@ void transferTick(float dt) {
       V offset = g.p - threshold();
       g = nextSector;
       g.credits = old.credits;
-      g.ruptured=old.ruptured;
-      g.met=old.met;
-      copy_n(old.bag,3,g.bag);
+      g.ruptured = old.ruptured;
+      g.met = old.met;
+      copy_n(old.bag, 3, g.bag);
       copy_n(old.survey, 10, g.survey);
       charge[0] = charge[1] = 0;
       for (auto &p : projectiles)

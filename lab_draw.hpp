@@ -71,15 +71,15 @@ void organism(int i) {
   id = 0;
 }
 void lab() {
-  if (g.level != nursery)
+  if (!tankCount())
     return;
-  for (int i = 0; i < cylinders; i++) {
-    V p = vats[i];
+  for (int i = 0; i < tankCount(); i++) {
+    V p = tankAt(i);
     for (float h : {0.f, 3.34f}) {
       pipe(p + Y * h, p + Y * (h + .38f), 1.25, 7);
       pipe(p + Y * (h + .14f), p + Y * (h + .24f), 1.28, 6);
     }
-    pipe(p + Y * 3.72, p + Y * 6, .33, 9);
+    pipe(p + Y * 3.72, p + Y * (g.level == 2 ? 7 : 6), .33, 9);
     for (int side : {-1, 1}) {
       V a = p + X * (1.14f * side);
       pipe(a, a + Y * 3.47, .072, 9);
@@ -87,11 +87,11 @@ void lab() {
     }
     pipe(p + Y * .375, p + Y * .41, 1.13, 94, 1.5);
   }
-  for (int i = 0; i < specimens; i++)
+  for (int i = 0; i < organismCount(); i++)
     if ((g.brood.members[i].p - cam).len() < 42)
       organism(i);
-  for (int i = 0; i < cylinders; i++) {
-    V p = vats[i];
+  for (int i = 0; i < tankCount(); i++) {
+    V p = tankAt(i);
     float t = g.brood.members[i].age;
     if ((p - cam).len() > 52)
       continue;

@@ -19,7 +19,11 @@ float beltSpeed(V p) {
 }
 bool mallBlocked(V p) {
   float x = abs(p.x);
-  if (!(p.x>0 && eastDoor(p.z)) && x > 12.65f && p.z < 112 && (p.x > 0 || p.z < 95))
+  if (p.y < 17.5f && abs(p.z - 93) < .59f &&
+      (abs(x - 8.6f) < .56f || abs(x - 2.5f) < .56f))
+    return true;
+  if (!(p.x > 0 && eastDoor(p.z)) && x > 12.65f && p.z < 112 &&
+      (p.x > 0 || p.z < 95))
     return true;
   if (p.y > 17.5f && p.z >= 79 && p.z < 87 && x > 9.3f &&
       (x < 10 || p.z < 79.35f))
@@ -52,8 +56,21 @@ void mall() {
   if (g.level != 5 || cam.z < 45 || cam.z > 132)
     return;
   wing();
-  box({-12,14,73.3},{.55,1,3.4},199,1.15);
-  box({-12.1,15,73.25},{.75,.1,3.5},196);
+  // Clerestory, suspended brass lights and tile-faced piers.
+  for (float z : {72.f, 80.f, 88.f, 96.f, 104.f, 112.f}) {
+    box({-14, 22.54f, z}, {28, .45f, .25f}, 196, 1, 2);
+    for (float side : {-1.f, 1.f}) {
+      V top{side * 9.8f, 22.5f, z};
+      pipe(top, top - Y * 1.25f, .034f, 4);
+      pipe(top - Y * 1.25f, top - Y * 1.51f, .48f, 6, 1.78f);
+      pipe(top - Y * 1.51f, top - Y * 1.56f, .43f, 94, 1.9f);
+      pipe({12.8f * side, 19, z}, top, .135f, 4);
+    }
+  }
+  for (float x : {-6.f, 0.f, 6.f})
+    box({x, 22.7, 71}, {.16, .26, 44}, 196, 1, 2);
+  box({-12, 14, 73.3}, {.55, 1, 3.4}, 199, 1.15);
+  box({-12.1, 15, 73.25}, {.75, .1, 3.5}, 196);
   for (int s : {-1, 1}) {
     // Side galleries look across the fountain court.
     box({s < 0 ? -13.f : 9.7f, 17.68f, 79}, {3.3f, .32f, 8}, 4, 1.5, 2);
@@ -80,10 +97,17 @@ void mall() {
     for (int j = 0; j < 3; j++) {
       float z = 72 + j * 8;
       V p{13.10f * s, 14, s < 0 ? z : z + 7.7f}, w = Z * (-7.7f * s);
-      quad(p,w,Y*4,192+(j+(s>0?2:0))%4,1.16);
-      quad(p+Y*4,w,Y*3.8f,199,1.12,2.6);
+      box({s < 0 ? -13.17f : 12.83f, 14, z}, {.34f, 7, .38f}, 196, 1, 1.7);
+      box({s < 0 ? -13.2f : 11.7f, 17.72f, z}, {1.5f, .24f, 7.9f}, 203, 1.3, 2);
+      box({s < 0 ? -11.85f : 11.75f, 17.68f, z}, {.13f, .09f, 7.9f}, 94, 1.45f);
+      quad(p, w, Y * 4, 192 + (j + (s > 0 ? 2 : 0)) % 4, 1.16);
+      quad(p + Y * 4, w, Y * 3.8f, 199, 1.12, 2.6);
       box({s < 0 ? -13.35f : 12.95f, 14, z}, {.4f, 8, .25f}, 4, 1.5, 1);
     }
+  }
+  for (float x : {-8.6f, -2.5f, 2.5f, 8.6f}) {
+    box({x - .22f, 14, 92.9f}, {.44f, 3.7f, .44f}, 196, 1.05f, 1);
+    box({x - .34f, 14, 92.78f}, {.68f, .65f, .68f}, 203, 1.2f);
   }
   box({-13.9, 17.68, 87}, {27.8, .32, 7}, 4, 1.35, 2);
   quad({-13.9, 17.68, 86.98}, X * 27.8f, Y * .32f, 203, 1.3, 2);

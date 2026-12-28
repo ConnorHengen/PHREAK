@@ -3,6 +3,8 @@ constexpr V dockCrates[] = {{-5, 0, -16}, {-3.5, 0, -16}, {-5, 1.5, -16},
                             {2, 0, -12},  {3.5, 0, -12},  {3.5, 1.5, -12},
                             {-2, 0, -9},  {4, 0, -6}};
 constexpr V gateSwitch{-3, 0, -2}, feeder{4, 0, 18};
+constexpr V dockCache{-4.24f, 3, -15.25f};
+constexpr int cacheMask = 1 << 12;
 bool blockedDock(V p) {
   if (p.z < -21.5)
     return true;
@@ -11,8 +13,8 @@ bool blockedDock(V p) {
   if (p.x < -3.75f && p.z > -7.3 && p.z < -1)
     return true;
   for (V o : dockCrates)
-    if (p.x > o.x - .3f && p.x < o.x + 1.8f && p.z > o.z - .3f &&
-        p.z < o.z + 1.8f)
+    if (p.y < o.y + 1.49f && p.x > o.x - .3f && p.x < o.x + 1.8f &&
+        p.z > o.z - .3f && p.z < o.z + 1.8f)
       return true;
   return false;
 }
@@ -43,6 +45,11 @@ void yard() {
         pipe(foot, foot + Y * (15 + j * 2), .8f, 2);
         pipe(foot + Y * (14 + j * 2), foot + Y * (14.6f + j * 2), .84f, 4);
       }
+    }
+    if (!(g.loot & cacheMask)) {
+      box(dockCache - V{.27f, 0, .19f}, {.54f, .31f, .38f}, 4, 1.3);
+      box(dockCache - V{.28f, -.28f, .2f}, {.56f, .08f, .4f}, 6, 1.5);
+      quad(dockCache + V{-.18f, .04f, -.195f}, X * .36f, Y * .22f, 207, 1.6);
     }
     for (V o : dockCrates)
       box(o, {1.5, 1.5, 1.5}, 24);

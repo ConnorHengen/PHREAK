@@ -143,4 +143,13 @@ Stand slightly left of a concession to reach the service handset, or use it from
 
 Walk past Cinema 7 toward the tram to trigger the steam-main failure. The game checkpoints the closure. Face the debris and take the brake house on the left or enter Palm Springs on the right. Follow the edge of the pool to the far door, or go through the boiler bays and follow the storm drain. All routes return to the tram approach.
 
-Approach a resident and use E, Y or Triangle to speak. Return for a second line. Nearby gunfire interrupts browsing and work routines. At Deli Corner, two dollars buys a pair of bars for the inventory. The wallet, resident conversations, and closure persist across transfers. The pool is scenery with a walkable perimeter.
+Approach a resident and use E, Y or Triangle to speak. Return for a second line. Nearby gunfire interrupts browsing and work routines. At Deli Corner, two dollars buys a pair of bars for the inventory. The wallet, resident conversations, and closure persist across transfers. The pool leads to the flume hall through the Palm Springs arch.
+
+
+## Traversal and encounters
+
+* At the loading dock, face the gate and jump toward the low crate on your left. Jump again toward the next crate to reach the cash and ammunition case. Forward movement on a rising jump helps clear the lip. Crate tops and cover islands support landing. This is a short mantle, not free climbing.
+* In chapter 03, Live Culture, look for the cylinder on the laboratory floor near Dr Vale. Shoot the glass to release the specimen. The six additional tanks in chapter 08 are still present.
+* Shield wardens advance into close range. Three pistol hits to the shield or one shotgun blast disables it. A headshot above the plate still kills instantly. Fast hunters pause and then rush. The larger crested strain spits from range.
+* In High Street enter Palm Springs to the right of the collapsed passage. Turn left beneath the pool sign, then climb the stairs against the left wall. Stand at a flume entrance and press E, Y or Triangle. Move across the surface to swim and push against the pool rim to climb out. Guns are lowered during the ride and surface swim.
+* The audio mix adds a water ambience loop, splash and tank rupture recordings. The regression test renders live-tank.png, released.png, shopper.png, waterpark.png and ride.png in the build folder.

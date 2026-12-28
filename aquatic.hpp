@@ -1,0 +1,132 @@
+// Palm Springs: the former spectator pool opens north into a second hall.
+bool bath(V p) {
+  return g.level == 5 && p.x >= 14 && p.x <= 41 && p.z >= 71 && p.z < 95;
+}
+bool deepWater(V p) {
+  return bath(p) && p.x > 20 && p.x < 38 && p.z > 82 && p.z < 92;
+}
+bool shallows(V p) {
+  return g.level == 5 && p.x > 18.4f && p.x < 25.6f && p.z > 100.4f &&
+         p.z < 109.6f;
+}
+bool immersed(V p) { return (deepWater(p) || shallows(p)) && p.y < 13.95f; }
+float deckHeight(V p) {
+  if (deepWater(p))
+    return 12.78f + .055f * sin(clockTime * 3.2f);
+  if (shallows(p))
+    return 13.36f;
+  if (p.z < 76 && p.x < 37)
+    return 18;
+  if (p.x < 19 && p.z < 84)
+    return 14 + (84 - p.z) * .5f;
+  return 14;
+}
+bool bathValid(V p) {
+  if (p.x < 14.45f || p.x > 40.55f || p.z < 71.45f)
+    return false;
+  if (p.z > 94.55f && (p.x < 16 || p.x > 26))
+    return false;
+  if (p.x > 18.7f && p.x < 19.3f && p.z > 76 && p.z < 83.8f)
+    return false;
+  if (p.y > 17.6f && p.z > 75.68f && p.z < 76.4f && p.x >= 19)
+    return false;
+  return p.y + .22f >= deckHeight(p);
+}
+V chutePath(int lane, float t) {
+  float x = lane ? 32 : 24;
+  return {x + (lane ? 2.35f * sin(2 * pi * t) : 1.4f * sin(pi * t)),
+          18 - 4.18f * t * t, 76 + 11 * t};
+}
+int startLane() {
+  if (!bath(g.p) || g.p.y < 17.9f || g.p.z < 74 || g.p.z >= 76)
+    return -1;
+  for (int j = 0; j < 2; j++)
+    if (abs(g.p.x - chutePath(j, 0).x) < 1.2f)
+      return j;
+  return -1;
+}
+void poolSurface(float x, float z, float w, float d) {
+  quad({x, 12, z}, X * w, Z * d, 198, 1.1, 2);
+  for (float i : {x, x + w})
+    quad({i, 12, z}, Z * d, Y * 2, 198, 1, 2);
+  for (float i : {z, z + d})
+    quad({x, 12, i}, X * w, Y * 2, 198, 1, 2);
+  quad({x, 13.93f, z}, X * w, Z * d, 153, 1, 2);
+}
+void aquaticHall() {
+  if (g.level != 5 || cam.z < 53 || cam.z > 122)
+    return;
+  auto floor = [](float x, float z, float w, float d) {
+    quad({x, 14, z}, X * w, Z * d, 196, .88, 3);
+  };
+  floor(14, 71, 27, 11);
+  floor(14, 82, 6, 10);
+  floor(38, 82, 3, 10);
+  floor(14, 92, 27, 3);
+  poolSurface(20, 82, 18, 10);
+  quad({14, 24, 71}, X * 27, Z * 24, 197, .85, 12);
+  for (float x : {14.f, 41.f})
+    quad({x, 14, 71}, Z * 24, Y * 10, 198, .82, 3);
+  quad({14, 14, 71}, X * 27, Y * 10, 199, 1, 3);
+  quad({14, 22, 95}, X * 27, Y * 2, 199, 1, 3);
+  quad({32, 18.6, 71.06}, X * (-7), Y * 4.6, 204, 1.22);
+  for (float z : {72.f, 78.f, 84.f, 90.f, 94.f}) {
+    pipe({14, 23.45f, z}, {41, 23.45f, z}, .16, 4);
+    for (float x : {15.f, 40.f}) {
+      pipe({x, 14, z}, {x, 23.45f, z}, .22, 203);
+      pipe({x, 21, z}, {x + (x < 20 ? 3 : -3), 23.45f, z}, .12, 4);
+    }
+  }
+  box({14, 14, 71}, {23, 4, 5}, 198, 1.16, 2);
+  for (int j = 0; j < 24; j++) {
+    float h = (j + 1) / 6.f;
+    box({14, 14, 84 - (j + 1) / 3.f}, {5, h, .336f}, 196, 1, 1.7);
+  }
+  for (float x : {14.5f, 18.9f})
+    pipe({x, 15, 84}, {x, 19, 76}, .064, 4);
+  for (float x : {19.f, 27.f, 36.f}) {
+    pipe({x, 18, 75.9f}, {x, 19.1f, 75.9f}, .056, 4);
+  }
+  for (auto r : {pair<float, float>{19, 23}, {25, 31}, {33, 37}})
+    pipe({r.first, 19.1f, 75.9f}, {r.second, 19.1f, 75.9f}, .065, 4);
+  for (int lane : {0, 1}) {
+    for (int i = 0; i < 36; i++) {
+      V a = chutePath(lane, i / 36.f), b = chutePath(lane, (i + 1) / 36.f);
+      if (i % 10 == 4)
+        pipe({a.x, 12, a.z}, a - Y * .04f, .115, 4);
+      quad(a - X * .86f, X * 1.72f, b - a, 153, 1.12);
+      if (!(i % 4))
+        for (float side : {-1.f, 1.f})
+          pipe(a + X * (side * .86f), a + Y * .85f + X * (side * 1.14f), .044,
+               196);
+      for (float s : {-1.f, 1.f}) {
+        V p = a + X * (s * .86f);
+        quad(p, b - a, Y * .84f + X * (s * .28f), lane ? 203 : 198, 1.34);
+        quad(p + Y * .84f + X * (s * .28f), b - a, X * (s * .12f), 196, 1);
+      }
+    }
+  }
+  for (float x : {21.f, 25.f, 29.f, 33.f, 37.f}) {
+    pipe({x, 19, 76}, {x, 22.4f, 76}, .052, 4);
+  }
+  for (int row = 0; row < 2; row++)
+    for (int j = 0; j < 20; j++) {
+      float x = 16 + j * 1.17f, y = 21 + .017f * (j - 10) * (j - 10),
+            z = 79 + row * 10;
+      tri({{x, y, z}, 0, 0}, {{x + 1.1f, y + .017f * (2 * j - 19), z}, 1, 0},
+          {{x + .55f, y - .96f, z}, .5f, 1},
+          j % 3 == 0   ? 203
+          : j % 3 == 1 ? 215
+                       : 196,
+          1.55);
+    }
+  for (int j = 0; j < 4; j++) {
+    V root{22.f + j * 4.5f, 14, 92.55f};
+    pipe(root, root + Y * 2, .065, 4);
+    for (int k = 0; k < 25; k++) {
+      float t = (k + fmod(clockTime * 19, 1.f)) / 25;
+      V p = root + Y * (2 + t - 3.12f * t * t) - Z * (t * 3);
+      quad(p - X * .04f, X * .08f, Z * .16f - Y * (t * .22f), 153, 1.28);
+    }
+  }
+}

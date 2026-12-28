@@ -1,15 +1,27 @@
 void action() {
-  if(atDeli()){
-    if(g.credits<2){announce("RAY   /   TWO DOLLARS PLEASE");return;}
-    g.credits-=2;
-    g.bag[2]+=2;
-    announce("RAY   /   TWO BARS. LUNCH IS SERVED.");
-    sound(760,.15);
+  if (startLane() >= 0) {
+    g.ride = startLane() + 1;
+    g.rideTime = 0;
+    crouch = false;
+    sound(560, .16);
     return;
   }
-  if(int i=neighbour();i>=0){
-    announce(panicAt(positionAt(i))?"GET DOWN":(g.met&(1u<<i))?people[i].again:people[i].line);
-    g.met|=1u<<i;
+  if (atDeli()) {
+    if (g.credits < 2) {
+      announce("RAY   /   TWO DOLLARS PLEASE");
+      return;
+    }
+    g.credits -= 2;
+    g.bag[2] += 2;
+    announce("RAY   /   TWO BARS. LUNCH IS SERVED.");
+    sound(760, .15);
+    return;
+  }
+  if (int i = neighbour(); i >= 0) {
+    announce(panicAt(positionAt(i)) ? "GET DOWN"
+             : (g.met & (1u << i))  ? people[i].again
+                                    : people[i].line);
+    g.met |= 1u << i;
     return;
   }
   if (handset()) {
