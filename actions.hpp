@@ -119,6 +119,10 @@ void action() {
     return;
   }
   if (handset()) {
+    if (dispatch::ready()) {
+      dispatch::begin();
+      return;
+    }
     auto &contact = tenants[g.level];
     bool repeat = (g.survey[g.level] & callLogged) != 0;
     g.survey[g.level] |= callLogged;
@@ -155,6 +159,7 @@ void action() {
   if (g.transit == 6 && (g.p - goal()).len() < 2.4f) {
     session = false;
     menu(3);
+    cinema::pending = 2;
     return;
   }
   if (lockerNear()) {

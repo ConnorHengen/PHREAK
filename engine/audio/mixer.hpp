@@ -155,5 +155,8 @@ struct Mixer {
   }
 };
 extern Mixer mixer;
+inline Uint8 *filmAudio=nullptr;
+inline Uint32 filmRemaining=0;
+inline int filmVolume=0;
 void audioCallback(void *, Uint8 *, int);
 } // namespace phreak_audio

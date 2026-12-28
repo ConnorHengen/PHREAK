@@ -57,7 +57,7 @@ void change(SDL_Window *w, int selection) {
   case 4:
     gpu::diagnostics = !gpu::diagnostics;
     if (!gpu::diagnostics)
-      SDL_SetWindowTitle(w, "PHREAK / DEAD AIR");
+      SDL_SetWindowTitle(w, "FUTURE EVEREST");
     break;
   }
   ofstream(config) << mode << ' ' << gpu::shadows << ' ' << gpu::dither << ' '
@@ -76,7 +76,7 @@ void present(SDL_Window *w, SDL_Texture *tex, float dt, Uint64 begin) {
     if (gpu::diagnostics) {
       char title[256];
       SDL_snprintf(title, sizeof title,
-                   "PHREAK | %s | %.1f FPS | CPU draw %.2f ms | %u triangles / "
+                   "FUTURE EVEREST | %s | %.1f FPS | CPU draw %.2f ms | %u triangles / "
                    "%u culled | GPU %u / skin %u",
                    backend(), frames / elapsed, renderMS / frames,
                    gpu::frame.count, gpu::frame.culled,

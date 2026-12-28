@@ -45,3 +45,18 @@ elseif(APPLE)
 endif()
 add_test(NAME render_packets COMMAND phreak --render-check)
 target_sources(phreak PRIVATE engine/audio/mixer.cpp)
+
+# Baseline H.264 decoder for local story movies. No OS video player required.
+FetchContent_Declare(h264bsd
+  URL https://codeload.github.com/oneam/h264bsd/tar.gz/42bcb5d753ad86d84903354bf3c68423c28adb7b
+  URL_HASH SHA256=fae8563cc3d7980d23facbd781daa4dec737e8a78785967c4f9f5ffcaf922d32)
+FetchContent_MakeAvailable(h264bsd)
+file(GLOB DECODER_SOURCES "${h264bsd_SOURCE_DIR}/src/*.c")
+add_library(story_video STATIC engine/media/movie.c ${DECODER_SOURCES})
+target_include_directories(story_video PRIVATE vendor "${h264bsd_SOURCE_DIR}/src")
+target_link_libraries(phreak PRIVATE story_video)
+
+# Explicit refresh for artists changing only media between builds.
+add_custom_target(refresh_assets
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:phreak>/assets"
+  DEPENDS phreak VERBATIM)

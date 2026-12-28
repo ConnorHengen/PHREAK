@@ -1,5 +1,12 @@
 int campaignTest() {
   synchronousTest = true;
+  for (auto path : {"assets/movies/opening.mp4", "assets/movies/ending.mp4"}) {
+    unique_ptr<Movie, decltype(&movieClose)> film(movieOpen(path), movieClose);
+    double dt = 0;
+    for (int frame = 0; frame < 3; frame++)
+      if (!movieNext(film.get(), &dt) || dt <= 0)
+        return 277;
+  }
   SDL_Init(SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER);
   static Uint16 motors[2]{};
   SDL_VirtualJoystickDesc desc{};
@@ -117,6 +124,7 @@ int campaignTest() {
   {
     auto prior = playing;
     int tab = screen;
+    noticeTime = 0;
     playing = false;
     screen = 0;
     overlay();
@@ -407,6 +415,24 @@ int campaignTest() {
   action();
   if (!(g.survey[0] & callLogged))
     return 182;
+  {
+    auto old = g;
+    bool prior = playing;
+    g.survey[0] |= tapeFlag;
+    action();
+    if (screen != 9 || playing)
+      return 274;
+    while (dispatch::dial > 17)
+      dispatch::key(SDLK_LEFT);
+    dispatch::key(SDLK_RETURN);
+    if (!(g.survey[0] & dispatch::sent) || g.credits != old.credits + 2)
+      return 275;
+    action();
+    if (g.credits != old.credits + 2)
+      return 276;
+    playing = prior;
+    g = old;
+  }
   auto panel = displayPanel(0);
   g.p = kiosk() - Z * 2.1f;
   g.angle = 0;
@@ -802,6 +828,19 @@ int campaignTest() {
           update(.01f);
         if (!immersed(g.p) || g.p.y > 13.1f)
           return 208;
+        g.p = {26, 12.78f, 91.75f};
+        g.p.y = ground(g.p);
+        jumpBuffer = .14f;
+        for (int f = 0; f < 41; f++)
+          update(.01f);
+        if (g.p.y < 14.06f)
+          return 271;
+        for (int f = 0; f < 12; ++f)
+          walkAxis(Z * .04f);
+        for (int f = 0; f < 55; f++)
+          update(.01f);
+        if (g.p.z <= 92 || immersed(g.p) || abs(g.p.y - 14) > .02f)
+          return 272;
       }
       g = saved;
       g.angle = 0;

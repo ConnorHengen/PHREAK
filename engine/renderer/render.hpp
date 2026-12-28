@@ -90,18 +90,23 @@ void renderScene() {
   }
   if (chasing) {
     Guard hero{g.p};
-    hero.phase = abs(g.vy) > .1f ? 1.17f : stridePose;
+    hero.phase = abs(g.vy) > .1f ? 1.17f : (alpine::gait ? bob : stridePose);
     guard(hero, 0, 3, g.angle, false, true);
     id = 0;
     return;
   }
-  if (!playing || g.ride || immersed(g.p))
+  if (!playing || g.ride)
     return;
   lens = 415;
   viewmodel = true;
   id = 0;
+  if (immersed(g.p)) {
+    gloves({}, 0);
+    viewmodel = false;
+    return;
+  }
   V p{.155f - .155f * zoom + .008f * sin(bob * .5f),
-      -.151f + .067f * zoom - .075f * reloadTime + .007f * cos(bob) +
+      -.151f + .067f * zoom - .103f * alpine::reloadPose() + .007f * cos(bob) +
           .025f * kick,
       .39f - .055f * kick};
   p.y -= drawTime * .62f + (g.weapon == 1 ? .032f * zoom : 0);
@@ -110,7 +115,7 @@ void renderScene() {
     viewmodel = false;
     return;
   }
-  gloves(p, reloadTime);
+  gloves(p, reloadTime / guns[g.weapon].reload);
   if (g.grip.mode) {
     viewmodel = false;
     return;

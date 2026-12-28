@@ -1,7 +1,18 @@
 bool playstation();
 namespace ice {
 unsigned char *font, *portrait, *sky, *sprite[66];
+U summit[N];
 bool init() {
+  int sw, sh, channels;
+  auto image = stbi_load("assets/everest.png", &sw, &sh, &channels, 3);
+  if (!image)
+    return false;
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      auto src = image + 3 * ((y * sh / H) * sw + x * sw / W);
+      summit[y * W + x] = rgb(src[0], src[1], src[2]);
+    }
+  stbi_image_free(image);
   auto get = [](string path, int w, int h, int channels) {
     int a, b, n;
     auto p =

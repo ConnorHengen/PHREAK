@@ -25,22 +25,36 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
     float swing = still ? 0 : sin(phase) * (hero ? gaitLength : .245f);
     V foot = e.p + r * (side * (hero && crouch ? .19f : .116f)) +
              (hero ? gaitAxis : f) * swing;
+    if (hero) {
+      foot = foot - gaitAxis * (swing * (1 - alpine::gait));
+      lift *= alpine::gait * (.67f + gaitLength);
+    }
     float floorY = ground(foot);
     foot.y = e.p.y + (.10f + .15f * lift) * scale +
              clamp(floorY - e.p.y, -.21f, .24f);
-    if (hero && (abs(g.vy) > .1f || g.ride || immersed(g.p) || slideLeft)) {
+    V stance = foot;
+    if (hero && (alpine::airborne || g.ride || alpine::swim || slideLeft)) {
       foot = e.p + r * (side * .14f) + Y * .14f;
       if (g.ride || slideLeft)
         foot = foot + f * (side > 0 ? .7f : .35f);
-      else if (immersed(g.p))
-        foot = foot - f * .52f + Y * (.24f + .16f * sin(clockTime * 7) * side);
+      else if (alpine::swim > alpine::airborne)
+        foot =
+            foot - f * .52f +
+            Y * (.24f + .16f * sin(clockTime * alpine::motion.flutter) * side);
       else
-        foot = foot + f * (side * .27f) + Y * (side > 0 ? .3f : .09f);
+        foot =
+            foot + f * (side * .22f) +
+            Y * ((side > 0 ? .24f : .06f) + clamp(g.vy * .017f, -.06f, .12f));
+      if (!g.ride && !slideLeft)
+        foot = stance + (foot - stance) * max(alpine::airborne, alpine::swim);
     }
-    if (hero && g.grip.mode)
-      foot =
-          e.p + r * (side * .18f) + f * .26f +
-          Y * (.31f - (g.grip.mode == 1 ? .17f * side * sin(g.p.y * 9) : 0.f));
+    if (hero && alpine::climb) {
+      V hold = e.p + r * (side * .18f) + f * .26f +
+               Y * (.31f - ((g.grip.mode == 1 || g.grip.mode == 4)
+                                ? .19f * side * sin(g.p.y * alpine::motion.rung)
+                                : .08f * side * sin((g.p.x + g.p.z) * 9)));
+      foot = foot + (hold - foot) * alpine::climb;
+    }
     V delta = foot - hip;
     if (delta.len() > .829f * scale)
       foot = hip + delta.unit() * (.829f * scale);

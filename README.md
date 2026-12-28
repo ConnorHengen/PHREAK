@@ -1,4 +1,8 @@
-# PHREAK / Dead Air
+# Future Everest
+
+[Replacement specifications and production checklist](docs/REPLACEMENTS.md)
+
+Return Line is optional. Recover a Car Six tape and take it to the handset at the district entrance. Use Left and Right to tune by one step or Up and Down for five. Confirm at full signal to earn two dollars and a district reply. Check the journal for each transmission and the map for cyan marks. The final report tracks all ten.
 
 A ten-chapter C++ third-person and first-person shooter prototype set at Mega Plaza 07, an Arctic city built around a research complex. You play a hacker trying to expose the link between Brew 9 and the specimen labs on the city news feed. Use the panel left of shutter 07, reconnect the feeder at the far end of the right tank row, cross the turbine hall, take the left ramp, restart the exchange, ride the lift behind the console and transmit from the rooftop. Breaking the relay enables a manual bypass.
 
@@ -106,7 +110,7 @@ The smoke test checks the jump arc, switching, shot consumption, pellet hits, li
 
 Spend one dollar with E, Y or Triangle. You start with two dollars and collect one to three dollars by walking over the colour-coded bills dropped by defeated enemies. Each district kiosk and each of the three concourse machines has 30 servings. The front prompt shows the remaining stock. Its breakable TV cycles between animated local news, signal loss and static. Once the item drops into your bag, open the field kit with Tab or Select, change to Inventory, scroll past the guns and confirm to use it. Fizz restores 20 HP, Brew 9 restores 25 and clears cold, and a Power Brick restores 45. PHRG checkpoints keep supplies and in-progress purchases.
 
-Halfway through chapter 05, High Street opens into the shopping concourse. Ride the right escalator up to Cinema 7 for the looping Jurassic Parking trailer and explore the side balconies. The left escalator returns you to the fountains. Under the cinema, three machines sell all three products while you have cash. Continue under the balcony to the brake house and the second outdoor span. The retail art and two eight-frame sequences use assets/mall.png and assets/reels.png.
+Halfway through chapter 05, High Street opens into the shopping concourse. Ride the right escalator up to Cinema 7 for the looping Deep Time trailer and explore the side balconies. The left escalator returns you to the fountains. Under the cinema, three machines sell all three products while you have cash. Continue under the balcony to the brake house and the second outdoor span. The retail art and two eight-frame sequences use assets/mall.png and assets/reels.png.
 
 Watch patrols from cover. After losing sight of you, guards investigate your last known position. Use a staffed desk after speaking to its operator to trigger a delayed PA test and draw patrols off their route.
 
@@ -184,9 +188,9 @@ The spill uses animated translucent sheets, spray, fragments and a persistent pu
 
 Press Tab or M, controller Back / View, or the PlayStation touchpad button during free movement. Use Q/E or the bumpers to cycle pages. Arrows or the D-pad navigate. Enter, A or Cross selects a category, equips a piece or uses an inventory item. R, Y or Triangle rotates the gear preview. Escape or cancel backs out.
 
-Mira starts with one equipped item in each of five categories. After opening the first shutter look to the right for Pump 3. Enter the side room, use the steel vault door with a light strip and check both walls just inside. Open or close lockers using E, Y or Triangle. Opening one transfers its gear immediately. The first pair contains two sets and each remaining district holds one set, split between upper and lower gear lockers. All 55 additional pieces are cosmetic. Checkpoints and chapter travel retain your finds and selections. Talk to the shaman near the loading dock for a route hint.
+Mira starts in thermal layers with one available outer item per category. Select an equipped piece again to remove it. After opening the first shutter look to the right for Pump 3. Enter the side room, use the steel vault door with a light strip and check both walls just inside. Open or close lockers using E, Y or Triangle. Opening one transfers its gear immediately. The first pair contains two sets and each remaining district holds one set, split between upper and lower gear lockers. All 55 additional pieces are cosmetic. Checkpoints and chapter travel retain your finds and selections. Talk to the shaman near the loading dock for a route hint.
 
-The wardrobe uses one base mesh and 60 interchangeable parts on a shared skeleton in assets/mira.glb. The offline tools/alpine.cpp compiler generates the rig and fabric atlas. Run phreak --icons to render wardrobe thumbnails into the runtime assets/icons directory. Inventory uses a fixed portrait. Gear displays the animated model.
+The wardrobe uses one permanent mesh, three thermal meshes and 60 interchangeable parts on a shared skeleton in assets/mira.glb. The offline tools/alpine.cpp compiler generates the rig and fabric atlas. Run phreak --icons to render wardrobe thumbnails into the runtime assets/icons directory. Inventory uses a fixed portrait. Gear displays the animated model.
 
 The map follows each district's survey path. Amber shows your position and facing, cyan the explored route, and white elevated segments. It records distance along the route rather than individual rooms. PHRE saves preserve explored segments and calls. Earlier checkpoints begin recording from the load position.
 
@@ -215,7 +219,7 @@ Approach a resident and use E, Y or Triangle to speak. Return for a second line.
 
 ## Renderer checks
 
-PHREAK uses C and C++ only for host code. On macOS CMake downloads Apple’s pinned metal-cpp headers. SDL manages native windows and input. Shader source targets Metal and Direct3D 11.
+Future Everest uses C and C++ only for host code. On macOS CMake downloads Apple’s pinned metal-cpp headers. SDL manages native windows and input. Shader source targets Metal and Direct3D 11.
 
 Use F3 in windowed mode to see the backend, frame rate, CPU draw time and triangle counts in the title bar. Set PHREAK_REFERENCE=1 before launching to compare against software rendering. Run the executable with --gpu-smoke on a native desktop for a single presented frame or --render-check for a headless submission test.
 

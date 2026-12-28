@@ -54,7 +54,9 @@ void key(SDL_Keycode k) {
       turn += 1.57f;
     else if (grid) {
       if (k == SDLK_RETURN) {
-        if (!g.outfit.wear(row, cell)) {
+        if (g.outfit.worn[row] == cell)
+          g.outfit.worn[row] = -1;
+        else if (!g.outfit.wear(row, cell)) {
           sound(123, .11);
           return;
         }
@@ -65,7 +67,7 @@ void key(SDL_Keycode k) {
       row = (row + d + 5) % 5;
     else if (h || k == SDLK_RETURN) {
       grid = true;
-      cell = g.outfit.worn[row];
+      cell = max(0, g.outfit.worn[row]);
     }
   } else if ((page == 0 || page == 3) && d)
     district = clamp(district + d, 0, 9);
@@ -105,6 +107,8 @@ void draw() {
       if (n == district)
         rect(65, y - 4, 280, 22, steel);
       rect(72, y, 9, 9, l == g.level ? amber : known ? cyan : steel);
+      if (g.survey[l] & dispatch::sent)
+        rect(318, y, 7, 9, cyan);
       if (g.survey[l] & tapeFlag)
         rect(331, y, 7, 9, amber);
       label(93, y,
@@ -188,7 +192,8 @@ void draw() {
     for (int j = 0; j < 5; j++) {
       int y = 103 + j * 50;
       glass(250, y, 155, 42, j == row);
-      item(252, y - 1, 44, j * 12 + g.outfit.worn[j]);
+      if (g.outfit.worn[j] >= 0)
+        item(252, y - 1, 44, j * 12 + g.outfit.worn[j]);
       type(300, y + 13, slotName[j], 16, cream, 97);
     }
     for (int i = 0; i < 12; i++) {
@@ -201,11 +206,14 @@ void draw() {
     }
     int n = grid ? cell : g.outfit.worn[row];
     glass(423, 297, 321, 62);
-    if (g.outfit.has(row, n)) {
+    if (n < 0)
+      type(445, 319, row == 0 || row == 4 ? "NONE" : "THERMAL BASE", 16);
+    else if (g.outfit.has(row, n)) {
       item(428, 298, 60, row * 12 + n);
       type(493, 308, garment[row][n], 18, cream, 238);
-      type(494, 334, n == g.outfit.worn[row] ? "EQUIPPED" : "SELECT TO EQUIP",
-           13, cyan);
+      type(494, 334,
+           n == g.outfit.worn[row] ? "SELECT TO REMOVE" : "SELECT TO EQUIP", 13,
+           cyan);
     } else
       type(454, 319, "SEARCH GEAR VAULTS", 16);
   } else {
@@ -221,8 +229,18 @@ void draw() {
           1.7f);
     label(84, 184, feeds[g.level].lead, 1.45f, cream);
     label(84, 218, "LAST CONTACT", 2, cyan);
-    label(84, 258, g.level && g.step ? mission().message : "NO TRANSMISSION",
-          1.55f);
+    int logLevel = sector(district);
+    ice::type(345, 218,
+              g.survey[logLevel] & dispatch::sent ? "RETURN LINE   /   SENT"
+              : g.survey[logLevel] & tapeFlag     ? "TAKE TAPE TO ENTRY HANDSET"
+                                                  : "RETURN LINE   /   NO TAPE",
+              14, amber, 365);
+    ice::type(84, 258,
+              g.survey[logLevel] & dispatch::sent
+                  ? dispatch::routes[logLevel].reply
+              : g.level && g.step ? mission().message
+                                  : "NO TRANSMISSION",
+              14, cream, 624);
     if (g.survey[g.level] & callLogged)
       label(84, 287, tenants[g.level].name, 1.45f, cyan);
     badge(632, 95, 3);

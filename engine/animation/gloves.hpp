@@ -37,13 +37,19 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
   for (int side : {1, -1}) {
     if (snack && side < 0)
       continue;
-    if (!g.grip.mode && side < 0 && !action && !g.weapon && !reload)
+    if (!immersed(g.p) && !g.grip.mode && side < 0 && !action && !g.weapon &&
+        !reload)
       continue;
     V pos = gun + (side > 0 ? V{.053, -.123, -.04} : V{-.064, -.106, .146});
-    if (g.grip.mode)
+    if (immersed(g.p)) {
+      float t = clockTime * alpine::motion.stroke + (side < 0 ? pi : 0);
+      pos = {side * (.18f + .11f * sin(t)), -.19f + .089f * sin(t),
+             .44f + .14f * cos(t)};
+    } else if (g.grip.mode)
       pos = {side * .182f,
-             -.046f +
-                 (g.grip.mode == 1 ? .087f * side * sin(g.p.y * 9) : .064f),
+             -.046f + (g.grip.mode == 1
+                           ? .087f * side * sin(g.p.y * alpine::motion.rung)
+                           : .064f),
              .39f};
     else if (action)
       pos = {side * (typing ? .116f : .069f),
@@ -52,7 +58,7 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
     else if (side < 0)
       pos.y += .095f * sin(reload * pi);
     if (g.grip.mode == 4) {
-      pos.y += side * .076f * sin(g.p.y * 9);
+      pos.y += side * .076f * sin(g.p.y * alpine::motion.rung);
       V pick = pos + Y * .148f;
       pipe(pos - Y * .12f, pick, .013, 39);
       pipe(pick - Z * .035, pick + Z * .115, .017, 6);
@@ -64,10 +70,11 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
         auto [p, u, v, b] = mitten[i + k];
         if (b >= 2) {
           int finger = (b - 2) / 3;
-          float curl = action ? (typing ? .22f + .20f * sin(handTime * 26 +
-                                                            finger * 2 + side)
-                                        : .31f + .27f * cos(handTime * 8))
-                              : .65f;
+          float curl = immersed(g.p) ? .12f
+                       : action ? (typing ? .22f + .20f * sin(handTime * 26 +
+                                                              finger * 2 + side)
+                                          : .31f + .27f * cos(handTime * 8))
+                                : .65f;
           if (finger == 0 && !action)
             curl = .36f + kick * .25f;
           for (int n = b; n >= finger * 3 + 2; n--) {

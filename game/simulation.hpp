@@ -266,7 +266,7 @@ void update(float dt) {
       if (g.grip.mode)
         break;
       V q = g.p + d;
-      if (wet && !deepWater(q) && !shallows(q)) {
+      if (wet && g.vy <= 0 && !deepWater(q) && !shallows(q)) {
         q.y = 14;
         if (valid(q)) {
           g.p = q;
@@ -308,8 +308,9 @@ void update(float dt) {
         }
       if (!wet && immersed(g.p))
         waterSound(4);
-      if (g.p.y <=
-          ground(g.p) + ((deepWater(g.p) || shallows(g.p)) ? .035f : 0.f)) {
+      if (g.vy <= 0 &&
+          g.p.y <=
+              ground(g.p) + ((deepWater(g.p) || shallows(g.p)) ? .035f : 0.f)) {
         if (g.vy < -6 && !immersed(g.p))
           footfall(outside(g.p), true);
         g.p.y = ground(g.p);
@@ -319,7 +320,11 @@ void update(float dt) {
         actual.y = 0;
         if (actual.len() > .0001f)
           gaitAxis = actual.unit();
-        gaitLength = crouch ? .18f : sprint ? .34f : .27f;
+        gaitLength += ((crouch   ? .18f
+                        : sprint ? .34f
+                                 : .27f) -
+                       gaitLength) *
+                      min(1.f, dt * 12);
         bob += actual.len() * (sprint ? 2.13f : 2.54f);
         stridePose = actual.len() > .001f ? bob : 0;
         if (int(prev / pi) != int(bob / pi)) {
@@ -337,7 +342,11 @@ void update(float dt) {
           }
         }
         if (jumpBuffer > 0 && g.stage != 2) {
-          g.vy = immersed(g.p) ? 3.2f : 6.85f;
+          // Clear the 1.22 m pool lip even at the trough of the swell.
+          bool swimming = immersed(g.p);
+          g.vy = swimming ? 7.55f : 6.85f;
+          if (swimming)
+            waterSound(4);
           ledgeGrace = jumpBuffer = 0;
           crouch = false;
           sound(145, .085, .45);

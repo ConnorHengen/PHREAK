@@ -29,7 +29,11 @@ vector<string> choices() {
             "GRAPHICS",
             "CONTROLS",
             "BACK"};
-  if (screen == 2)
+  if (screen == 7)
+    return {"OPENING FILM", "FIELD MANUAL", "BACK"};
+  if (screen == 0 && !session)
+    return {"NEW GAME", "CONTINUE", "OPTIONS", "EXTRAS", "CREDITS", "QUIT"};
+  if (screen == 2 || screen == 8)
     return {"BACK"};
   if (screen == 3 || screen == 4)
     return {"LOAD GAME", "NEW GAME", "MAIN MENU"};
@@ -38,6 +42,44 @@ vector<string> choices() {
   if (session)
     r.insert(r.begin() + 1, "SAVE GAME");
   return r;
+}
+bool titleScreen() { return screen == 0 && !session; }
+int menuHit(int x, int y) {
+  bool start = titleScreen();
+  int top = start ? 172 : 186, step = start ? 43 : 29;
+  int row = (y - top) / step;
+  if (x < (start ? 269 : 51) || x >= (start ? 531 : 350) || y < top ||
+      row >= int(choices().size()) || (y - top) % step >= (start ? 35 : 24))
+    return -1;
+  return row;
+}
+void titleDraw() {
+  copy_n(ice::summit, N, pixels);
+  for (int n = 0; n < 155; n++) {
+    int x = int(n * 59 + clockTime * (10 + n % 17)) % W,
+        y = int(n * 113 + clockTime * (19 + n % 31)) % H;
+    ice::dot(x, y, cream, .55f);
+    if (n % 5 == 0)
+      ice::dot(x + 1, y + 1, cream, .32f);
+  }
+  auto rows = choices();
+  for (int i = 0; i < int(rows.size()); i++) {
+    int y = 172 + 43 * i;
+    bool active = selection == i;
+    ice::glass(269, y, 262, 35, active, 19);
+    float w = 0;
+    for (char c : rows[i])
+      w += (c == ' ' ? 10 : c == 'I' ? 11 : c == 'M' || c == 'W' ? 26 : 20);
+    ice::type(398 - int(w * .5f), y + 6, rows[i], 23);
+    if (active)
+      for (int s : {-1, 1})
+        for (int j = -9; j <= 9; j++)
+          rect(400 + s * (148 + int(3 * sin(clockTime * 6))) -
+                   (s > 0 ? 14 - abs(j) : 0),
+               y + 17 + j, 15 - abs(j), 1, amber);
+  }
+  if (noticeTime > 0)
+    ice::type(18, 425, notice, 14, cream, 246);
 }
 SDL_Window *window;
 void activate() {
@@ -61,6 +103,7 @@ void activate() {
   else if (s == "SAVE GAME")
     saveGame();
   else if (s == "NEW GAME") {
+    cinema::pending = 1;
     visits.mask = 0;
     targeting = {};
     resetFreight();
@@ -85,7 +128,13 @@ void activate() {
     menu(1);
   else if (s == "QUIT")
     running = false;
-  else if (s == "CREDITS" || s == "CONTROLS")
+  else if (s == "CREDITS")
+    menu(8);
+  else if (s == "EXTRAS")
+    menu(7);
+  else if (s == "OPENING FILM")
+    cinema::pending = 1;
+  else if (s == "FIELD MANUAL" || s == "CONTROLS")
     menu(2);
   else if (s.starts_with("MOUSE"))
     sensitivity = sensitivity % 10 + 1;
@@ -119,6 +168,35 @@ void badge(int x, int y, int k) {
 }
 #include "field.hpp"
 void overlay() {
+  if (!playing && screen == 9) {
+    using namespace ice;
+    background();
+    glass(78, 68, 644, 310);
+    type(118, 98, "CAR SIX   /   " + string(dispatch::routes[g.level].service),
+         25);
+    type(118, 148, "ALIGN THE CARRIER TO SEND THE RECORDING", 15, cyan);
+    int error = dispatch::error();
+    for (int i = 0; i < 49; i++) {
+      int h = i % 5 ? 9 : 19;
+      rect(132 + 11 * i, 220 - h, 2, h, cream);
+    }
+    rect(132 + 11 * dispatch::dial, 181, 4, 52, amber);
+    rect(132, 251, 532, 9, ink);
+    rect(132, 251, 532 - 11 * error, 9, error ? cyan : amber);
+    type(132, 278,
+         error ? "SIGNAL   " + to_string(100 - error * 2) + "%"
+               : "LOCKED   /   TRANSMIT",
+         19, cream);
+    type(132, 335,
+         pad.active ? "D PAD   TUNE      CONFIRM   SEND      CANCEL   EXIT"
+                    : "ARROWS   TUNE      ENTER   SEND      ESC   EXIT",
+         15, cream, 540);
+    return;
+  }
+  if (!playing && titleScreen()) {
+    titleDraw();
+    return;
+  }
   if (!playing && screen == 5) {
     field::draw();
     return;
@@ -128,9 +206,11 @@ void overlay() {
     ice::glass(25, 29, 751, 373, false, 15);
     if (screen != 2 && screen != 3)
       ice::photo(414, 49, 332);
-    ice::type(65, 58, "PHREAK", 65, 0xfff7f6ff, 314);
+    ice::type(65, 58, "FUTURE EVEREST", 35, 0xfff7f6ff, 314);
     ice::type(68, 135,
-              screen == 6   ? "GRAPHICS"
+              screen == 7   ? "EXTRAS"
+              : screen == 8 ? "CREDITS"
+              : screen == 6 ? "GRAPHICS"
               : screen == 1 ? "OPTIONS"
               : screen == 2 ? "CONTROLS"
               : screen == 3 ? "BROADCAST COMPLETE"
@@ -148,6 +228,14 @@ void overlay() {
       ice::type(403, 406, "FORTY BOARDED. THE TRAIN ARRIVED EMPTY.", 13, cream,
                 349);
     if (screen == 3) {
+      ice::type(65, 310,
+                "RETURN LINE   " + to_string(dispatch::count()) + " / 10", 16,
+                cyan);
+      ice::type(65, 340,
+                dispatch::count() == 10  ? "TEN DISTRICTS REBROADCAST THE TAPE"
+                : dispatch::count() >= 5 ? "THE WARD GETS A RESCUE CHANNEL"
+                                         : "THE RETURN LINE FALLS SILENT",
+                14, cream, 306);
       bezel(412, 113, 354, 192);
       label(430, 136, "FLIGHT 07   /   LAST CONTACT", 1.65, cyan);
       label(430, 172,
@@ -175,6 +263,13 @@ void overlay() {
             : tapeCount() >= 5 ? "CITY ORDERS A PUBLIC INQUIRY"
                                : "TRANSIT DENIES THE MANIFEST",
             1.43, amber);
+    }
+    if (screen == 8) {
+      ice::type(66, 250, "MIRA   /   CAR SIX", 18);
+      ice::type(66, 286, "SUMMIT PLAZA   /   SECTOR 07", 15, cyan);
+      ice::type(66, 316, "SDL   /   JOLT PHYSICS", 15);
+      ice::type(66, 343, "CGLTF   /   STB   /   H264BSD   /   MINIMP4", 13,
+                cream, 322);
     }
     if (screen == 2) {
       label(45, 240, "WASD MOVE    SHIFT RUN    SPACE JUMP", 2);

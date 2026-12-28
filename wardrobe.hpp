@@ -1,6 +1,6 @@
 struct Outfit {
   unsigned short owned[5] = {1, 1, 1, 1, 1};
-  int worn[5]{};
+  int worn[5]{-1,-1,-1,-1,-1};
   unsigned guns = 1;
   bool has(int row, int i) const {
     return i >= 0 && i < 12 && (owned[row] & (1u << i));

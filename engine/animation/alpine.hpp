@@ -1,6 +1,28 @@
 namespace alpine {
-vector<Vertex> pieces[61];
+vector<Vertex> pieces[64];
+// Override the procedural rig without changing simulation timings.
+struct Tuning {
+  float stroke = 4.6f, flutter = 7, rung = 9, kickAngle = .044f,
+        kickDistance = .038f, muzzleRise = .12f;
+  float reload[9] = {0, .08f, .33f, .81f, 1, .94f, .56f, .13f, 0};
+} motion;
+void tune() {
+  ifstream f("assets/motion.txt");
+  Tuning t;
+  if (!(f >> t.stroke >> t.flutter >> t.rung >> t.kickAngle >> t.kickDistance >>
+        t.muzzleRise))
+    return;
+  for (float &v : t.reload)
+    if (!(f >> v) || !(v >= 0 && v <= 1))
+      return;
+  if (t.stroke > 0 && t.stroke <= 15 && t.flutter > 0 && t.flutter <= 20 &&
+      t.rung > 0 && t.rung <= 18 && abs(t.kickAngle) < .2f &&
+      abs(t.kickDistance) < .2f && abs(t.muzzleRise) < .4f &&
+      t.reload[0] == 0 && t.reload[8] == 0)
+    motion = t;
+}
 bool load() {
+  tune();
   int w, h, n;
   auto data = stbi_load("assets/alpine.png", &w, &h, &n, 3);
   if (!data || w != 256 || h != 256)
@@ -10,28 +32,41 @@ bool load() {
   stbi_image_free(data);
   cgltf_data *m = nullptr;
   cgltf_options opt{};
-  if (cgltf_parse_file(&opt, "assets/mira.glb", &m) ||
-      cgltf_load_buffers(&opt, m, "assets/mira.glb") || cgltf_validate(m) ||
-      m->meshes_count != 61)
+  if (cgltf_parse_file(&opt, "assets/mira.glb", &m))
     return false;
-  for (int i = 0; i < 61; i++) {
+  unique_ptr<cgltf_data, decltype(&cgltf_free)> owner(m, cgltf_free);
+  if (m->skins_count != 1 || m->skins[0].joints_count != 22 ||
+      cgltf_load_buffers(&opt, m, "assets/mira.glb") || cgltf_validate(m) ||
+      m->meshes_count != 64)
+    return false;
+  for (int i = 0; i < 64; i++) {
+    if (m->meshes[i].primitives_count != 1)
+      return false;
     auto &pr = m->meshes[i].primitives[0];
     auto pos = cgltf_find_accessor(&pr, cgltf_attribute_type_position, 0),
          uv = cgltf_find_accessor(&pr, cgltf_attribute_type_texcoord, 0),
          j = cgltf_find_accessor(&pr, cgltf_attribute_type_joints, 0);
     if (!pos || !uv || !j)
       return false;
-    for (size_t k = 0; k < pos->count; k++) {
+    size_t count = pr.indices ? pr.indices->count : pos->count;
+    if (!count || count % 3 || pr.type != cgltf_primitive_type_triangles)
+      return false;
+    for (size_t index = 0; index < count; index++) {
+      size_t k =
+          pr.indices ? cgltf_accessor_read_index(pr.indices, index) : index;
+      if (k >= pos->count || k >= j->count || k >= uv->count)
+        return false;
       float a[4], b[4], c[4];
       cgltf_accessor_read_float(pos, k, a, 4);
       cgltf_accessor_read_float(uv, k, b, 4);
       cgltf_accessor_read_float(j, k, c, 4);
-      if (c[0] >= 22)
+      if (!(c[0] >= 0 && c[0] < 22 && b[0] >= 0 && b[0] < 1 && b[1] >= 0 &&
+            b[1] < 1))
         return false;
       pieces[i].push_back({{a[0], a[1], a[2]}, b[0], b[1], int(c[0])});
     }
   }
-  cgltf_free(m);
+
   return true;
 }
 struct Strand {
@@ -43,6 +78,13 @@ struct Strand {
 };
 Strand sway, trail;
 float lastTurn;
+float gait = 0, swim = 0, climb = 0, airborne = 0;
+float reloadPose() {
+  float t = clamp(reloadTime / guns[g.weapon].reload, 0.f, 1.f);
+  float u = (1 - t) * 8;
+  int i = min(7, int(u));
+  return motion.reload[i] + (motion.reload[i + 1] - motion.reload[i]) * (u - i);
+}
 void tick(float dt) {
   float turn = clamp(remainder(g.angle - lastTurn, 2 * pi) / dt, -6.f, 6.f);
   lastTurn = g.angle;
@@ -52,6 +94,14 @@ void tick(float dt) {
   if (velocity.len() > 16)
     velocity = {};
   V local = velocity.yaw(-g.angle);
+  auto approach = [&](float &weight, bool active) {
+    weight += clamp(float(active) - weight, -dt * 8, dt * 9);
+  };
+  approach(gait, stridePose != 0 && !g.grip.mode && !immersed(g.p) &&
+                     abs(g.vy) < .1f);
+  approach(climb, g.grip.mode != 0);
+  approach(swim, immersed(g.p) && g.vy <= 0);
+  approach(airborne, abs(g.vy) > .1f && !g.grip.mode && !g.ride);
   sway.tick(turn * 9 - local.x * 6 + sin(stridePose) * 31, dt);
   trail.tick(clamp(-g.vy * 7, -44.f, 44.f) + abs(local.z) * 7 +
                  (stridePose ? 11 * cos(stridePose * 2) : 0),
@@ -77,7 +127,10 @@ void piece(int i, const Basis *rig, bool actor = false) {
 void avatar(const Basis *rig, const int *worn, bool live) {
   piece(0, rig);
   for (int i = 0; i < 5; i++)
-    piece(1 + i * 12 + worn[i], rig);
+    if (worn[i] >= 0)
+      piece(1 + i * 12 + worn[i], rig);
+    else if (i >= 1 && i <= 3)
+      piece(60 + i, rig);
   if (worn[0] == 10)
     return;
   V a = rig[5].point({0, 1.681, -.158});

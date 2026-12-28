@@ -34,6 +34,15 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
            hero && (handTime > 0 || hacking || cut || heldCargo >= 0 ||
                     g.grip.mode || g.ride || swimming || g.sip || g.dropTime);
   auto world = [&](V p) {
+    if (hero) {
+      p.y += alpine::gait * .029f * sin(2 * bob);
+      p.x += alpine::gait * .022f * sin(bob);
+      p = (p - Y * .94f)
+              .pitch(-alpine::swim * .52f - alpine::gait * gaitLength * .31f +
+                     kick * alpine::motion.kickAngle) +
+          Y * .94f;
+      p.z -= kick * alpine::motion.kickDistance;
+    }
     if (hero && g.ride) {
       p.y -= .68f;
       p.z -= .28f * (p.y - .5f);
@@ -128,13 +137,14 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
                 (p - origin).roll(-s * (.66f + .65f * e.fall)).yaw(-s * 1.43f);
         }
         if (b >= base && b < base + 4) {
-          float lower = hero      ? -g.look + reloadTime * .64f - kick * .11f
-                        : local   ? .98f - shield * 1.63f
-                        : working ? .32f + .074f * sin(clockTime * 8 + s * 1.7f)
-                        : scientist ? 1.12f - shield * 1.87f -
-                                          (!local && g.step && s > 0 ? .91f : 0)
-                        : alien     ? .66f - swipe * 1.1f + .29f * step
-                                    : 0;
+          float lower =
+              hero        ? -g.look + alpine::reloadPose() * .68f - kick * .11f
+              : local     ? .98f - shield * 1.63f
+              : working   ? .32f + .074f * sin(clockTime * 8 + s * 1.7f)
+              : scientist ? 1.12f - shield * 1.87f -
+                                (!local && g.step && s > 0 ? .91f : 0)
+              : alien     ? .66f - swipe * 1.1f + .29f * step
+                          : 0;
           if (alien)
             p = pivot[base + 1] +
                 (p - pivot[base + 1]).yaw(s * (.52f - .41f * swipe));
@@ -167,7 +177,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         if (g.grip.mode)
           p = {side * .24f,
                1.67f + (g.grip.mode == 1 || g.grip.mode == 4
-                            ? .24f * side * sin(g.p.y * 9)
+                            ? .24f * side * sin(g.p.y * alpine::motion.rung)
                         : g.grip.mode == 3
                             ? clamp(g.grip.top.y - g.p.y - 1.67f, -.81f, 0.f)
                             : .07f * side * sin((g.p.x + g.p.z) * 9)),
@@ -176,18 +186,31 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
           float sip = clamp(min(2.25f - g.sip, g.sip) * 1.7f, 0.f, 1.f);
           p = {side * .075f, 1.11f + sip * (side > 0 ? .4f : .21f),
                .38f - .13f * sip};
-        } else if (swimming)
-          p = {side * .52f, 1.25f + .15f * sin(clockTime * 4),
-               .31f * cos(clockTime * 4) * side};
-        else if (g.ride)
+        } else if (swimming) {
+          float t = clockTime * alpine::motion.stroke + (side < 0 ? pi : 0);
+          p = {side * (.33f + .105f * sin(t)), 1.31f + .32f * sin(t),
+               .24f + .42f * cos(t)};
+        } else if (g.ride)
           p = {side * .38f, 1.9f, .18f};
         else if (typing || hacking || g.dropTime)
           p.y += .056f * sin(clockTime * 21 + side * 1.57f);
         else if (heldCargo < 0)
           p.y = .91f;
-        reach(rig, side, world(p), state.facing);
+        V wrist = rig[side < 0 ? 9 : 17].point(pivot[side < 0 ? 9 : 17]);
+        reach(rig, side,
+              wrist + (world(p) - wrist) * (g.grip.mode ? alpine::climb
+                                            : swimming  ? alpine::swim
+                                                        : 1.f),
+              state.facing);
       }
     }
+  }
+  if (hero && !useHands && reloadTime > 0) {
+    V hand = rig[17].point(pivot[17]), left = rig[9].point(pivot[9]);
+    float t = alpine::reloadPose();
+    V feed = hand - Y * (.13f + .23f * max(0.f, sin(2 * pi * reloadTime /
+                                                    guns[g.weapon].reload)));
+    reach(rig, -1, left + (feed - left) * t, state.facing);
   }
   if (poseOnly)
     return;
@@ -210,8 +233,12 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       packageModel(hand - Y * .038f, g.snack, g.sip < 1.7f ? -.8f : 0,
                    g.sip < 1.7f);
     if (!useHands) {
-      axis = Z.pitch(g.look + kick * .12f - reloadTime * .42f).yaw(g.angle);
-      V up = Y.pitch(g.look + kick * .12f - reloadTime * .42f).yaw(g.angle);
+      axis = Z.pitch(g.look + kick * alpine::motion.muzzleRise -
+                     alpine::reloadPose() * .53f)
+                 .yaw(g.angle);
+      V up = Y.pitch(g.look + kick * alpine::motion.muzzleRise -
+                     alpine::reloadPose() * .53f)
+                 .yaw(g.angle);
       pipe(hand, hand - up * .145f, .041, 9);
       if (g.weapon) {
         pipe(hand + axis * .09f,

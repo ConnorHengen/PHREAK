@@ -153,6 +153,7 @@ struct Vertex {
 vector<Vertex> mesh;
 V pivot[22];
 
+bool immersed(V);
 #include "engine/animation/alpine.hpp"
 #include "engine/animation/gloves.hpp"
 bool load() {
@@ -504,7 +505,7 @@ void restore() {
       g.outfit.guns = 7;
     for (int i = 0; i < 5; i++)
       if (!g.outfit.has(i, g.outfit.worn[i]))
-        g.outfit.worn[i] = 0;
+        g.outfit.worn[i] = -1;
     if (g.level == 2 && !g.brood.members[0].age)
       g.brood.members[0].p = tankAt(0) + Y * 1.68f;
     for (auto &d : drops)
@@ -516,6 +517,8 @@ void restore() {
   } else
     announce("NO CHECKPOINT");
 }
+#include "engine/media/playback.hpp"
+#include "game/dispatch.hpp"
 #include "game/weapons.hpp"
 #include "game/interactions.hpp"
 #include "game/simulation.hpp"
@@ -562,7 +565,7 @@ int main(int argc, char **argv) {
 #elif defined(__APPLE__)
   SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, "metal", SDL_HINT_OVERRIDE);
 #endif
-  window = SDL_CreateWindow("PHREAK / DEAD AIR", SDL_WINDOWPOS_CENTERED,
+  window = SDL_CreateWindow("FUTURE EVEREST", SDL_WINDOWPOS_CENTERED,
                             SDL_WINDOWPOS_CENTERED, 1280, 720,
                             SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
   auto renderer = SDL_CreateRenderer(
@@ -635,7 +638,7 @@ int main(int argc, char **argv) {
       if (ev.type == SDL_WINDOWEVENT &&
           ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST && playing)
         menu(0);
-      if (!playing && screen == 5 &&
+      if (!playing && (screen == 5 || screen == 9) &&
           (ev.type == SDL_MOUSEMOTION || ev.type == SDL_MOUSEBUTTONDOWN))
         continue;
       if (ev.type == SDL_MOUSEMOTION && (hacking || cut > 0) && playing)
@@ -646,9 +649,8 @@ int main(int argc, char **argv) {
           g.look = clamp(g.look - ev.motion.yrel * sensitivity * .00036f *
                                       (1 - .55f * zoom),
                          -1.48f, 1.48f);
-        } else if (ev.motion.x < 325 && ev.motion.y >= 186 &&
-                   ev.motion.y < 186 + 29 * choices().size())
-          selection = (ev.motion.y - 186) / 29;
+        } else if (int row = menuHit(ev.motion.x, ev.motion.y); row >= 0)
+          selection = row;
       }
       if (playing && !g.sip && !hacking && ev.type == SDL_MOUSEBUTTONDOWN &&
           ev.button.button == SDL_BUTTON_RIGHT)
@@ -657,9 +659,8 @@ int main(int argc, char **argv) {
           ev.button.button == SDL_BUTTON_LEFT) {
         if (playing)
           shoot = true;
-        else if (ev.button.x >= 44 && ev.button.x < 325 && ev.button.y >= 186 &&
-                 ev.button.y < 186 + 29 * choices().size()) {
-          selection = (ev.button.y - 186) / 29;
+        else if (int row = menuHit(ev.button.x, ev.button.y); row >= 0) {
+          selection = row;
           activate();
         }
       }
@@ -683,7 +684,7 @@ int main(int argc, char **argv) {
         if (b == SDL_CONTROLLER_BUTTON_BACK ||
             b == SDL_CONTROLLER_BUTTON_TOUCHPAD)
           key = SDLK_TAB;
-        if (!playing && screen == 5) {
+        if (!playing && (screen == 5 || screen == 9)) {
           if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER)
             key = SDLK_q;
           if (b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)
@@ -701,6 +702,10 @@ int main(int argc, char **argv) {
         continue;
       if (key == SDLK_F3) {
         video::change(window, 4);
+        continue;
+      }
+      if (!playing && screen == 9) {
+        dispatch::key(key);
         continue;
       }
       if (!playing && screen == 5) {
@@ -723,7 +728,9 @@ int main(int argc, char **argv) {
         continue;
       }
       if (key == SDLK_ESCAPE) {
-        if (playing || screen)
+        if (screen == 2 && !playing)
+          menu(1);
+        else if (playing || screen)
           menu(0);
         else if (session)
           resume();
@@ -797,6 +804,11 @@ int main(int argc, char **argv) {
         if (key == SDLK_F9)
           restore();
       }
+    }
+    if (cinema::pending) {
+      cinema::play(renderer, tex);
+      last = SDL_GetPerformanceCounter();
+      continue;
     }
     if (pad.shot() && playing)
       shoot = true;

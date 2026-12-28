@@ -180,6 +180,8 @@ string prompt() {
     return "E   /   DELI LUNCH   2 DOLLARS";
   if (int i = neighbour(); i >= 0)
     return string("E   /   TALK   ") + people[i].name;
+  if (handset() && dispatch::ready())
+    return "E   /   TRANSMIT CAR SIX TAPE";
   if (handset())
     return string("E   /   CALL   ") + tenants[g.level].name;
   if (shopping() || counter() >= 0)
