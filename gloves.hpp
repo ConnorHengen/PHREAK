@@ -37,10 +37,15 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
   for (int side : {1, -1}) {
     if (snack && side < 0)
       continue;
-    if (side < 0 && !action && !g.weapon && !reload)
+    if (!g.grip.mode && side < 0 && !action && !g.weapon && !reload)
       continue;
     V pos = gun + (side > 0 ? V{.053, -.123, -.04} : V{-.064, -.106, .146});
-    if (action)
+    if (g.grip.mode)
+      pos = {side * .182f,
+             -.046f +
+                 (g.grip.mode == 1 ? .087f * side * sin(g.p.y * 9) : .064f),
+             .39f};
+    else if (action)
       pos = {side * (typing ? .116f : .069f),
              -.118f - .022f * cos(handTime * 6),
              .36f + .09f * sin(handTime * 3)};

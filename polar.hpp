@@ -133,7 +133,8 @@ bool routeValid(V p) {
       abs(p.x - a.x) > a.r - .48f || p.y + .2f < a.y)
     return false;
   for (auto o : mission().props)
-    if (hypot(p.x - o.x, p.z - o.z) < o.r + .35f)
+    if (hypot(p.x - o.x, p.z - o.z) < o.r + .35f &&
+        p.y < section(o.z).y + o.h - .01f)
       return false;
   for (int i : {1, 2}) {
     V q = consoleAt(i);

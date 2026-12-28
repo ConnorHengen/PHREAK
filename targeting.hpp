@@ -1,6 +1,7 @@
 // Only visible hostile pixels from the last world pass are eligible.
 // Weapon models and the HUD have not yet written to the depth buffer.
 struct Targeting {
+  static constexpr int machines = 4 + specimens, count = machines + 2;
   int selected = -1;
   bool latched = false;
   float vertical = 0, lateral = 0;
@@ -15,19 +16,23 @@ struct Targeting {
                        : base + Y * (vertical * .76f);
     return p + X.yaw(g.angle) * (lateral * (vertical > .85f ? .078f : .205f));
   }
-  bool seen[4 + specimens]{};
+  bool seen[count]{};
   bool hostile(int i) const {
     if (i < 4)
       return role(i) != 2 && g.guards[i].hp > 0;
+    if (i >= machines)
+      return (g.level >= 4 || jamming()) && sentryDamage(i - machines) < 60;
     auto &s = g.brood.members[i - 4];
     return i - 4 < organismCount() && s.age >= 1.1f && s.hp > 0;
   }
   V center(int i) const {
+    if (i >= machines)
+      return g.level == 3 ? turbine(i - machines) : securityHub(i - machines);
     return i < 4 ? g.guards[i].p + Y * 1.24f
                  : g.brood.members[i - 4].p + Y * .38f;
   }
   void observe() {
-    for (int i = 0; i < 4 + specimens; i++) {
+    for (int i = 0; i < count; i++) {
       seen[i] = false;
       if (!hostile(i) || concealed(cam, center(i)))
         continue;
@@ -43,8 +48,9 @@ struct Targeting {
               v = int(sy + y * .085f * lens / p.z);
           if (u >= 0 && u < W && v >= 0 && v < H) {
             int hit = ids[u + v * W] - 100;
-            if (i < 4 ? (hit >= 0 && hit / 32 == i)
-                      : (hit == 410 + i - 4 || hit == 420 + i - 4))
+            if (i >= machines ? hit == (g.level == 3 ? 640 : 140) + i - machines
+                : i < 4       ? (hit >= 0 && hit / 32 == i)
+                              : (hit == 410 + i - 4 || hit == 420 + i - 4))
               seen[i] = true;
           }
         }
@@ -71,7 +77,7 @@ struct Targeting {
       latched = false;
     if (selected < 0) {
       float best = cos(19.f * pi / 180);
-      for (int i = 0; i < 4 + specimens; i++)
+      for (int i = 0; i < count; i++)
         if (visible(i)) {
           float score = direction(i).z;
           if (score > best) {
@@ -86,7 +92,7 @@ struct Targeting {
       int choice = selected;
       float best = 1e6f;
       V from = direction(selected);
-      for (int i = 0; i < 4 + specimens; i++)
+      for (int i = 0; i < count; i++)
         if (i != selected && visible(i)) {
           V to = direction(i);
           if (to.z < .55f)

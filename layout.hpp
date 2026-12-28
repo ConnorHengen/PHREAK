@@ -80,5 +80,6 @@ bool blockedIsland(V p) {
   if (!g.level)
     return false;
   auto d = p - workbench();
-  return abs(d.x) < 1.23f && abs(d.z) < .59f;
+  return abs(d.x) < 1.23f && abs(d.z) < .59f &&
+         d.y < (d.x < .45f ? 1.49f : .94f);
 }

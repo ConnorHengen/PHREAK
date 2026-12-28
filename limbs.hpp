@@ -37,6 +37,10 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
       else
         foot = foot + f * (side * .27f) + Y * (side > 0 ? .3f : .09f);
     }
+    if (hero && g.grip.mode)
+      foot =
+          e.p + r * (side * .18f) + f * .26f +
+          Y * (.31f - (g.grip.mode == 1 ? .17f * side * sin(g.p.y * 9) : 0.f));
     V delta = foot - hip;
     if (delta.len() > .829f * scale)
       foot = hip + delta.unit() * (.829f * scale);

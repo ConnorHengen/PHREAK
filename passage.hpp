@@ -26,6 +26,8 @@ bool cacheNear() {
   return g.secret == 1 &&
          (g.p - local(room().depth + 2.8f, .25f)).len() < 1.45f;
 }
+float entryHeight();
+float exitHeight();
 bool passageValid(V p) {
   bool entry = p.z < .5f;
   V d = p - (entry ? V{0, 0, -6} : threshold());
@@ -33,15 +35,22 @@ bool passageValid(V p) {
     if (abs(d.x) > 1.48f)
       return false;
     if (entry)
-      return d.z > 5.65f && (g.transit != 3 || g.gap >= 2.15f);
-    return d.z < .35f && g.transit == 1 && g.gap >= 2.15f;
+      return d.z > 5.65f && !(g.returning && g.transit == 2) &&
+             entryHeight() >= 2.15f;
+    return d.z < .35f && exitHeight() >= 2.15f && g.transit != 2;
   }
-  return entry || g.transit == 1 || g.transit == 2;
+  return entry || g.transit == 1 || g.transit == 2 || g.returning;
 }
 float exitHeight() {
+  if (g.returning)
+    return g.transit == 3 ? g.gap : 0;
   return g.transit == 1 || g.transit == 2 ? max(0.f, g.gap) : 0;
 }
-float entryHeight() { return g.transit == 3 ? g.gap : 3.3f; }
+float entryHeight() {
+  if (g.returning && g.transit == 2)
+    return max(0.f, g.gap);
+  return g.transit == 3 ? g.gap : 3.3f;
+}
 V doorOffset(int slot) {
   switch (slot) {
   case 30:
@@ -63,7 +72,16 @@ V doorOffset(int slot) {
 void chamber(V p, float rear, float front, float width, bool arrival) {
   for (int s : {-1, 1}) {
     V edge = p + X * (s * 1.9f);
-    quad(edge, Z * 6, Y * 3.3f, 52, 1, 2);
+    quad(edge, Z * 6, Y * 3.3f, 232, 1, 2);
+    V plate = edge - X * (s * .11f) + Z * 3 + Y * 1.14;
+    box(plate - V{.06, 0, .38}, {.12, .82, .76}, 9);
+    quad(plate - X * (s * .065f) - Z * (s * .36f) + Y * .04f, Z * (s * .72f),
+         Y * .74f, 230, 1.4f);
+    quad(plate - X * (s * .065f) - Z * .36f + Y * (arrival ? -.09f : .86f),
+         Z * .72f, Y * .05f, 94, 1.7f);
+    for (float z : {.5f, 4.53f})
+      quad(edge - X * (s * .015f) + Z * z + Y * 1.22f, Z * .99f, Y * .99f, 233,
+           1.2f);
     for (float z : {.14f, 2.f, 4.f, 5.86f}) {
       V rail = edge + Z * z - X * (s * .08f);
       pipe(rail, rail + Y * 3.25, .07, 4);

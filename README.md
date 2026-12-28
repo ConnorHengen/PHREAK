@@ -8,6 +8,14 @@ Forty workers took the night tram. The city published an empty manifest. Follow 
 
 On High Street, patch the cinema ticket desk before leaving. Its return line lets you bypass interference at the final mast. Otherwise destroy the two glowing fans of the rooftop interceptor. The surviving fan fires faster. Dodge the bolts and use the terminal for reserve ammo if needed.
 
+## Vertical routes and return travel
+
+* Use E or Y at either end of a yellow ladder. Move forward or back to climb. Use E or Y again to let go. V or D-pad Up changes view while climbing. Try the right stack in the loading dock.
+* Jump toward a reachable edge and keep pushing toward it as you descend. Once hanging, press Space or A to pull yourself up, or E or Y to drop.
+* Use the freight lift from either landing. At chapter airlocks, use the side panel inside the arrival cabin to go down one chapter. Return to the exit terminal to reopen the forward route, then use the up control or walk to the back of the cabin. Checkpoints retain visited areas from this build onward.
+* The nursery's eight cylinders share one hall. Shoot out the glass, then jump over the metal lip between the supports. The raised base stays solid.
+* Hold LT or L2 to acquire visible turrets, patrol drones and exposed interceptor fans. Push the right stick firmly toward another target to switch.
+
 ## Camera and combat
 
 | Action | Keyboard | Controller |
@@ -25,7 +33,7 @@ Hold LT / L2 near a visible enemy. Tilt the right stick gently up for the head, 
 
 The character solver bends both legs against the local floor. Walking, running, crouching, slides and jumps use the existing GLB joints. The first-person gloves remain separate. The footstep mixer uses five concrete and five snow samples with distance-based timing.
 
-The arc caster seeks a visible guard or alien near the reticle within 18 metres, then jumps twice between nearby targets. It recharges in five seconds. Later sectors have a hovering patrol at the second security mount. Dodge its slow bolt or break the drone. Headshots remain instantly lethal. The final hit determines the short reaction that feeds the ragdoll.
+The arc caster seeks a visible hostile near the reticle within 18 metres, then jumps twice between nearby targets. It recharges in five seconds. Later sectors have a hovering patrol at the second security mount. Dodge its slow bolt or break the drone. Headshots remain instantly lethal. The final hit determines the short reaction that feeds the ragdoll.
 
 ## macOS
 

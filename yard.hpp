@@ -26,6 +26,7 @@ void station(V p, int code, bool active) {
   box(p + V{-.35f, 1.55f, -.04f}, {.7f, .09f, .04f}, active ? 15 : 12, 2.4f);
   id = 0;
 }
+constexpr V dockRung{4.25f, 0, -12.46f};
 void yard() {
   if (cam.z < 8) {
     quad({-7, 0, -22}, X * 14, Z * 21, 48, 1, 4);
@@ -51,11 +52,28 @@ void yard() {
       box(dockCache - V{.28f, -.28f, .2f}, {.56f, .08f, .4f}, 6, 1.5);
       quad(dockCache + V{-.18f, .04f, -.195f}, X * .36f, Y * .22f, 207, 1.6);
     }
+    V railBase = dockRung + Z * .31f;
+    for (float side : {-1.f, 1.f}) {
+      V a = railBase + X * (side * .39f);
+      pipe(a, a + Y * 3.55f, .052f, 6, 1.4f);
+      pipe(a + Y * 3.55f, a + Y * 3.55f + Z * .45f, .052f, 110, 1.45f);
+      pipe(a + Y * 3.55f + Z * .45f, a + Y * 3 + Z * .45f, .05f, 6);
+    }
+    for (int i = 0; i < 9; ++i) {
+      V a = railBase + Y * (.19f + i / 3.f);
+      pipe(a - X * .39f, a + X * .39f, .043f, 4, 1.75f);
+    }
     for (V o : dockCrates)
       box(o, {1.5, 1.5, 1.5}, 24);
     box({-7, 0, -7}, {3, 3.6, 6}, 1, 1, 3);
     quad({-6.95, .95, -7.02}, X * 2.88f, Y * 1.95f, 23, 1.5);
     quad({-3.98, .95, -6.95}, Z * 5.9f, Y * 1.95f, 23, 1.4, 2.9);
+    for (int i = 0; i < 4; ++i) {
+      V a{-3.97f, .28f, -6.91f + i * 1.43f};
+      quad(a, Z * 1.36f, Y * 1.36f, 231, 1.26f);
+      quad(a + Y * 1.42f, Z * 1.36f, Y * .71f, 233, 1.32f);
+      quad(a + Y * 2.2f, Z * 1.36f, Y * .98f, 232, 1.18f);
+    }
     box({-7, 3.55, -7.25}, {3.25, .21, 6.25}, 4);
     for (int j = 0; j < 3; j++)
       for (int i = 0; i < 16; i++) {

@@ -2,7 +2,30 @@
 // state.
 State nextSector;
 bool prepared = false;
+int previousRoom(int level) {
+  int prev = 0;
+  for (int next : campaign) {
+    if (next == level)
+      return prev;
+    prev = next;
+  }
+  return -1;
+}
+bool upPanel() {
+  float z = g.p.z - threshold().z;
+  return g.transit == 1 && z > .4f && z <= 2.4f && heldCargo < 0;
+}
+bool returnPanel() {
+  return !g.transit && visits.has(previousRoom(g.level)) && g.p.z < -1.6f &&
+         g.p.z > -4.55f && heldCargo < 0;
+}
 void prepareSector() {
+  int dest = g.returning ? previousRoom(g.level) : following(g.level);
+  if (visits.has(dest)) {
+    nextSector = visits.rooms[dest];
+    prepared = true;
+    return;
+  }
   nextSector = State{};
   auto &n = nextSector;
   n.level = following(g.level);
@@ -63,7 +86,8 @@ void transferTick(float dt) {
     g.gap -= dt * 2.1f;
     if (g.gap <= -.95f) {
       auto old = g;
-      V offset = g.p - threshold();
+      visits.remember();
+      V offset = g.returning ? g.p + Z * 6 : g.p - threshold();
       detachCover();
       g = nextSector;
       resetManeuver();
@@ -76,7 +100,9 @@ void transferTick(float dt) {
       for (auto &p : projectiles)
         p = {};
       prepared = false;
-      g.p = offset - Z * 6;
+      g.returning = old.returning;
+      g.p = g.returning ? threshold() + offset : offset - Z * 6;
+      g.gap = 0;
       g.angle = old.angle;
       g.look = old.look;
       g.vy = old.vy;
@@ -98,11 +124,13 @@ void transferTick(float dt) {
         d = {};
       sealSound();
       saveGame();
-      announce(mission().name);
+      announce(g.level ? mission().name : "01 / DEAD AIR");
     }
   } else if (g.transit == 3) {
     g.gap = min(3.3f, g.gap + dt * 2.1f);
-    if (g.gap >= 3.3f)
+    if (g.gap >= 3.3f && (!g.returning || g.p.z < threshold().z - .55f)) {
+      g.returning = false;
       g.transit = 0;
+    }
   }
 }

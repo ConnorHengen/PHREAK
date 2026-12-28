@@ -20,6 +20,12 @@ float beltSpeed(V p) {
     return 0;
   return p.x > 0 ? 1.5f : -1.5f;
 }
+float fountainTop(V p) {
+  float r = hypot(abs(p.x) - 3.55f, p.z - 83);
+  if (r >= 1.98f || p.y > 17.5f)
+    return -100;
+  return r < .82f ? 15.62f : r < 1.1f ? 14.65f : 14.56f;
+}
 bool mallBlocked(V p) {
   float x = abs(p.x);
   if (ticketCounter(p) || p.y < terraceTop(p) - .01f)
@@ -47,7 +53,7 @@ bool mallBlocked(V p) {
   if (p.z >= 78 && p.z < 87 && abs(x - 7) < 1.48f &&
       (abs(x - 7) > 1.15f || mallFloor(p) > p.y + .22f))
     return true;
-  return hypot(x - 3.55f, p.z - 83) < 1.98f ||
+  return p.y < fountainTop(p) - .01f ||
          (p.y < 17.5f && p.z > 90.6f && p.z < 92.15f && p.x > 2.7f &&
           p.x < 8.3f);
 }

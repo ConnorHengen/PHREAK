@@ -3,6 +3,26 @@ bool cinemaEntry(float z) { return z > 89 && z < 91.6f; }
 bool inCinema(V p) {
   return g.level == 5 && p.y > 17.5f && p.x < -12.55f && p.z >= 72 && p.z < 94;
 }
+float venueTop(V p) {
+  if (inCinema(p)) {
+    if (p.x > -16.5f && p.z < 81.4f && p.z > 74.45f)
+      return 19.12f;
+    float side = abs(p.z - (p.z < 83 ? 77.5f : 88.5f));
+    for (int row = 0; row < 5; ++row) {
+      float dx = p.x + 23.6f + row * 1.77f;
+      if (abs(dx) < .6f && side > .86f && side < 4.15f)
+        return dx > -.06f ? 19.28f : 18.59f;
+    }
+  }
+  if (g.level == 4 && p.x > -21.7f && p.x < -19.62f && p.z > 88.6f &&
+      p.z < 100.4f) {
+    for (float z : {90.f, 95.f, 99.f})
+      if (p.z > z - .25f && p.z < z + 1.14f)
+        return -7.19f;
+    return -8.82f;
+  }
+  return -100;
+}
 bool cinemaWalk(V p) {
   if (p.x > -14.35f)
     return cinemaEntry(p.z);
@@ -12,7 +32,7 @@ bool cinemaWalk(V p) {
   if (abs(p.x + 21) < .43f)
     return abs(p.z - aisle) < .93f;
   if (p.x > -21) {
-    if (p.x > -16.5f && p.z < 81.4f && p.z > 74.45f)
+    if (p.y < 19.11f && p.x > -16.5f && p.z < 81.4f && p.z > 74.45f)
       return false;
     return hypot(p.x + 18, p.z - 83) > 1.1f;
   }
@@ -21,7 +41,7 @@ bool cinemaWalk(V p) {
   // Side aisles and a continuous centre aisle.
   for (int row = 0; row < 5; row++)
     if (abs(p.x + 23.6f + row * 1.77f) < .6f && abs(p.z - aisle) > .86f &&
-        abs(p.z - aisle) < 4.15f)
+        abs(p.z - aisle) < 4.15f && p.y < venueTop(p) - .01f)
       return false;
   return true;
 }
@@ -99,7 +119,7 @@ bool brewWalk(V p) {
     for (float z : {89.f, 94.5f, 100.f})
       if (hypot(p.x - x, p.z - z) < 2.14f)
         return false;
-  return !(p.x > -21.7f && p.x < -19.62f && p.z > 88.6f && p.z < 100.4f);
+  return p.y >= venueTop(p) - .01f;
 }
 constexpr unsigned lineStopped = 1u << 27;
 bool lineControl() {

@@ -1,4 +1,24 @@
 void action() {
+  if (upPanel()) {
+    g.transit = 2;
+    sealSound();
+    prepareSector();
+    return;
+  }
+  if (returnPanel()) {
+    g.returning = true;
+    g.transit = 2;
+    g.gap = 3.3f;
+    g.angle = pi;
+    sealSound();
+    prepareSector();
+    return;
+  }
+  Ladder ladder;
+  if (ladderNear(ladder)) {
+    mountLadder(ladder);
+    return;
+  }
   if (lineControl()) {
     g.survey[4] ^= lineStopped;
     typing = true;
