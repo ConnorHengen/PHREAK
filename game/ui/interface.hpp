@@ -1,0 +1,409 @@
+constexpr U cream = 0xfff3efd7, cyan = 0xff57f4ff, amber = 0xffffda32,
+            ink = 0xff0a171d;
+void rect(int x, int y, int w, int h, U c) {
+  for (int j = max(0, y); j < min(H, y + h); j++)
+    if (x < W && x + w > 0)
+      fill(pixels + j * W + max(0, x), pixels + j * W + min(W, x + w), c);
+}
+#include "glacier.hpp"
+void label(int x, int y, string s, float scale, U color = cream,
+           float slant = 0) {
+  ice::type(x, y, s, max(9, int(scale * 7.55f)), color,
+            min(W - x, int(s.size() * scale * 5.65f + 6)));
+}
+#include "engine/renderer/display.hpp"
+vector<string> choices() {
+  if (screen == 6)
+    return {"RESOLUTION   /   " + video::resolution(),
+            string("SHADOWS   /   ") + (gpu::shadows ? "ON" : "OFF"),
+            string("DITHER   /   ") + (gpu::dither ? "ON" : "OFF"),
+            string("VSYNC   /   ") + (video::sync ? "ON" : "OFF"),
+            string("PERFORMANCE   /   ") + (gpu::diagnostics ? "ON" : "OFF"),
+            "TOGGLE FULLSCREEN",
+            "BACK"};
+  if (screen == 1)
+    return {"MOUSE   /   " + to_string(sensitivity),
+            "STICK   /   " + to_string(pad.sensitivity),
+            "VOLUME   /   " + to_string(volume),
+            string("VIBRATION  /  ") + (pad.vibration ? "ON" : "OFF"),
+            "GRAPHICS",
+            "CONTROLS",
+            "BACK"};
+  if (screen == 2)
+    return {"BACK"};
+  if (screen == 3 || screen == 4)
+    return {"LOAD GAME", "NEW GAME", "MAIN MENU"};
+  vector<string> r = {"CONTINUE", "NEW GAME", "LOAD GAME",
+                      "OPTIONS",  "CREDITS",  "QUIT"};
+  if (session)
+    r.insert(r.begin() + 1, "SAVE GAME");
+  return r;
+}
+SDL_Window *window;
+void activate() {
+  auto s = choices()[selection];
+  if (s == "GRAPHICS") {
+    menu(6);
+    return;
+  }
+  if (screen == 6 && selection != 5) {
+    if (selection == 6)
+      menu(1);
+    else
+      video::change(window, selection);
+    return;
+  }
+  sound(620, .06);
+  if (s == "CONTINUE" && session)
+    resume();
+  else if (s == "CONTINUE" || s == "LOAD GAME")
+    restore();
+  else if (s == "SAVE GAME")
+    saveGame();
+  else if (s == "NEW GAME") {
+    visits.mask = 0;
+    targeting = {};
+    resetFreight();
+    for (auto &p : projectiles)
+      p = {};
+    detachCover();
+    resetManeuver();
+    powder::clear();
+    g = State{};
+    for (auto &d : drops)
+      d = {};
+    hacking = false;
+    handTime = cut = 0;
+    jumpBuffer = drawTime = 0;
+    crouch = false;
+    zoom = 0;
+    kick = cool = reloadTime = flash = hurt = 0;
+    resume();
+    saveGame();
+    announce("PLAZA 07   /   PIRATE THE CITY FEED");
+  } else if (s == "OPTIONS")
+    menu(1);
+  else if (s == "QUIT")
+    running = false;
+  else if (s == "CREDITS" || s == "CONTROLS")
+    menu(2);
+  else if (s.starts_with("MOUSE"))
+    sensitivity = sensitivity % 10 + 1;
+  else if (s.starts_with("STICK"))
+    pad.sensitivity = pad.sensitivity % 10 + 1;
+  else if (s.starts_with("VIBRATION")) {
+    pad.vibration = !pad.vibration;
+    if (!pad.vibration)
+      pad.stop();
+    else
+      pad.pulse(0);
+  } else if (s.starts_with("VOLUME"))
+    volume = (volume + 1) % 11;
+  else if (s.starts_with("TOGGLE"))
+    SDL_SetWindowFullscreen(window,
+                            SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN
+                                ? 0
+                                : SDL_WINDOW_FULLSCREEN_DESKTOP);
+  else
+    menu(0);
+}
+void bezel(int x, int y, int w, int h) { ice::glass(x, y, w, h); }
+#include "glyph.hpp"
+void badge(int x, int y, int k) {
+  for (int j = 0; j < 32; j++)
+    for (int i = 0; i < 32; i++) {
+      U pixel = deck[k * 64 + i * 2 + j * 512];
+      if (pixel)
+        rect(x + i, y + j, 1, 1, pixel);
+    }
+}
+#include "field.hpp"
+void overlay() {
+  if (!playing && screen == 5) {
+    field::draw();
+    return;
+  }
+  if (!playing) {
+    ice::background();
+    ice::glass(25, 29, 751, 373, false, 15);
+    if (screen != 2 && screen != 3)
+      ice::photo(414, 49, 332);
+    ice::type(65, 58, "PHREAK", 65, 0xfff7f6ff, 314);
+    ice::type(68, 135,
+              screen == 6   ? "GRAPHICS"
+              : screen == 1 ? "OPTIONS"
+              : screen == 2 ? "CONTROLS"
+              : screen == 3 ? "BROADCAST COMPLETE"
+              : screen == 4 ? "SIGNAL LOST"
+              : session     ? "PAUSED"
+                            : "CAR SIX   /   MEGA PLAZA 07",
+              17, 0xffa9eaff, 312);
+    auto list = choices();
+    for (int i = 0; i < list.size(); i++) {
+      int y = 186 + i * 29;
+      ice::glass(56, y, 291, 24, i == selection, 12);
+      ice::type(72, y + 4, list[i], 16, cream, 255);
+    }
+    if (!session && screen == 0)
+      ice::type(403, 406, "FORTY BOARDED. THE TRAIN ARRIVED EMPTY.", 13, cream,
+                349);
+    if (screen == 3) {
+      bezel(412, 113, 354, 192);
+      label(430, 136, "FLIGHT 07   /   LAST CONTACT", 1.65, cyan);
+      label(430, 172,
+            g.evidence & 8 ? "KIM   /   I SEE THE FLARE"
+                           : "KIM   /   NO REPLY FROM BASE",
+            1.48);
+      label(430, 201,
+            g.evidence & 4 ? "VALE   /   THE WARD IS STILL"
+                           : "VALE   /   KEEP IT OFF THE SHIP",
+            1.48);
+      label(430, 230,
+            g.evidence & 2 ? "SEN   /   TRAUMA KIT RECOVERED"
+                           : "SEN   /   MED BAY UNTOUCHED",
+            1.48);
+      label(430, 265,
+            (g.evidence & 12) == 12 ? "PILOT   /   CLEARED TO LAND"
+                                    : "PILOT   /   HOLDING OFFSHORE",
+            1.52, amber);
+      bezel(412, 310, 354, 83);
+      label(428, 327,
+            "CAR SIX   /   " + to_string(tapeCount()) + " OF 10 TAPES", 1.55,
+            cyan);
+      label(428, 355,
+            tapeCount() == 10  ? "ALL FORTY NAMES READ ON AIR"
+            : tapeCount() >= 5 ? "CITY ORDERS A PUBLIC INQUIRY"
+                               : "TRANSIT DENIES THE MANIFEST",
+            1.43, amber);
+    }
+    if (screen == 2) {
+      label(45, 240, "WASD MOVE    SHIFT RUN    SPACE JUMP", 2);
+      label(45, 268, "CTRL AIM   RMB/R RELOAD   E USE", 2);
+      label(45, 296, "F LIGHT    F5 SAVE    F9 LOAD    ESC PAUSE", 2);
+      for (int i = 0; i < 4; i++) {
+        icon(55 + i * 140, 323, i, playstation());
+        label(74 + i * 140, 318,
+              array<string, 4>{"JUMP", "CROUCH", "RELOAD", "USE"}[i], 1.5);
+      }
+      label(45, 342, "1-3 / WHEEL / BUMPERS   SWITCH WEAPON", 1.5);
+      label(45, 365,
+            "V VIEW    Z SHOULDER    G ARC    Q COVER    SPRINT + CROUCH SLIDE",
+            1.45, cyan);
+      label(45, 386,
+            "D PAD     UP VIEW    LEFT SHOULDER    RIGHT ARC    DOWN COVER",
+            1.45, cream);
+    }
+    if (pad.active) {
+      icon(60, 418, 0, playstation());
+      label(80, 413, "CONNECT", 1.5);
+      icon(196, 418, 1, playstation());
+      label(215, 413, "BACK", 1.5);
+    } else
+      label(46, 416,
+            pad.active ? "D-PAD  SELECT      A  CONNECT     B  BACK"
+                       : "[ UP / DOWN ] SELECT       [ ENTER ] CONNECT",
+            1.5);
+  } else {
+    frost();
+    if (inRoom(g.p) && !cut && !hacking && caption > 0) {
+      bezel(178, 85, 444, 61);
+      label(193, 98, room().name, 1.7, amber);
+      label(193, 121, used() ? room().result : room().inscription, 1.48, cream);
+    }
+    if (hacking) {
+      bezel(195, 96, 410, 122);
+      label(216, 116, "PLAZA 07  /  MIRROR THE SIGNAL", 1.7, cyan);
+      for (int i = 0; i < codeLength(); i++) {
+        label(230 + 57 * i, 151, codeBit(i) ? "UP" : "DN", 2,
+              i < hackIndex    ? cyan
+              : i == hackIndex ? amber
+                               : cream);
+      }
+      label(214, 189, "ARROWS / D-PAD     MATCH IN ORDER", 1.55);
+    }
+    ice::glass(14, 12, 193, 51);
+    ice::photo(18, 14, 48, true);
+    for (int j = 0; j < 10; j++) {
+      rect(71 + 12 * j, 21, 11, 10, 0xff373575);
+      rect(71 + 12 * j, 21, clamp(g.hp - j * 10, 0, 10), 10, 0xff60eaff);
+    }
+    rect(71, 36, 119, 6, 0xff502453);
+    rect(71, 36, int(119 * clamp(1 - g.cold, 0.f, 1.f)), 6, 0xffff2762);
+    ice::type(71, 46,
+              to_string(g.hp) + " HP     " +
+                  (outside(g.p) ? "EXPOSED" : "SHELTER"),
+              11, cream, 122);
+    ice::glass(231, 12, 245, 27);
+    const char *compass[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+    int face = int(round(g.angle * 4 / pi));
+    for (int i = -2; i <= 2; i++)
+      ice::type(249 + (i + 2) * 48, 18,
+                compass[(face + i + 80) % 8 < 0 ? ((face + i) % 8 + 8) % 8
+                                                : (face + i + 80) % 8],
+                15, i ? cream : amber);
+    if (!g.cave.active && !g.secret && inRoom(g.p)) {
+      V d = local(room().depth, .25f) - g.p;
+      label(252, 91, "GEAR VAULT   /   " + to_string(int(d.len())) + " M", 1.6f,
+            amber);
+    }
+    if (g.cave.active) {
+      label(302, 58,
+            "BLACK ICE  /  YETI " + to_string(g.cave.phase + 1) + " OF 4", 1.5,
+            cream);
+      rect(303, 76, 192, 5, 0xff17112b);
+      rect(303, 76, 192 * g.cave.hp / 140, 5, amber);
+    } else if (g.level && !cut && !(jamming() && g.p.z > 81)) {
+      V delta = (needsPanel()     ? devicePos()
+                 : g.transit == 1 ? threshold()
+                                  : goal()) -
+                g.p;
+      float bearing = remainder(atan2(delta.x, delta.z) - g.angle, 2 * pi);
+      label(22, 68,
+            string(mission().name) + "   " + to_string(int(delta.len())) + " M",
+            1.45, cyan);
+      label(390 + clamp(int(140 * bearing), -300, 300), 70,
+            bearing < -.08f  ? "<<"
+            : bearing > .08f ? ">>"
+                             : "V",
+            2, amber);
+    }
+    if (hurt > 0) {
+      rect(0, 0, W, 6, 0xffdb5432);
+      rect(0, H - 6, W, 6, 0xffdb5432);
+    }
+    for (int s : {-1, 1}) {
+      rect(399 + 7 * s, 225, 4, 1, cream);
+      rect(400, 224 + 7 * s, 1, 4, cream);
+    }
+    if (targeting.selected >= Targeting::extra) {
+      int i = targeting.selected - Targeting::extra;
+      if (auto e = encounter(i)) {
+        label(322, 86, e->name, 1.5f, cream);
+        rect(322, 103, 156 * max(0, e->hp - g.units[i].damage) / e->hp, 3,
+             amber);
+      }
+    }
+    if (targeting.selected >= 0 && targeting.seen[targeting.selected]) {
+      V q = (targeting.point() - cam).yaw(-yaw).pitch(-pitch);
+      if (q.z > .1f) {
+        int x = 400 + (415 + 168 * zoom) * q.x / q.z,
+            y = 225 - (415 + 168 * zoom) * q.y / q.z;
+        for (int a : {-1, 1})
+          for (int b : {-1, 1}) {
+            rect(x + 16 * a - (a > 0 ? 7 : 0), y + 16 * b, 9, 2, cyan);
+            rect(x + 16 * a, y + 16 * b - (b > 0 ? 7 : 0), 2, 9, cyan);
+          }
+      }
+    }
+    if (jamming() && g.p.z > 81) {
+      bezel(222, 46, 356, 46);
+      label(240, 56,
+            alternativeFeed() ? "INTERCEPTOR   /   CINEMA BYPASS READY"
+                              : "INTERCEPTOR   /   SHOOT BOTH FANS",
+            1.45, cream);
+      for (int i : {0, 1}) {
+        rect(242 + 163 * i, 76, 149, 5, 0xff314559);
+        rect(242 + 163 * i, 76, (60 - sentryDamage(i)) * 149 / 60, 5, amber);
+      }
+    }
+    string objectives[] = {"01   /   CLIMB RAMP   >   RESTORE RELAY",
+                           "02   /   BOARD FREIGHT LIFT", "03   /   ASCENDING",
+                           "04   /   TRANSMIT FROM ROOF"};
+    ice::glass(498, 12, 284, 41);
+    ice::type(510, 25,
+              g.cave.active    ? (g.cave.cleared ? "REACH THE UPPER EXIT"
+                                  : g.cave.phase > hollow::shelf(g.p.z)
+                                      ? "FOLLOW   /   CLIMB THE ICE"
+                                      : "DODGE ICE   /   JUMP THE SLAM")
+              : g.transit == 1 ? "BOARD AIRLOCK BEYOND TERMINAL"
+              : g.transit == 2 ? "PRESSURE CYCLE"
+              : g.transit == 6 ? "EVAC READY   /   RETURN TO TERMINAL"
+              : g.transit == 5 ? "AWAIT RESCUE"
+              : needsPanel()   ? room().action
+              : g.level        ? mission().task[g.step]
+              : !g.open        ? "BAY 07   /   PANEL LEFT OF SHUTTER"
+              : !g.feed        ? "FEED   /   END OF RIGHT TANK ROW"
+                               : objectives[g.stage],
+              14, cream, 256);
+    if (hurt > .06f) {
+      float a = hitBearing - g.angle;
+      for (int i = -12; i <= 12; i++) {
+        float b = a + i * .021f;
+        rect(398 + int(75 * sin(b)), 223 - int(75 * cos(b)), 4, 4, 0xffff5832);
+      }
+    }
+    if (newsTime > 0) {
+      bezel(142, 92, 516, 66);
+      badge(153, 109, 3);
+      label(195, 106,
+            "CAR SIX   /   " + to_string(tapeCount()) + " OF 10    + AMMO",
+            1.42, amber);
+      label(195, 130, feeds[g.level].recording, 1.23, cream);
+    }
+    if (slideRest > 0) {
+      rect(352, 274, 96, 3, ink);
+      rect(352, 274, int(96 * (1 - slideRest / 1.35f)), 3, cyan);
+    }
+
+    ice::glass(16, 395, 143, 36);
+    ice::type(27, 401, pad.active ? "RIGHT    ARC" : "G    ARC", 14);
+    rect(26, 421, int(116 * clamp(1 - g.arcDelay / 5, 0.f, 1.f)), 3, cyan);
+    for (int i = 0; i < 3; i++) {
+      ice::glass(567 + i * 69, 373, 61, 53, g.weapon == i);
+      if (g.outfit.guns & (1 << i))
+        ice::item(570 + i * 69, 372, 55, i + 60);
+    }
+    ice::type(583, 350,
+              string(guns[g.weapon].name) + "    " + to_string(g.ammo) + " / " +
+                  to_string(g.reserve),
+              15, cream, 184);
+    if (inFreight() && !g.freightRoom.flags)
+      label(202, 76, "STORES   /   PLACE CARGO ON STRIPED PAD", 1.55, amber);
+    auto hint = prompt();
+    if (pad.active && !hint.empty() && !reloadTime) {
+      icon(302, 316, 3, playstation());
+      hint[0] = ' ';
+    }
+    if (pad.active && !g.level && !g.open) {
+      icon(40, 78, 0, playstation());
+      label(60, 72, "JUMP", 1.5);
+      icon(132, 78, 3, playstation());
+      label(152, 72, "USE", 1.5);
+    }
+    label(300, 310, reloadTime ? "RELOADING" : hint, 2, amber);
+  }
+  if (g.level == 5 && g.ruptured && g.p.z >= 95 && g.p.z <= 114 && g.p.x < 14 &&
+      !hacking && playing)
+    label(266, 62, "BRAKE HOUSE   /   POOL", 1.5f, amber);
+  if (playing && g.level == 2 && !g.brood.members[0].age &&
+      target.target != 500 && g.p.z > 8 && g.p.z < 25)
+    label(240, 65, "LIVE TANK   /   GLASS BREAKABLE", 1.5f, amber);
+  if (playing && !handTime && !hacking && !cut) {
+    if (currentPool(g.p))
+      label(272, 98, "PALM SPRINGS   /   RIVER", 1.45f, cyan);
+    else if (inCinema(g.p))
+      label(242, 98,
+            g.p.x > -21  ? "CINEMA 7   /   FOYER"
+            : g.p.z < 83 ? "01   /   LOST VALLEY"
+                         : "02   /   NIGHT SERVICE",
+            1.54f, amber);
+    else if (g.level == 5 && g.p.y > 17.6f && g.p.z > 87 && g.p.z < 94)
+      label(245, 98, "WEST   /   SCREENS 1 AND 2", 1.46f, amber);
+    if (brewHall(g.p))
+      label(258, 98, "BREW 9   /   BOTTLING", 1.52f, amber);
+    else if (g.level == 4 && g.p.z > 84 && g.p.z < 104)
+      label(240, 98, "WEST   /   FERMENTATION HALL", 1.52f, amber);
+  }
+  if (playing && g.level == 5 && g.p.x > 14 && g.p.z >= 95 && g.p.z < 105)
+    label(240, 65, "FLUMES   /   NORTH THROUGH ARCH", 1.5f, cyan);
+  if (playing && braced) {
+    rect(260, 332, 281, 25, ink);
+    label(268, 338,
+          crouch ? (pad.active ? "LT  PEEK    DOWN  EXIT"
+                               : "CTRL  PEEK    Q  EXIT")
+                 : "EXPOSED",
+          1.6, cyan);
+  }
+  if (playing && noticeTime > 0 && !cut && !hacking)
+    label(214, 414, notice, 1.48, cyan);
+}

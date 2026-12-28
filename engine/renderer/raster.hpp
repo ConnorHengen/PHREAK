@@ -1,0 +1,517 @@
+struct Point {
+  V p;
+  float u, v;
+};
+int id;
+bool playing = false;
+bool viewmodel, marking;
+#include "snow.hpp"
+V cameraAxis, rightAxis, upAxis;
+U blurred[65536];
+U detail[65536];
+bool alienStain = false;
+bool drawingCabin = false;
+bool crtGlass(float u, int y) {
+  float dx = max(0.f, abs(125 * u + 1 - 59) - 36),
+        dy = max(0.f, abs(y - 42.f) - 24);
+  return dx * dx + dy * dy < 16;
+}
+#include "engine/renderer/scene.hpp"
+float ground(V);
+bool valid(V);
+#include "engine/renderer/lighting.hpp"
+#include "jobs.hpp"
+struct BatchFace {
+  Point a, b, c;
+  int t, id;
+  V norm;
+  float light;
+  unsigned tag;
+  bool drawingCabin, marking, alienStain;
+  powder::Tile *snow;
+};
+constexpr int bandRows = 18;
+vector<BatchFace> bands[(H + bandRows - 1) / bandRows];
+bool collect = false;
+void rasterBand(const BatchFace &face, int low, int high);
+void flushBands() {
+  collect = false;
+  gpu::jobs().run(unsigned(size(bands)), [](unsigned j) {
+    for (const auto &face : bands[j])
+      rasterBand(face, int(j) * bandRows, int(j + 1) * bandRows - 1);
+    bands[j].clear();
+  });
+}
+void raster(Point a, Point b, Point c, int t, float light, V norm) {
+  auto project = [](Point q) {
+    float w = 1 / q.p.z;
+    return Point{
+        {400 + lens * q.p.x * w, 225 - lens * q.p.y * w, w}, q.u * w, q.v * w};
+  };
+  a = project(a);
+  b = project(b);
+  c = project(c);
+  BatchFace f{a,
+              b,
+              c,
+              t,
+              id,
+              norm,
+              light,
+              gpu::current,
+              drawingCabin,
+              marking,
+              alienStain,
+              powder::active};
+  if (!collect) {
+    rasterBand(f, 0, H - 1);
+    return;
+  }
+  int first = max(0, int(min({a.p.y, b.p.y, c.p.y})));
+  int last = min(H - 1, int(max({a.p.y, b.p.y, c.p.y})));
+  if (last < first)
+    return;
+  for (int j = first / bandRows; j <= last / bandRows; j++)
+    bands[j].push_back(f);
+}
+void rasterBand(const BatchFace &face, int low, int high) {
+  const auto &[a, b, c, t, id, norm, light, tag, drawingCabin, marking,
+               alienStain, snow] = face;
+  V p = a.p, d = b.p - p, e = c.p - p;
+  float den = d.x * e.y - d.y * e.x;
+  if (abs(den) < .001f)
+    return;
+  int left = max(0, int(min({p.x, b.p.x, c.p.x}))),
+      right = min(W - 1, int(max({p.x, b.p.x, c.p.x})));
+  int top = max(0, int(min({p.y, b.p.y, c.p.y}))),
+      bottom = min(H - 1, int(max({p.y, b.p.y, c.p.y})));
+  bool exterior = gpu::frame.constants.projection.w > .0004f;
+  for (int y = max(top, low); y <= min(bottom, high); y++) {
+    int x0 = left, x1 = right;
+    if (right - left > 16) {
+      float lo = float(right), hi = float(left);
+      auto intersect = [&](V q, V r) {
+        if (y < min(q.y, r.y) || y > max(q.y, r.y) || q.y == r.y)
+          return;
+        float x = q.x + (r.x - q.x) * ((y - q.y) / (r.y - q.y));
+        lo = min(lo, x);
+        hi = max(hi, x);
+      };
+      intersect(a.p, b.p);
+      intersect(b.p, c.p);
+      intersect(c.p, a.p);
+      if (lo <= hi) {
+        x0 = max(x0, int(lo) - 1);
+        x1 = min(x1, int(hi) + 1);
+      }
+    }
+    for (int x = x0; x <= x1; x++) {
+      float i = ((x - p.x) * e.y - (y - p.y) * e.x) / den,
+            j = ((y - p.y) * d.x - (x - p.x) * d.y) / den, k = 1 - i - j;
+      if (min({i, j, k}) < -.00001f)
+        continue;
+      int index = x + y * W;
+      float w = p.z * k + b.p.z * i + c.p.z * j;
+      if (w <= depth[index])
+        continue;
+      float z = 1 / w, u = (a.u * k + b.u * i + c.u * j) * z,
+            v = (a.v * k + b.v * i + c.v * j) * z;
+      int tx = t % 4 * 64 + 2 + int((u - floor(u)) * 60),
+          ty = t / 4 * 64 + 2 + int((v - floor(v)) * 60);
+      float intensity = light, coverage = 1;
+      U color =
+          t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
+      if (t >= 250 && t <= 253) {
+        // Tiled, streaked guard hairs, dark skin, packed snow and blue ice.
+        int a = int((u - floor(u)) * 128), b = int((v - floor(v)) * 128);
+        int grain = int((unsigned(a + b * 128) * 2654435761u) >> 28);
+        if (t < 252) {
+          int tuft = ((a + b / 12) * 73 % 47) - 23;
+          int f = grain + tuft - b / 6;
+          color = t == 250 ? rgb(217 + f, 227 + f, 241 + f)
+                           : rgb(44 + f, 53 + f, 72 + f);
+        } else {
+          int k = arctic[(b / 2) * 256 + a / 2] & 255;
+          float seam =
+              abs(sin(u * 13 + sin(v * 4 + u * 2) + .75f * sin(11 * v + u)));
+          int glow = grain + k / 4 + (t == 253 && seam < .035f ? 16 : 0);
+          color = t == 252 ? rgb(116 + glow, 149 + glow, 181 + glow)
+                           : rgb(9 + glow, 54 + glow, 104 + glow);
+        }
+      } else if (t >= 234 && t < 250) {
+        int tile = t - 234;
+        color = fabric[(tile / 4 * 64 + int(63 * (v - floor(v)))) * 256 +
+                       tile % 4 * 64 + int(63 * (u - floor(u)))];
+      } else if (t >= 230 && t <= 233) {
+        int tile = t - 230;
+        color =
+            utility[(128 * (tile / 2) + 2 + int(124 * (v - floor(v)))) * 256 +
+                    128 * (tile % 2) + 2 + int(124 * (u - floor(u)))];
+      } else if (t == 229) {
+        int f = int(clockTime * 6) % 16;
+        color = nightline[(f / 4 * 72 + int(71 * (v - floor(v)))) * 512 +
+                          128 * (f % 4) + int(127 * (u - floor(u)))];
+      } else if (t >= 226 && t <= 228)
+        color = cashAtlas[128 * ((t - 226) * 64 + int(63 * (v - floor(v)))) +
+                          int(127 * (u - floor(u)))];
+      else if (t == 225)
+        color = deck[192 + int(63 * (u - floor(u))) +
+                     256 * int(63 * (v - floor(v)))];
+      else if (t == 224)
+        color = 0xff94faff;
+      else if (t >= 160 && t < 224) {
+        int slot = (t - 160) % 16;
+        int x = 2 + int((u - floor(u)) * 123),
+            y = 2 + int((v - floor(v)) * 123);
+        color = retail[(t - 160) / 16]
+                      [(slot / 4 * 128 + y) * 512 + slot % 4 * 128 + x];
+        if ((t == 200 || t == 201) && ((color >> 8) & 255) < 42)
+          continue;
+        // Replace the manufacturer's suggested price with the plaza flat rate.
+        if ((t == 168 || t == 169) && x >= 99 && x < 121 && y >= 45 && y < 61) {
+          int digit = (x - 99) / 10;
+          int ch = digit == 0 ? '$' : '1';
+          bool ink = digit < 2 && y >= 47 && y < 59 &&
+                     glyphs[(ch / 16 * 12 + y - 47) * 192 + ch % 16 * 12 +
+                            (x - 99) % 10];
+          color = ink ? 0xff80ff86 : 0xff112224;
+        }
+        if (t >= 176 && t < 184 && y % 3 == 0)
+          intensity *= .78f;
+      } else if (t == 154 || t == 155) {
+        auto hit = g.glassHit[t - 154];
+        int gx = clamp(128 + int(u * 127) - hit.x, 0, 255);
+        int gy = clamp(128 + int(v * 127) - hit.y, 0, 255);
+        color = fractureMap[gy * 256 + gx];
+      } else if (t == 153) {
+        // World coordinates keep ripples continuous across slide panels and fan
+        // caps.
+        V point = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
+                         upAxis * ((225 - y) / lens)) *
+                            z;
+        float a = point.x + .43f * point.z, b = point.z + 1.27f * point.y;
+        float wave =
+            sin(a * 3.7f + clockTime * 1.95f + sin(b * 2 + clockTime)) * .58f +
+            sin(b * 5.4f - a * 1.9f - clockTime * 2.56f) * .42f;
+        float streak = 1 - abs(sin(6 * a - 3 * b + wave * 2.5f + clockTime));
+        float shine = streak * streak * streak * streak * streak;
+        float grazing = 1 - abs(norm.dot((point - cam).unit()));
+        float foam = shine * 74 + grazing * grazing * 49 + wave * 18;
+        U under = pixels[index];
+        float pass = depth[index] > 0 ? .38f : .13f;
+        color = rgb(8 + foam + pass * (under >> 16 & 255),
+                    99 + foam + pass * (under >> 8 & 255),
+                    136 + foam + pass * (under & 255));
+        intensity = 1;
+      } else if (t == 152) {
+        unsigned noise = (unsigned(index) * 2654435761u) ^
+                         unsigned(clockTime * 24) * 16777619u;
+        noise = (noise ^ (noise >> 14)) * 2246822519u;
+        int grey = noise >> 25;
+        color = rgb(grey, grey, grey + 20);
+      } else if (t >= 136 && t < 152) {
+        int tile = t - 136, x = 1 + int((u - floor(u)) * 125),
+            y = 1 + int((v - floor(v)) * 125);
+        color = cityAtlas[(tile / 4 * 128 + y) * 512 + tile % 4 * 128 + x];
+      } else if (t >= 120 && t < 136) {
+        int slot = t - 120;
+        color =
+            finishes[(slot / 4 * 64 + min(63, int((v - floor(v)) * 64))) * 256 +
+                     slot % 4 * 64 + min(63, int((u - floor(u)) * 64))];
+      } else if (t >= 116 && t <= 118) {
+        U old = pixels[index];
+        float edge = 1 - abs(norm.dot(cameraAxis));
+        float sheen = clamp(edge * edge + .06f, 0.f, .76f);
+        if (t == 116 && id >= 500) {
+          float stripe = abs(norm.x - .38f);
+          if (stripe < .065f || v < .036f || v > .976f)
+            sheen = .62f;
+        }
+        float pass = .74f - sheen * .46f;
+        if (t == 117) {
+          float ripple = abs(sin(32 * v - clockTime * 3 + u * .65f));
+          sheen = .03f + .27f * pow(ripple, 18.f);
+          pass = .66f;
+        }
+        if (t == 118) {
+          pass = .55f;
+          sheen = .25f + .65f * pow(abs(2 * u - 1), 6.f);
+        }
+        color = rgb((old >> 16 & 255) * pass + sheen * 112,
+                    (old >> 8 & 255) * pass + 40 + sheen * 124,
+                    (old & 255) * pass + 45 + sheen * 132);
+      } else if (t >= 112) {
+        int slot = t - 112;
+        color =
+            tubing[(slot / 2 * 64 + min(63, int((v - floor(v)) * 64))) * 128 +
+                   slot % 2 * 64 + min(63, int((u - floor(u)) * 64))];
+      } else if (t >= 96) {
+        color =
+            evidenceAtlas[((t - 96) / 4 * 64 + 1 + int((v - floor(v)) * 62)) *
+                              256 +
+                          (t - 96) % 4 * 64 + 1 + int((u - floor(u)) * 62)];
+      } else if (t >= 80) {
+        int tx = 1 + int((u - floor(u)) * 62),
+            ty = 1 + int((v - floor(v)) * 62);
+        color = detail[((t - 80) / 4 * 64 + ty) * 256 + (t - 80) % 4 * 64 + tx];
+      } else if (t >= 64) {
+        if (!powder::sample(u, v, coverage, intensity, snow))
+          continue;
+        color = 0xffb9d3ef;
+      } else if (t >= 48) {
+        color =
+            arctic[((t - 48) / 4 * 64 + 1 + int((v - floor(v)) * 62)) * 256 +
+                   (t - 48) % 4 * 64 + 1 + int((u - floor(u)) * 62)];
+        if (t == 48)
+          intensity = .99f;
+        if (t == 63)
+          intensity *= 1.6f;
+      } else if (t >= 32) {
+        int sx = (t - 32) % 4 * 64 + 1 + int((u - floor(u)) * 62);
+        int sy = (t - 32) / 4 * 64 + 1 + int((v - floor(v)) * 62);
+        color = patrol[sy * 256 + sx];
+        if (t >= 44) {
+          if ((color >> 8 & 255) > 60)
+            continue;
+          if (alienStain)
+            color = 0xff69941a;
+        }
+      } else if (t >= 22) {
+        int x = ((t - 22) % 2) * 128 + 1 + int((u - floor(u)) * 126);
+        int y = ((t - 22) / 2) * 128 + 1 + int((v - floor(v)) * 126);
+        color = dock[y * 256 + x];
+        intensity = light;
+      } else if (t >= 16) {
+        int region = (t - 16) % 3;
+        int yy = region == 0   ? 1 + int(v * 78)
+                 : region == 1 ? 80 + int(v * 46)
+                               : 129 + int(v * 125);
+        color = equipment[clamp(yy, 0, 255) * 256 + (t >= 19 ? 128 : 0) +
+                          clamp(1 + int(u * 125), 0, 127)];
+        intensity = t == 16 && crtGlass(u, yy)
+                        ? 1.42f + .09f * sin(clockTime * 21 + yy * .2f)
+                        : 1.13f;
+      } else if (marking) {
+        float r = hypot(u - .5f, v - .5f);
+        if (r > .44f + (color & 31) * .002f)
+          continue;
+        intensity = r < .26f ? .06f : r < .31f ? 1.6f : .44f;
+      } else if (!viewmodel && t != 12 && t != 15) {
+        V world = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
+                         upAxis * ((225 - y) / lens)) *
+                            z;
+        if (!drawingCabin && !g.level && world.z < 32) {
+          float pool = abs(remainder(world.z - 1, 5.f));
+          float edge = max(0.f, 1 - abs(world.x) * .145f);
+          intensity *=
+              .46f + edge * (.85f - .21f * pool) + .17f * max(0.f, world.x - 4);
+          if (world.z > 20 && !g.stage)
+            intensity *= .67f;
+          if (world.y < .18f)
+            intensity *= .58f + 2.3f * world.y;
+        }
+
+        if (norm.y * norm.y > .65f)
+          for (auto &enemy : g.guards) {
+            V delta = world - enemy.p;
+            intensity *= min(1.f, .36f + delta.dot(delta) * 1.8f);
+          }
+      }
+      if (abs(norm.y) > .65f && !viewmodel && !marking && id == 0 && t != 153) {
+        float uScreen = (x - 400) / lens, vScreen = (225 - y) / lens;
+        intensity *= lighting::active.sample(
+            cam.x +
+                z * (cameraAxis.x + rightAxis.x * uScreen + upAxis.x * vScreen),
+            cam.z + z * (cameraAxis.z + rightAxis.z * uScreen +
+                         upAxis.z * vScreen));
+      }
+      if (!drawingCabin && g.level && !viewmodel && !exterior && t != 63 &&
+          t != 16 && t < 136) {
+        intensity *= .46f + .32f * abs(sin((cam.z + z * cameraAxis.z) * .24f));
+      }
+      if (t == 56) {
+        color = rgb((color >> 16 & 255) * .58f, (color >> 8 & 255) * 1.12f,
+                    (color & 255) * .72f);
+      }
+      if (g.lamp && !viewmodel && t < 64) {
+        float cone =
+            max(0.f, 1.f - ((x - 400) * (x - 400) + (y - 225) * (y - 225)) /
+                               (lens * lens * .17f));
+        intensity += cone * cone * (g.level && !drawingCabin ? .37f : 1.7f) /
+                     (1 + .025f * z * z);
+      }
+      if (id >= 100 && id < 228) {
+        int enemy = (id - 100) / 32, bone = (id - 100) % 32;
+        auto &inj = g.injury[enemy];
+        if (inj.count) {
+          V hit = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
+                         upAxis * ((225 - y) / lens)) *
+                            z;
+          for (int m = 0; m < min(inj.count, 24); m++) {
+            auto &mark = inj.marks[m];
+            if (mark.joint != bone)
+              continue;
+            V d = hit - bones[enemy][bone].point(mark.local);
+            float size = mark.gun == 2 ? .157f : mark.gun == 1 ? .092f : .124f;
+            if (d.dot(d) > size * size)
+              continue;
+            int ix = clamp(int(32 + d.dot(rightAxis) * 31 / size), 0, 63),
+                iy = clamp(int(32 - d.dot(upAxis) * 31 / size), 0, 63);
+            U stain = patrol[(192 + iy) * 256 + ix + 64 * (mark.gun == 2)];
+            if ((stain >> 8 & 255) < 115)
+              color = 0xffb51217;
+            if (d.dot(d) < size * size * .095f)
+              color = 0xff17090a;
+          }
+        }
+      }
+      if (!viewmodel && g.level == 5 && (t == 196 || t == 198) &&
+          abs(norm.y) > .9f) {
+        float wx = cam.x + (cameraAxis.x + rightAxis.x * ((x - 400) / lens) +
+                            upAxis.x * ((225 - y) / lens)) *
+                               z;
+        float wz = cam.z + (cameraAxis.z + rightAxis.z * ((x - 400) / lens) +
+                            upAxis.z * ((225 - y) / lens)) *
+                               z;
+        float grid =
+            min(abs(remainder(wx + .26f * wz, 4.f)), abs(remainder(wz, 6.f)));
+        intensity *= .71f + .31f * clamp(grid * 3, 0.f, 1.f);
+        if (wz > 87 && wz < 94 && abs(wx) < 14)
+          intensity *= .74f;
+      }
+      float fog = min(
+          .96f, z * z * (exterior ? .00062f * (min(g.level, 3) + 1) : .00038f));
+      U src = shade(color, intensity * (1 - fog), fog);
+      if (t >= 116 && t <= 118)
+        src = color;
+      if (t == 224)
+        src = 0xff94faff;
+      if (t == 64 || t == 65) {
+        U old = pixels[index];
+        auto mix = [&](int shift) {
+          return ((src >> shift) & 255) * coverage +
+                 ((old >> shift) & 255) * (1 - coverage);
+        };
+        pixels[index] = rgb(mix(16), mix(8), mix(0));
+        continue;
+      }
+      if (gpu::capture) {
+        gpu::frame.visible[index] = {tag, intensity};
+        gpu::previous[index] = src;
+      }
+      pixels[index] = src;
+      if (t >= 116 && t <= 118 && id == 0)
+        continue;
+      depth[index] = w;
+      ids[index] = id;
+      mats[index] = t;
+      normals[index] = norm;
+    }
+  }
+}
+struct TransparentFace {
+  Point a, b, c;
+  float light;
+  int material, object;
+  float distance;
+};
+vector<TransparentFace> waterFaces;
+bool resolvingWater = false;
+void tri(Point a, Point b, Point c, int t, float light) {
+  if ((t == 153 || (t >= 116 && t <= 118)) && !viewmodel && !resolvingWater) {
+    waterFaces.push_back(
+        {a, b, c, light, t, id, (a.p + b.p + c.p - cam * 3).dot(cameraAxis)});
+    return;
+  }
+  V n = (b.p - a.p).cross(c.p - a.p).unit();
+  if (!viewmodel)
+    light *= .65f + .42f * abs(n.dot(V{.36f, .87f, -.32f}));
+  Point in[] = {a, b, c}, out[5];
+  int count = 0;
+  for (auto &q : in)
+    if (!viewmodel)
+      q.p = (q.p - cam).yaw(-yaw).pitch(-pitch);
+  ++gpu::frame.count;
+  auto outsidePlane = [&](V p) {
+    int mask = p.z < .045f;
+    if (p.x * lens < -401 * p.z)
+      mask |= 2;
+    if (p.x * lens > 401 * p.z)
+      mask |= 4;
+    if (p.y * lens < -226 * p.z)
+      mask |= 8;
+    if (p.y * lens > 226 * p.z)
+      mask |= 16;
+    return mask;
+  };
+  if (outsidePlane(in[0].p) & outsidePlane(in[1].p) & outsidePlane(in[2].p)) {
+    gpu::skin = false;
+    ++gpu::frame.culled;
+    return;
+  }
+  gpu::submit(a, b, c, t);
+  for (int i = 0; i < 3; i++) {
+    auto l = in[i], r = in[(i + 1) % 3];
+    bool A = l.p.z >= .045, B = r.p.z >= .045;
+    if (A)
+      out[count++] = l;
+    if (A != B) {
+      float h = (.045f - l.p.z) / (r.p.z - l.p.z);
+      out[count++] = {l.p + (r.p - l.p) * h, l.u + (r.u - l.u) * h,
+                      l.v + (r.v - l.v) * h};
+    }
+  }
+  for (int i = 2; i < count; i++)
+    raster(out[0], out[i - 1], out[i], t, light, n);
+}
+void quad(V p, V a, V b, int t, float l = 1, float scale = 0) {
+  float u = scale ? a.len() / scale : .999f,
+        v = scale ? b.len() / scale : .999f;
+  Point A{p, 0, v}, B{p + a, u, v}, C{p + a + b, u, 0}, D{p + b, 0, 0};
+  tri(A, B, C, t, l);
+  tri(A, C, D, t, l);
+}
+void box(V p, V s, int t, float l = 1, float scale = 0) {
+  V a = X * s.x, b = Y * s.y, c = Z * s.z;
+  quad(p, a, b, t, l, scale);
+  quad(p + c, a, b, t, l, scale);
+  quad(p, c, b, t, l * .87f, scale);
+  quad(p + a, c, b, t, l * .87f, scale);
+  quad(p, a, c, t, l * .55f, scale);
+  quad(p + b, a, c, t, l, scale);
+}
+void pipe(V a, V b, float r, int t, float light = 1) {
+  V d = b - a, u = d.cross(abs(d.unit().y) > .9f ? X : Y).unit() * r,
+    v = d.unit().cross(u);
+  for (int i = 0; i < 12; i++) {
+    auto edge = [&](float k) {
+      return u * cos(k * pi / 6) + v * sin(k * pi / 6);
+    };
+    V p = edge(i), q = edge(i + 1);
+    if (viewmodel) {
+      quad(a + p, q - p, d, t, light * (.78f + .22f * cos(i * pi / 6)));
+      for (V o : {a, b})
+        tri({o, .5, .5}, {o + p, 0, 0}, {o + q, 1, 0}, t, light);
+      continue;
+    }
+    int mat = t == 4 ? 114 : t == 7 ? 112 : t == 9 ? 113 : t == 6 ? 115 : t;
+    float run = d.len() / clamp(12.56f * r, .65f, 3.3f);
+    float rings = max(1.f, round(6.28f * r / 2.f));
+    float v0 = i * rings / 12, v1 = (i + 1) * rings / 12;
+    float gain = light * (.83f + .17f * cos(i * pi / 6));
+    Point A{a + p, 0, v0}, B{a + q, 0, v1}, C{b + q, run, v1},
+        D{b + p, run, v0};
+    tri(A, B, C, mat, gain);
+    tri(A, C, D, mat, gain);
+    auto cap = [&](V center, V offset) {
+      return Point{center + offset, .5f + .49f * offset.dot(u) / (r * r),
+                   .5f + .49f * offset.dot(v) / (r * r)};
+    };
+    for (V o : {a, b})
+      tri({o, .5, .5}, cap(o, p), cap(o, q),
+          mat == 153   ? 153
+          : mat >= 112 ? 9
+                       : t,
+          light);
+  }
+}

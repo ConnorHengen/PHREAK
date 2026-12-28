@@ -75,7 +75,7 @@ Use arrows and Enter or the mouse in menus. WASD moves, Shift runs, Space jumps,
 
 ## Implementation and limits
 
-* C++20, custom 800×450 CPU triangle rasterizer with SDL Direct3D 11 presentation on Windows and Metal on Mac. The backend is checked at startup. Geometry uses software depth, perspective-correct UVs and a material and entity buffer for aiming. No external game engine.
+* C++20 hybrid renderer with Direct3D 11 on Windows and Metal on macOS. Native shaders transform and skin visible geometry and sample the material atlas. An 800×450 software pass supplies depth, aiming IDs, light and overlay masks and fallback color. No external game engine.
 * The 512×512 plaza atlas contains 16 illustrated cells. A 256×256 finishes sheet supplies district materials. Additional 256×256 PNG atlases for station props, crew, Arctic assets, patrol, the loading dock, equipment and industrial materials, the last with sixteen 64×64 cells, plus a 192×96 glyph atlas. The world and weapon use the same material set. The HUD uses atlas glyphs and solid vector bars. Impact marks recycle after 256 hits. Lift marks travel with the platform. Edges can overhang thin surfaces.
 * Warden is a T-pose GLB with 22 Mixamo-style joints and rigid single-joint weights. Its PNG reference is relative. Keep joint order and bind axes when editing. Locomotion, aiming and falls are procedural. The chase camera uses the animated character rig. First person uses dedicated weapon and hand models.
 * The route uses authored height and collision rules. Physics, AI sight checks, sounds and animation are provisional. The ten sectors use authored collisions and chapter transitions. Both consoles independently track display, keyboard and breaker damage.
@@ -122,7 +122,7 @@ The title screen plays an original ambient acid-house loop. Starting a session c
 
 Ice cracks sound at each eighth of the exposure meter. At high exposure the visor frosts inward and melting sounds mark recovery as warmth returns. The sightline and HUD stay readable.
 
-The optional rig generator accepts a hands argument to export assets/glove.glb. Both hands instance this 17-joint glove with procedural finger curls. The tread generator writes assets/tread.png. All ten levels share a CPU renderer, with hand-authored sloped sections and individual props in the later levels. The smoke test checks route continuity at quarter-metre intervals and separately exercises objective interactions, glyph selection, loot, cold and warming.
+The optional rig generator accepts a hands argument to export assets/glove.glb. Both hands instance this 17-joint glove with procedural finger curls. The tread generator writes assets/tread.png. All ten levels share the hybrid renderer, with hand-authored sloped sections and individual props in the later levels. The smoke test checks route continuity at quarter-metre intervals and separately exercises objective interactions, glyph selection, loot, cold and warming.
 
 ## Target tracking and ragdolls
 
@@ -212,3 +212,9 @@ Approach a resident and use E, Y or Triangle to speak. Return for a second line.
 * Shield wardens advance into close range. Three pistol hits to the shield or one shotgun blast disables it. A headshot above the plate still kills instantly. Fast hunters pause and then rush. The larger crested strain spits from range.
 * In High Street enter Palm Springs to the right of the collapsed passage. Turn left beneath the pool sign, then climb the stairs against the left wall. Stand at a flume entrance and press E, Y or Triangle. Move across the surface to swim and push against the pool rim to climb out. Guns are lowered during the ride and surface swim.
 * The audio mix adds a water ambience loop, splash and tank rupture recordings. The regression test renders live-tank.png, released.png, shopper.png, waterpark.png and ride.png in the build folder.
+
+## Renderer checks
+
+Use F3 in windowed mode to see the backend, frame rate, CPU draw time and triangle counts in the title bar. Set PHREAK_REFERENCE=1 before launching to compare against software rendering. Run the executable with --gpu-smoke on a native desktop for a single presented frame or --render-check for a headless submission test.
+
+After changing level geometry, run the rebuilt executable with --bake-lighting and copy its assets/light PNGs back into the source assets/light directory. See [engine progress](docs/PROGRESS.md) and [verification limits](docs/KNOWN_ISSUES.md).

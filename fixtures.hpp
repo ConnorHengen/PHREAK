@@ -36,7 +36,9 @@ void drawShards() {
         int j = y + i, k = x + i / 3;
         if (k >= 0 && k < W && j >= 0 && j < H && depth[j * W + k] * q.z < 1)
           pixels[j * W + k] =
-              s.hot ? (i < 2 ? 0xfffff8c6 : 0xffff8529) : 0xffb8e6fa;
+              composite(pixels[j * W + k],
+                        s.hot ? (i < 2 ? 0xfffff8c6 : 0xffff8529) : 0xffb8e6fa,
+                        min(s.hot ? 1.f : .69f, s.life * 5));
       }
     }
 }

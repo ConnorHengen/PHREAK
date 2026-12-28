@@ -1,0 +1,383 @@
+float guardMotion[4]{};
+float eyelid(int hp, int index, float now) {
+  if (hp <= 0)
+    return .045f;
+  return 1 - .94f * max(0.f, 1 - abs(remainder(now + index, 3.7f)) * 12);
+}
+bool shieldUnit(int i) { return g.level > 0 && !role(i) && i == 1; }
+bool rusher(int i) { return g.level > 0 && role(i) == 1 && !specialist(i); }
+void guard(Guard &e, int index, int outfit = -1, float facing = 0,
+           bool scared = false, bool hero = false, bool poseOnly = false) {
+  bool local = outfit >= 0;
+  State::Body plain{};
+  Injury neutral{};
+  neutral.facing = facing;
+  Basis jointsLocal[22]{};
+  auto &rig = local ? jointsLocal : bones[index];
+  auto &body = local ? plain : g.bodies[index];
+  int attachment = 0;
+  auto &state = local ? neutral : g.injury[index];
+  bool alien = !local && role(index) == 1,
+       scientist = local || role(index) == 2;
+  bool elite = specialist(index);
+  float breath = sin(clockTime * 3 + index) * .009f * (1 - e.fall);
+  bool working =
+      !local && scientist && (g.p - e.p).len() > 3.25f && g.fear < .1f;
+  bool searching = g.level && !scientist && g.minds[index].mode == Search;
+  float swipe = alien && e.hp > 0 ? clamp((e.delay - 1.18f) * 3, 0.f, 1.f) : 0;
+  float shield = local ? (scared ? .8f : 0) : scientist ? min(1.f, g.fear) : 0;
+  float lunge = alien && e.hp > 0 ? max(0.f, 1 - abs(e.delay - .18f) * 4) : 0;
+  if (!local && e.hp > 0 && !g.level)
+    state.facing = atan2(cam.x - e.p.x, cam.z - e.p.z);
+  bool swimming = hero && immersed(e.p),
+       useHands =
+           hero && (handTime > 0 || hacking || cut || heldCargo >= 0 ||
+                    g.grip.mode || g.ride || swimming || g.sip || g.dropTime);
+  auto world = [&](V p) {
+    if (hero && g.ride) {
+      p.y -= .68f;
+      p.z -= .28f * (p.y - .5f);
+    }
+    if (hero && handTime > 0 && !typing && !hacking) {
+      float bend = sin(min(1.f, handTime / .52f) * pi);
+      p.y -= .21f * bend * min(p.y, 1.f);
+      p.z += .34f * bend * max(0.f, p.y - .8f);
+    }
+    if (body.active)
+      return rig[attachment].point(p);
+    if (hero && slideLeft > 0) {
+      float lean = sin(pi * slideLeft / .46f);
+      p.z += lean * (.52f - p.y * .53f);
+      p.y *= 1 - .22f * lean;
+    }
+    if (hero && crouch) {
+      p.z += .22f * max(0.f, p.y - .85f);
+      p.y -= .55f * clamp(p.y, 0.f, 1.f);
+    }
+    if (!local && g.finish[index].duration > 0) {
+      auto &f = g.finish[index];
+      float t = min(1.f, f.age / f.duration);
+      t = t * (2 - t);
+      bool knee = (f.joint >= 10 && f.joint <= 13) || f.joint >= 18;
+      float upper = max(0.f, p.y - .85f);
+      if (f.joint == 5)
+        p.z -= t * (upper * .24f + max(0.f, p.y - 1.42f) * .76f);
+      else if (knee) {
+        p.x += (f.joint >= 18 ? .28f : -.28f) * t * p.y;
+        p.y -= .48f * t * min(p.y, 1.f);
+        p.z += .32f * t * upper;
+      } else if (f.joint >= 6)
+        p.x += (f.joint >= 14 ? -.62f : .62f) * t * upper;
+      else {
+        p.z += .55f * t * upper;
+        p.y -= .3f * t * upper;
+      }
+    }
+    if (local && !hero && !scared && p.y > 1.5f && (g.p - e.p).len() < 2.1f) {
+      p.z += .15f * sin(clockTime * 4.8f) * max(0.f, p.y - 1.5f);
+    }
+    if (local && !hero && p.y > 1.5f) {
+      p.x *= .86f;
+      p.y = 1.52f + (p.y - 1.5f) * .91f;
+      p.z *= .9f;
+    }
+    if (working)
+      p.z += .145f * max(0.f, p.y - 1);
+    if (searching && alien)
+      p.y -= .17f * max(0.f, p.y - .7f);
+    p.y -= shield * .23f * clamp(p.y, 0.f, 1.f);
+    if (alien && rusher(index))
+      p.y *= .84f;
+    if (alien) {
+      p.z += .14f * max(0.f, p.y - .85f) + .19f * swipe;
+      p.y -= lunge * .14f * min(1.f, p.y);
+    }
+    p.y += breath * max(0.f, p.y - .8f);
+    p.y += .022f * abs(sin(e.phase));
+    p.z -= state.flinch * .1f * max(0.f, p.y - .9f);
+    return e.p + p.pitch(e.fall * 1.50f).yaw(state.facing) +
+           Y * (.15f * e.fall);
+  };
+  if (body.active)
+    bindBody(index);
+  else
+    for (int b = 0; b < 22; b++) {
+      auto pose = [&](V p) {
+        int base = b >= 14 ? 14 : 6, s = base == 14 ? 1 : -1;
+        float step = scientist && !local ? 0 : sin(e.phase) * s;
+        if (b == 5 && (working || searching))
+          p = pivot[5] +
+              (p - pivot[5]).pitch(working ? -.25f : .15f * sin(clockTime * 4));
+        if (b >= base + 4) {
+          if (b >= base + 5 && (!hero || e.phase != 0))
+            p = pivot[base + 5] +
+                (p - pivot[base + 5]).pitch(max(0.f, cos(e.phase) * s) * .65f);
+          p = pivot[base + 4] +
+              (p - pivot[base + 4]).pitch(-.46f * step + .10f * s);
+          p = pivot[base + 4] + (p - pivot[base + 4]).roll(s * .071f);
+        } else if (b >= base) {
+          V origin = pivot[base + 1];
+          V elbow = origin + (pivot[base + 2] - origin)
+                                 .roll(-s * (.66f + .65f * e.fall))
+                                 .yaw(-s * 1.43f);
+          if (b >= base + 2)
+            p = elbow +
+                (p - pivot[base + 2]).roll(s * (.20f - e.fall)).yaw(-s * 2.11f);
+          else
+            p = origin +
+                (p - origin).roll(-s * (.66f + .65f * e.fall)).yaw(-s * 1.43f);
+        }
+        if (b >= base && b < base + 4) {
+          float lower = hero      ? -g.look + reloadTime * .64f - kick * .11f
+                        : local   ? .98f - shield * 1.63f
+                        : working ? .32f + .074f * sin(clockTime * 8 + s * 1.7f)
+                        : scientist ? 1.12f - shield * 1.87f -
+                                          (!local && g.step && s > 0 ? .91f : 0)
+                        : alien     ? .66f - swipe * 1.1f + .29f * step
+                                    : 0;
+          if (alien)
+            p = pivot[base + 1] +
+                (p - pivot[base + 1]).yaw(s * (.52f - .41f * swipe));
+          p = pivot[base + 1] +
+              (p - pivot[base + 1])
+                  .pitch(-lower + .19f * step + .12f * state.flinch);
+        }
+        return world(p);
+      };
+      auto &o = rig[b];
+      // Sample non-linear bends around the joint, not the actor origin.
+      if ((hero && crouch) || (!local && g.finish[index].duration > 0)) {
+        V a = b == 5 ? V{0, 1.67, 0} : pivot[b], c = pose(a);
+        V u = (pose(a + X * .025f) - c) * 40,
+          v = (pose(a + Y * .025f) - c) * 40,
+          w = (pose(a + Z * .025f) - c) * 40;
+        o = {c - u * a.x - v * a.y - w * a.z, u, v, w};
+        continue;
+      }
+      V center = pose({});
+      o = {center, pose(X) - center, pose(Y) - center, pose(Z) - center};
+    }
+  if (!body.active && e.hp > 0) {
+    legs(rig, e, state.facing, hero,
+         local ? e.phase == 0 : scientist || guardMotion[index] <= 0,
+         alien && rusher(index) ? .84f : 1.f);
+    if (useHands) {
+      for (int side : {-1, 1}) {
+        V p{side * .145f, 1.23f, .46f};
+        if (g.grip.mode)
+          p = {side * .24f,
+               1.67f + (g.grip.mode == 1 || g.grip.mode == 4
+                            ? .24f * side * sin(g.p.y * 9)
+                        : g.grip.mode == 3
+                            ? clamp(g.grip.top.y - g.p.y - 1.67f, -.81f, 0.f)
+                            : .07f * side * sin((g.p.x + g.p.z) * 9)),
+               .35f};
+        else if (g.sip) {
+          float sip = clamp(min(2.25f - g.sip, g.sip) * 1.7f, 0.f, 1.f);
+          p = {side * .075f, 1.11f + sip * (side > 0 ? .4f : .21f),
+               .38f - .13f * sip};
+        } else if (swimming)
+          p = {side * .52f, 1.25f + .15f * sin(clockTime * 4),
+               .31f * cos(clockTime * 4) * side};
+        else if (g.ride)
+          p = {side * .38f, 1.9f, .18f};
+        else if (typing || hacking || g.dropTime)
+          p.y += .056f * sin(clockTime * 21 + side * 1.57f);
+        else if (heldCargo < 0)
+          p.y = .91f;
+        reach(rig, side, world(p), state.facing);
+      }
+    }
+  }
+  if (poseOnly)
+    return;
+  gpu::skeleton(rig);
+  auto region = [&](int b) {
+    attachment = b;
+    id = local ? 710 : 100 + index * 32 + b;
+  };
+  if (hero) {
+    id = 710;
+    alpine::avatar(rig, g.outfit.worn, true);
+    V hand = rig[17].point(pivot[17]), axis = Z.pitch(g.look).yaw(g.angle);
+    if (g.grip.mode == 4)
+      for (int k : {9, 17}) {
+        V a = rig[k].point(pivot[k]), b = a + Y * .36f;
+        pipe(a - Y * .085f, b, .023, 39);
+        pipe(b - Z * .07f, b + Z * .19f, .032, 6);
+      }
+    if (g.sip)
+      packageModel(hand - Y * .038f, g.snack, g.sip < 1.7f ? -.8f : 0,
+                   g.sip < 1.7f);
+    if (!useHands) {
+      axis = Z.pitch(g.look + kick * .12f - reloadTime * .42f).yaw(g.angle);
+      V up = Y.pitch(g.look + kick * .12f - reloadTime * .42f).yaw(g.angle);
+      pipe(hand, hand - up * .145f, .041, 9);
+      if (g.weapon) {
+        pipe(hand + axis * .09f,
+             hand + axis * .09f - up * (g.weapon == 1 ? .19f : .09f), .043, 7);
+        pipe(hand - axis * .11f, hand - axis * .29f, .046, 9);
+        pipe(hand + up * .075f, hand + up * .075f + axis * .15f, .024, 4);
+      }
+      pipe(hand - axis * .14, hand + axis * .21, .073, 39);
+      pipe(hand,
+           hand + axis * (g.weapon == 0   ? .31f
+                          : g.weapon == 1 ? .48f
+                                          : .68f),
+           g.weapon == 2 ? .061 : .036, 9);
+      if (flash > 0)
+        pipe(hand + axis * .31, hand + axis * .83, .068, 63, 3);
+    }
+
+    id = 0;
+    return;
+  }
+  if (scientist || alien) {
+    bool guide = local && outfit == 4;
+    int variant = local ? outfit : g.level % 4;
+    int kit[] = {guide   ? 11
+                 : alien ? 10
+                         : (2 + variant),
+                 guide   ? 8
+                 : alien ? (elite ? 10 : 7)
+                         : variant + 1,
+                 guide   ? 9
+                 : alien ? 10
+                         : variant + 4,
+                 guide   ? 8
+                 : alien ? 4
+                         : variant,
+                 guide   ? 5
+                 : alien ? 2
+                         : variant + 1};
+    alpine::actorIndex = index;
+    id = local ? 710 : 100 + index * 32;
+    for (int j = 0; j < 5; j++)
+      alpine::piece(1 + j * 12 + kit[j], rig, !local);
+    region(5);
+    auto joint = [&](float x, float y, float z) {
+      return rig[5].point({x, y, z});
+    };
+    pipe(joint(0, 1.51, 0), joint(0, 1.74, 0), .11f, guide ? 246 : 39, 1.34);
+    pipe(joint(0, 1.56, .026), joint(0, 1.69, .026), .114f, guide ? 246 : 245,
+         1.34);
+    pipe(joint(-.102, 1.66, .116), joint(.102, 1.66, .116), .031, 248, 1.52);
+    if (guide) {
+      pipe(joint(0, 1.73, 0), joint(0, 1.85, 0), .148, 242, 1.6);
+      pipe(joint(0, 1.59, .113), joint(0, 1.47, .14), .057, 245);
+    }
+    for (int hand : {9, 17}) {
+      region(hand);
+      V a = rig[hand].point(pivot[hand]);
+      pipe(a, a + Y * .079, .054, 39);
+      if (hand == 17 && guide) {
+        pipe(a - Y * .97, a + Y * .96, .023, 4);
+        pipe(a + Y * .93, a + Y * 1.09, .06, 94, 2);
+      } else if (hand == 17 && (alien || local)) {
+        pipe(a - Y * .23, a + Y * .31, .018, 6);
+        pipe(a + Y * .31 - X * .094, a + Y * .31 + X * .123, .027, 4);
+      }
+    }
+    id = 0;
+    return;
+  }
+  for (int i = 0; i + 2 < mesh.size(); i += 3) {
+    Point points[3];
+    int tile = 0, b = mesh[i].joint;
+    for (int k = 0; k < 3; k++) {
+      auto v = mesh[i + k];
+      tile = int(v.u * 4) + 4 * int(v.v * 4);
+      points[k] = {rig[v.joint].point(v.p), v.u * 4, v.v * 4};
+    }
+    region(b);
+    int material = tile == 12   ? 4
+                   : tile == 14 ? 5
+                   : tile == 9  ? 2
+                   : tile == 11 ? 3
+                                : 0;
+    if (b == 5 && tile == 8)
+      material = index % 2 ? 1 : 9;
+    if ((b == 10 || b == 18) && tile == 8 && index % 2)
+      material = 9;
+    if (b == 2)
+      material = 8;
+    if ((b == 7 || b == 15) && tile == 8)
+      material = index % 2 ? 9 : 0;
+    gpu::skinTriangle(&mesh[i]);
+    tri(points[0], points[1], points[2], 32 + material,
+        tile == 12 ? 2.1f : 1.55f);
+  }
+  auto face = [&](V p, float w, float h, int m) {
+    quad(world(p), world(p + X * w) - world(p), world(p + Y * h) - world(p),
+         32 + m, 1.35f);
+  };
+  region(2);
+  face({-.145, 1.09, .129}, .29, .29, 8);
+  region(0);
+  for (float x : {-.13f, .02f})
+    face({x, .94, .13}, .11, .115, 3);
+  region(5);
+  for (int s : {-1, 1}) {
+    pipe(world({s * .083f, 1.58f, .067f}), world({s * .083f, 1.58f, .123f}),
+         .035f, 39);
+    pipe(world({s * .105f, 1.65f, 0}), world({s * .125f, 1.65f, 0}), .052f, 33);
+  }
+  face({-.048, 1.55, .159}, .096, .07, 5);
+  face({-.091, 1.62, .122}, .182, .053, 4);
+  if (g.level == 1 || g.level == 5) {
+    // Heated collar and rebreather on ice patrol. Reflective shoulder webbing
+    // on transit security.
+    region(2);
+    if (g.level == 1) {
+      pipe(world({0, 1.41f, 0}), world({0, 1.52f, 0}), .198f, 81, 1.4f);
+      for (float x : {-.115f, .115f})
+        pipe(world({x, 1.14f, -.16f}), world({x, 1.45f, -.16f}), .065f, 4);
+    } else {
+      for (float x : {-.137f, .137f})
+        pipe(world({x, 1.15f, .139f}), world({x, 1.43f, .112f}), .031, 110,
+             1.7);
+    }
+    region(5);
+  }
+  if (shieldUnit(index) && e.hp > 0 && !state.arm) {
+    id = 720 + index;
+    auto plate = [&](float x, float y, float w, float h, int tile) {
+      V a = world({x, y, .44f});
+      quad(a, world({x + w, y, .44f}) - a, world({x, y + h, .44f}) - a, tile,
+           1.54);
+    };
+    plate(-.39f, .48f, .78f, .90f, 120);
+    plate(-.39f, 1.38f, .78f, .092f, 6);
+    plate(-.39f, .4f, .78f, .08f, 4);
+    region(5);
+  }
+  if (elite) {
+    for (int s : {-1, 1})
+      pipe(world({s * .16f, 1.45, 0}), world({s * .255f, 1.45, 0}), .104f, 55);
+    pipe(world({0, 1.3, .57}), world({0, 1.3, 1.09}), .032, 39);
+    pipe(world({0, 1.39, .55}), world({0, 1.39, .76}), .047, 42);
+  }
+  for (int b : {10, 18}) {
+    region(b);
+    float x = b == 10 ? -.094f : .094f;
+    const auto &basis = bones[index][b];
+    quad(basis.point({x - .059f, .447, .099}), basis.x * .118f, basis.y * .132f,
+         33, 1.4f);
+  }
+  if (e.hp <= 0) {
+    id = 0;
+    return;
+  }
+  region(9);
+  if (e.hp > 0 && (!g.level || g.minds[index].mode == Engaged) &&
+      e.delay > 1.59f)
+    pipe(world({0, 1.30f, .86f}), world({0, 1.30f, 1.02f}), .093f, 12, 3);
+  pipe(world({0, 1.30f, .45f}),
+       world({0, 1.30f, gunType(index) == 0 ? .68f : .86f}), .043f, 42);
+  if (gunType(index) == 2)
+    pipe(world({0, 1.23f, .45f}), world({0, 1.23f, .86f}), .036f, 43);
+  pipe(world({0, 1.26f, .57f}), world({0, 1.08f, .61f}), .037f, 33);
+  id = 0;
+}
+V items[] = {{-3, 0, 6}, {3, 0, 13}, {-3, 3, 22}, {3, 3, 27}, {-2, 7, 39}};
+V panel{0, 3, 29}, exitPort{0, 7, 46};

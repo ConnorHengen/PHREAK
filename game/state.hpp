@@ -1,0 +1,119 @@
+struct Guard {
+  V p;
+  int hp = 75;
+  float delay = 1, phase = 0, fall = 0;
+};
+struct Hole {
+  V p, n;
+  int t = 0, object = 0;
+};
+#include "combat.hpp"
+#include "specimens.hpp"
+enum Behavior { Patrol, Investigate, Search, Engaged };
+struct Mind {
+  V home, end, last;
+  float timer = 0, scan = 0;
+  Behavior mode = Patrol;
+  bool ready = false, back = false;
+};
+#include "wardrobe.hpp"
+struct State {
+  V p{0, 0, -19};
+  float angle = 0, look = 0, vy = 0, lift = 3;
+  int hp = 100, ammo = 12, reserve = 36, stage = 0, loot = 0, damage = 0,
+      holes = 0;
+  Guard guards[4] = {{{1, 0, 11}}, {{-4, 3, 25}}, {{4, 3, 29}}, {{1, 7, 43}}};
+  Hole hits[256]{};
+  int open = 0, feed = 0, broken = 0;
+  float shutter = 0, leaks[5]{};
+  int lamp = 0;
+  int weapon = 0, loaded[3] = {12, 30, 6}, stock[3] = {36, 90, 24};
+  Injury injury[4]{};
+  Stain stains[48]{};
+  int stainCount = 0;
+  int level = 0, step = 0, taken = 0;
+  float cold = 0, coldTick = 0;
+  struct Print {
+    V p;
+    float angle, life;
+    int side;
+  } prints[80]{};
+  unsigned footsteps = 0;
+  struct Body {
+    V p[14]{}, velocity[14]{};
+    float age = 0, left = 0;
+    bool active = false;
+  } bodies[4]{};
+  bool fixtures[64]{};
+  V breaches[64]{};
+  float fear = 0, alarm = 0;
+  unsigned evidence = 0;
+  freight::Snapshot freightRoom{};
+  int transit = 0, secret = 0;
+  float gap = 0, panelHeight = 0, returnDoor = 0;
+  Brood brood{};
+  Mind minds[4]{};
+  float callTime = 0;
+  int credits = 2;
+  bool sold = false, blackout = false;
+  unsigned survey[10]{};
+  int bag[3]{}, snack = 0;
+  float sip = 0, dropTime = 0;
+  V chute{};
+  int bills[4]{};
+  bool ruptured = false;
+  float blast = 0;
+  struct Local {
+    float progress = 0, wait = 0, phase = 0, facing = 0;
+    bool back = false;
+  } locals[12]{};
+  unsigned met = 0;
+  // Pixel of first impact in each 128-square screen, carried in checkpoints.
+  struct Fracture {
+    unsigned char x = 64, y = 64;
+  };
+  Fracture glassHit[2]{};
+  bool roofDark = false;
+  int ride = 0;
+  float rideTime = 0;
+  int shieldHits[4]{};
+  struct Finish {
+    float age = 0, duration = 0;
+    int joint = 0, weapon = 0;
+    V hit{}, ray{};
+  } finish[4]{};
+  float arcDelay = 0;
+  float bridge = 0;
+  bool relayLive = false;
+  alignas(4) unsigned char sales[4]{};
+  bool descending = false, returning = false;
+  struct Grip {
+    int mode = 0; // free, ladder, hanging, pulling up
+    V base{}, top{}, normal{};
+    float progress = 0;
+  } grip;
+  struct Unit {
+    V base{};
+    float timer = 0, phase = 0, yaw = 0, flash = 0;
+    int damage = 0;
+    bool ready = false;
+  } units[4]{};
+  Outfit outfit;
+  unsigned opened = 0, smashed = 0, ammoDrops = 0;
+  float hatches[2]{};
+  struct Cave {
+    bool active = false, cleared = false;
+    int phase = 0, hp = 140;
+    float retreat = 0, beat = 0, flash = 0;
+    V anchor{}, beast{}, from{};
+  } cave;
+} g;
+struct Visits {
+  unsigned mask = 0;
+  State rooms[10];
+  bool has(int level) const { return level >= 0 && (mask & (1u << level)); }
+  void remember() {
+    rooms[g.level] = g;
+    mask |= 1u << g.level;
+  }
+} visits;

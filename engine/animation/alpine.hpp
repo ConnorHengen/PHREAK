@@ -69,6 +69,7 @@ void piece(int i, const Basis *rig, bool actor = false) {
         id = 100 + actorIndex * 32 + v.joint;
     }
     V n = (p[1].p - p[0].p).cross(p[2].p - p[0].p).unit();
+    gpu::skinTriangle(&part[k]);
     tri(p[0], p[1], p[2], 234 + int(p[0].u) + 4 * int(p[0].v),
         1.04f + .4f * abs(n.z) + .21f * abs(n.x));
   }

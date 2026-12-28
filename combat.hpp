@@ -67,9 +67,11 @@ void particles() {
           continue;
         int k = w * W + u;
         if (depth[k] * p.z < 1) {
-          pixels[k] = d.color;
-          if (j < length * .6f && p.z < 7)
-            pixels[k + 1] = shade(d.color, .72);
+          float alpha = min(.95f, d.age * 7);
+          pixels[k] = composite(pixels[k], d.color, alpha);
+          if (j < length * .6f && p.z < 7 && depth[k + 1] * p.z < 1)
+            pixels[k + 1] =
+                composite(pixels[k + 1], shade(d.color, .72), alpha);
         }
       }
     }

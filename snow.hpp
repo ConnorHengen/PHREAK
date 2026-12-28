@@ -72,10 +72,10 @@ void press(V p, float angle, int side, float slope, float strength) {
       best->imprint(p, angle, side, strength);
     }
 }
-bool sample(float u, float v, float &coverage, float &light) {
+bool sample(float u, float v, float &coverage, float &light, const Tile *tile) {
   int k = (1 + clamp(int((1 - v) * R), 0, R - 1)) * S + 1 +
           clamp(int(u * R), 0, R - 1);
-  auto &t = *active;
+  auto &t = *tile;
   int h = t.relief[k], x = t.nx[k], z = t.nz[k];
   if (!h && !x && !z)
     return false;

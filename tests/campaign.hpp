@@ -1,0 +1,1658 @@
+int campaignTest() {
+  synchronousTest = true;
+  SDL_Init(SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER);
+  static Uint16 motors[2]{};
+  SDL_VirtualJoystickDesc desc{};
+  desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+  desc.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+  desc.naxes = SDL_CONTROLLER_AXIS_MAX;
+  desc.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
+  desc.Rumble = [](void *, Uint16 low, Uint16 high) {
+    motors[0] = low;
+    motors[1] = high;
+    return 0;
+  };
+  int virtualIndex = SDL_JoystickAttachVirtualEx(&desc);
+  if (virtualIndex >= 0)
+    pad.handle = SDL_GameControllerOpen(virtualIndex);
+  if (!pad.handle)
+    return 21;
+  auto joy = SDL_GameControllerGetJoystick(pad.handle);
+  SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTX, 2000);
+  SDL_JoystickUpdate();
+  if (pad.move().x != 0)
+    return 22;
+  SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTX, 30000);
+  SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);
+  SDL_JoystickUpdate();
+  if (pad.move().x < .8f || !pad.shot() || pad.shot())
+    return 23;
+  {
+    auto start = g;
+    slideRequest = true;
+    update(.01f);
+    if (!crouch || slideLeft <= 0 || g.p.x <= start.p.x)
+      return 228;
+    for (int i = 0; i < 50; i++)
+      update(.01f);
+    if (crouch || slideLeft > 0 || slideRest <= 0)
+      return 229;
+    g = start;
+    resetManeuver();
+    bob = stridePose = 0;
+  }
+  pad.pulse(1);
+  if (motors[0] != 9500)
+    return 92;
+  pad.pulse(3);
+  pad.pulse(0);
+  if (motors[0] != 62500)
+    return 93;
+  pad.stop();
+  pad.vibration = false;
+  pad.pulse(2);
+  if (motors[0] != 0)
+    return 94;
+  pad.vibration = true;
+  pad.close();
+  SDL_JoystickDetachVirtual(virtualIndex);
+  savePath = "test-checkpoint.dat";
+  if (eyelid(0, 1, 0) != eyelid(0, 1, 2.7f) ||
+      eyelid(75, 1, 0) == eyelid(75, 1, 2.7f))
+    return 146;
+  if (crtGlass(.03f, 32) || crtGlass(.85f, 32) || crtGlass(.45f, 9) ||
+      !crtGlass(.45f, 38))
+    return 137;
+  score.titleTarget = 0;
+  score.target = 1;
+  for (int i = 0; i < 120000; i++)
+    score.sample();
+  if (score.blend < .99f)
+    return 138;
+  score.target = 0;
+  for (int i = 0; i < 500000; i++)
+    score.sample();
+  if (score.blend > .01f || score.titleMix > .01f)
+    return 254;
+  short buffer[1024]{};
+  mixer.gain = 1;
+  mixer.wind = 1;
+  mixer.mix(buffer, 512);
+  if (!any_of(buffer, buffer + 1024, [](short v) { return v != 0; }))
+    return 31;
+  if (valid({0, 0, -1}))
+    return 32;
+  g.p = {-3, 0, -3};
+  use();
+  for (int i = 0; i < 220; i++)
+    update(.01f);
+  if (!valid({0, 0, -1}))
+    return 33;
+  g.p = {4, 0, 17};
+  use();
+  if (!g.feed)
+    return 34;
+  for (int i = 0; i < 3; i++) {
+    g.p = i == 2 ? V{-2, 3, 21} : V{0, 0, 2};
+    g.angle = i == 1 ? .1f : 0;
+    playing = i;
+    scene();
+    overlay();
+    for (auto &c : pixels)
+      c = SDL_SwapBE32((c << 8) | 255);
+    stbi_write_png(("frame" + to_string(i) + ".png").c_str(), W, H, 4, pixels,
+                   W * 4);
+  }
+  g.p = {0, 3, 27};
+  g.angle = 0;
+  g.look = -.09f;
+  scene();
+  auto record = [](const char *path) {
+    vector<U> out(N);
+    for (int i = 0; i < N; i++)
+      out[i] = SDL_SwapBE32((pixels[i] << 8) | 255);
+    stbi_write_png(path, W, H, 4, out.data(), W * 4);
+  };
+  record("live.png");
+  {
+    auto prior = playing;
+    int tab = screen;
+    playing = false;
+    screen = 0;
+    overlay();
+    record("main-menu.png");
+    screen = tab;
+    playing = prior;
+  }
+  auto previous = g;
+  g = State{};
+  noticeTime = 0;
+  scene();
+  overlay();
+  record("dock.png");
+  {
+    auto old = g;
+    for (auto &e : encounters) {
+      g = State{};
+      g.level = e.level;
+      V base = originOf(e);
+      if (!valid(base)) {
+        fprintf(stderr, "blocked %s %.2f %.2f %.2f\n", e.name, base.x, base.y,
+                base.z);
+        return 245;
+      }
+      if (e.frame == Mother || e.frame == Carrier || e.frame == Strider ||
+          e.frame == Jet) {
+        g.p = base - Z * (e.frame == Strider ? 2.95f : 4.7f);
+        g.p.y = ground(g.p);
+        V d = unitCenter(e) - g.p - Y * 1.57f;
+        g.angle = 0;
+        g.look = atan2(d.y, d.z);
+        scene();
+        record((string(e.name) + ".png").c_str());
+        if (e.frame == Mother && !targeting.seen[Targeting::extra + e.slot])
+          return 246;
+      }
+      auto i = Targeting::extra + e.slot;
+      if (!targeting.hostile(i))
+        return 241;
+      impact({800 + e.slot, 0, unitCenter(e), Y}, 300);
+      if (targeting.hostile(i))
+        return 242;
+    }
+    g = old;
+    targeting = {};
+    noticeTime = 0;
+    for (auto &d : drops)
+      d = {};
+    for (auto &s : shards)
+      s.life = 0;
+    g.p = {10, 0, -19.3f};
+    for (int i = 0; i < 200; ++i) {
+      walkAxis(Z * .04f);
+      g.p.y = ground(g.p);
+    }
+    if (abs(g.p.y - 3.24f) > .01f)
+      return 243;
+    g.angle = 1.88f;
+    g.look = -.28f;
+    scene();
+    record("customs.png");
+    for (auto &span : landings) {
+      g.level = span.level;
+      V p{span.x + span.w * .5f, span.low, span.z + span.d * .5f};
+      p.y = span.at(p);
+      if (!valid(p) || abs(ground(p) - p.y) > .01f) {
+        fprintf(stderr, "deck %d at %.1f %.1f\n", g.level, p.x, p.z);
+        return 247;
+      }
+    }
+    g = old;
+    g.p = {17.25f, 0, -11};
+    if (!valid(g.p) || ground(g.p) != 0 || !slabBlocks(g.p + Y * 2.98f))
+      return 244;
+    g = old;
+  }
+  {
+    auto saved = g;
+    g.p = tapeSite();
+    update(.01f);
+    if (tapeCount() != 1)
+      return 225;
+    scene();
+    overlay();
+    record("dispatch.png");
+    g = saved;
+    newsTime = 0;
+  }
+  noticeTime = 0;
+  scene();
+  overlay();
+  record("plaza.png");
+  {
+    auto before = g;
+    bool run = playing;
+    playing = thirdPerson = true;
+    g.p = {-1.25f, 0, -13};
+    scene();
+    overlay();
+    record("third.png");
+    V beforeCam = cam, beforeAim = cameraAxis;
+    auto stable = [&]() {
+      return (cam - beforeCam).len() < .001f &&
+             (cameraAxis - beforeAim).len() < .001f;
+    };
+    g.sip = 1.13f;
+    scene();
+    if (!chasing || !stable())
+      return 233;
+    record("drink-third.png");
+    g.sip = 0;
+    handTime = .52f;
+    typing = true;
+    scene();
+    if (!chasing || !stable())
+      return 234;
+    typing = false;
+    scene();
+    if (!stable())
+      return 237;
+    typing = true;
+    hacking = true;
+    scene();
+    if (!stable())
+      return 238;
+    hacking = false;
+    record("use-third.png");
+    handTime = 0;
+    typing = false;
+    g.bills[0] = 3;
+    g.guards[0].p = g.p + Z * 1.85f + X * .79f;
+    g.guards[0].hp = 0;
+    g.guards[0].fall = 1;
+    g.look = -.5f;
+    scene();
+    record("credits.png");
+    g.look = 0;
+    g.bills[0] = 0;
+    g.guards[0] = before.guards[0];
+    scene();
+    if (!chasing)
+      return 212;
+    g.p.z = -10;
+    if (!takeCover() || !hiddenFrom(g.p + Z * 3) || hiddenFrom(g.p - Z * 3))
+      return 213;
+    scene();
+    overlay();
+    record("cover.png");
+    detachCover();
+    g.p = {1, 0, 6};
+    g.guards[0].p = {1.6, 0, 10};
+    g.guards[1].p = {.51, 0, 11};
+    scene();
+    cool = 0;
+    arcCaster();
+    if (arcs != 2 || g.guards[0].hp != 27 || g.guards[1].hp != 35)
+      return 215;
+    scene();
+    overlay();
+    record("arc.png");
+    cool = 0;
+    arcCaster();
+    if (g.guards[0].hp != 27)
+      return 216;
+    impact({102, 0, targeting.center(0), Y});
+    finishTick(0, .18f);
+    if (g.bodies[0].active || g.finish[0].joint != 2)
+      return 217;
+    finishTick(0, .18f);
+    if (!g.bodies[0].active)
+      return 218;
+    arcs = 0;
+    cool = 0;
+    playing = run;
+    thirdPerson = false;
+    g = before;
+    scene();
+  }
+  field::survey();
+  if (!g.survey[0])
+    return 180;
+  field::district = 0;
+  field::draw();
+  record("survey.png");
+  field::page = 1;
+  field::draw();
+  record("inventory.png");
+  {
+    auto old = g;
+    field::page = 2;
+    field::draw();
+    record("gear.png");
+    if (g.outfit.wear(1, 7))
+      return 248;
+    for (auto &m : g.outfit.owned)
+      m = 4095;
+    field::row = 1;
+    field::grid = true;
+    field::cell = 3;
+    field::key(SDLK_RETURN);
+    if (g.outfit.worn[1] != 3)
+      return 249;
+    field::draw();
+    record("collection.png");
+    saveGame();
+    g.outfit = {};
+    restore();
+    if (g.outfit.worn[1] != 3 || !g.outfit.has(4, 11))
+      return 252;
+    field::page = 1;
+    field::cursor = 5;
+    g.bag[2] = 12;
+    field::draw();
+    record("snacks.png");
+    g = old;
+    field::row = field::cursor = 0;
+  }
+  field::page = 3;
+  scene();
+  field::draw();
+  record("journal.png");
+  field::page = 0;
+  float originalTime = clockTime;
+  for (int i = 0; i < 10; i++) {
+    g.level = i;
+    g.p = kiosk() - Z * 1.35f;
+    if (i)
+      g.p.y = section(g.p.z).y;
+    if (!valid(g.p) || !shopping())
+      return 170 + i;
+  }
+  g.level = 0;
+  clockTime = 6.5f;
+  if (channel() != 150)
+    return 165;
+  clockTime = 8;
+  if (channel() != 152)
+    return 166;
+  clockTime = 9;
+  if (channel() < 176 || channel() > 183)
+    return 167;
+  clockTime = originalTime;
+  g.p = kiosk() - Z * 1.4f;
+  g.hp = 45;
+  if (!shopping() || !valid(g.p))
+    return 161;
+  action();
+  if (g.sold || remainingStock() != 29 || g.hp != 45 || g.credits != 1 ||
+      !g.dropTime)
+    return 162;
+  snackTick(1);
+  if (g.bag[0] != 1)
+    return 183;
+  field::page = 1;
+  field::cursor = 3;
+  field::draw();
+  record("bag.png");
+  field::key(SDLK_RETURN);
+  if (!g.sip || g.bag[0])
+    return 184;
+  snackTick(.65f);
+  scene();
+  record("can.png");
+  snackTick(.75f);
+  scene();
+  record("sip.png");
+  snackTick(1);
+  if (g.hp != 65 || g.sip)
+    return 185;
+  field::page = 0;
+  {
+    auto old = g;
+    g.credits = 31;
+    for (int j = 0; j < 29; j++) {
+      action();
+      snackTick(1);
+    }
+    if (!g.sold || g.credits != 2 || g.bag[0] != 29)
+      return 230;
+    action();
+    if (g.dropTime || g.credits != 2)
+      return 231;
+    g = old;
+  }
+  g.p = kiosk() - Z * 1.15f - X;
+  if (!handset())
+    return 181;
+  action();
+  if (!(g.survey[0] & callLogged))
+    return 182;
+  auto panel = displayPanel(0);
+  g.p = kiosk() - Z * 2.1f;
+  g.angle = 0;
+  g.look = .51f;
+  scene();
+  if (target.target != 600 || target.t != channel())
+    return 202;
+  impact({0, 4, panel.origin - X * .03f, Z});
+  if (g.blackout)
+    return 198;
+  impact({600, channel(), panel.origin + X * .375f + Y * .81f, Z});
+  if (channel() != 154 || channel(1) == 155 ||
+      abs(int(g.glassHit[0].x) - 32) > 1 || abs(int(g.glassHit[0].y) - 32) > 1)
+    return 163;
+  scene();
+  record("broken-display.png");
+  if (target.target != 600 || target.t != 154)
+    return 199;
+  g.level = 3;
+  g.transit = 5;
+  if (channel(1) != 151 || channel() != 154)
+    return 200;
+  impact({601, 151, displayPanel(1).origin, Z});
+  if (channel(1) != 155)
+    return 201;
+  g = State{};
+  noticeTime = 0;
+  g.p = {1, 0, 1};
+  g.angle = .56f;
+  scene();
+  if (target.target != 50)
+    return 35;
+  fire();
+  if (!concealed({1, 1.5f, 2}, {1, 1.5f, 9}))
+    return 36;
+  kick = flash = cool = 0;
+  g.angle = .19f;
+  g.lamp = 1;
+  scene();
+  record("steam.png");
+  g = previous;
+  scene();
+  if (target.target != 11)
+    return 5;
+  fire();
+  kick = flash = 0;
+  scene();
+  record("broken.png");
+  if (g.damage != 1)
+    return 6;
+  savePath = "test-checkpoint.dat";
+  g.p = {0, 3, 28};
+  action();
+  handTime = 0;
+  g = State{};
+  restore();
+  if (g.stage != 1 || g.damage != 1)
+    return 9;
+  g.p = {0, 3, 27};
+  for (int i = 0; i < 2; i++) {
+    g.look = i ? -.56f : -.38f;
+    kick = cool = 0;
+    scene();
+    if (target.target != 12 + i)
+      return 24 + i;
+    fire();
+  }
+  if (g.damage != 7)
+    return 26;
+  g.p = {0, 3, 33};
+  action();
+  if (g.stage != 2)
+    return 2;
+  for (int i = 0; i < 300; i++)
+    update(.01f);
+  if (g.stage != 3 || abs(g.p.y - 7) > .01f)
+    return 10;
+  filesystem::remove(savePath);
+  action();
+  for (int i = 0; i < 300; ++i)
+    update(.01f);
+  if (g.stage != 1 || g.lift != 3 || !valid({0, 3, 31.8f}))
+    return 215;
+  action();
+  for (int i = 0; i < 300; ++i)
+    update(.01f);
+  if (g.stage != 3 || g.lift != 7)
+    return 216;
+  g.p = {0, 7, 45};
+  action();
+  auto travel = [&]() {
+    if (g.transit != 1 || valid(threshold()))
+      return false;
+    for (int i = 0; i < 165; i++)
+      transferTick(.01f);
+    if (!valid(threshold()))
+      return false;
+    g.p = threshold() + V{.4, 0, 3};
+    int level = g.level;
+    if (tension())
+      return false;
+    if (!level) {
+      g.angle = 0;
+      g.look = 0;
+      handTime = 0;
+      scene();
+      overlay();
+      record("airlock.png");
+    }
+    transferTick(.01f);
+    if (g.transit != 2 || !prepared)
+      return false;
+    saveGame();
+    restore();
+
+    for (int i = 0; i < 225; i++)
+      transferTick(.01f);
+    if (level == 8 && g.cave.active) {
+
+      scene();
+      overlay();
+      record("black-ice.png");
+      if (!targeting.seen[Targeting::extra + 3])
+        return false;
+      for (int n = 0; n < 4; n++) {
+        impact({803, 250, g.cave.beast + Y, Z}, 160);
+        if (n == 3)
+          break;
+        for (int j = 0; j < 410; j++)
+          beastTick(.01f);
+        g.p = {100, n * hollow::rise, 14.f * (n + 1) - .66f};
+        g.vy = 0;
+        if (!iceWall())
+          return false;
+        action();
+        for (int j = 0; j < 180 && g.grip.mode; j++)
+          gripTick(1, .01f);
+        if (g.grip.mode || hollow::shelf(g.p.z) != n + 1)
+          return false;
+      }
+      g.p = {100, hollow::rise * 3, 54};
+      if (!hollow::exitNear())
+        return false;
+      action();
+      transferTick(.01f);
+    }
+    if (g.level != following(level) || abs(g.p.z + 3) > .01 ||
+        abs(g.p.x - .4f) > .01 || g.transit != 3)
+      return false;
+    if (!level) {
+      for (int j = 0; j < 104; j++)
+        transferTick(.01f);
+      scene();
+      overlay();
+      record("arrival.png");
+    }
+    for (int i = 0; i < 170; i++)
+      transferTick(.01f);
+    return valid({0, 0, 0}) && !cut;
+  };
+  if (!travel())
+    return 128;
+  if (g.level != 1)
+    return 3;
+  if (!returnPanel())
+    return 217;
+  g.sales[0] = 13;
+  action();
+  saveGame();
+  restore();
+  for (int j = 0; j < 400; ++j)
+    transferTick(.01f);
+  if (g.level || !valid(threshold()) || g.stage != 3)
+    return 218;
+  g.p = {0, 7, 45};
+  transferTick(.01f);
+  handTime = 0;
+  action();
+  if (!travel() || g.sales[0] != 13)
+    return 219;
+  g.sales[0] = 0;
+  if (pad.key(SDL_CONTROLLER_BUTTON_A, true) != SDLK_SPACE ||
+      pad.key(SDL_CONTROLLER_BUTTON_Y, true) != SDLK_e ||
+      !sony(SDL_CONTROLLER_TYPE_PS5) || sony(SDL_CONTROLLER_TYPE_XBOXONE))
+    return 61;
+  for (int level : campaign) {
+    if (g.level != level)
+      return 62;
+    {
+      auto saved = g;
+      bool found = false;
+      for (auto &b : islands)
+        if (serviceFace(b)) {
+          Ladder l = serviceLadder(b);
+          g.p = l.bottom;
+          if (!ladderNear(l))
+            continue;
+          found = true;
+          mountLadder(l);
+          for (int j = 0; j < 220 && g.grip.mode; j++) {
+            gripTick(1, .01f);
+            if (level == 1 && j == 34) {
+              bool was = thirdPerson;
+              for (bool view : {false, true}) {
+                thirdPerson = view;
+                scene();
+                record(view ? "ladder-third.png" : "ladder.png");
+              }
+              thirdPerson = was;
+            }
+          }
+          if ((g.p - l.top).len() > .01f)
+            return 220;
+          mountLadder(l);
+          for (int j = 0; j < 220 && g.grip.mode; j++)
+            gripTick(-1, .01f);
+          if ((g.p - l.bottom).len() > .01f)
+            return 221;
+          if (level == 1) {
+            g.p = l.bottom + Z * .16f;
+            g.p.y = l.top.y - 1.56f;
+            g.vy = -1;
+            walkAxis(Z * .05f);
+            if (g.grip.mode != 2)
+              return 222;
+            V held = g.p;
+            for (int j = 0; j < 10; j++)
+              gripTick(0, .01f, 1);
+            if ((g.p - held).len() < .08f)
+              return 253;
+            jumpBuffer = .1f;
+            for (int j = 0; j < 50 && g.grip.mode; j++)
+              gripTick(0, .01f);
+            if (g.grip.mode || abs(g.p.y - l.top.y) > .01f)
+              return 223;
+          }
+          break;
+        }
+      if (!found) {
+        fprintf(stderr, "no ladder %d\n", level);
+        return 224;
+      }
+      g = saved;
+    }
+    if (level == 4 || level == 5) {
+      auto before = g;
+      auto preview = [&](V p, float angle, float pitch, const char *name) {
+        g.p = p;
+        g.angle = angle;
+        g.look = pitch;
+        scene();
+        record(name);
+      };
+      if (level == 4) {
+        preview({-18.1, -10, 87.4}, -.71f, .19f, "bottling.png");
+        g.p = {-19, -10, 89.36f};
+        action();
+        if (!(g.survey[4] & lineStopped))
+          return 235;
+        handTime = 0;
+        for (float z : {88.f, 101.f})
+          for (float x = -14; x > -23; x -= .1f)
+            if (!valid({x, -10, z}))
+              return 236;
+      } else {
+        preview({-15, 18, 90}, -2.35f, .08f, "foyer.png");
+        preview({-22.8, 18, 77.5}, -pi * .5f, .13f, "screen1.png");
+        preview({-22.8, 18, 88.5}, -pi * .5f, .13f, "screen2.png");
+        preview({43, 14, 88}, 2.02f, .07f, "river.png");
+        preview({0, 14, 78}, .38f, .13f, "court.png");
+        for (float x = -10; x > -19; x -= .1f)
+          if (!valid({x, 18, 90}))
+            return 237;
+        for (float z : {77.5f, 88.5f})
+          for (float x = -19; x > -35; x -= .1f)
+            if (!valid({x, 18, z}))
+              return 238;
+        for (float x = 39; x < 46; x += .1f)
+          if (!valid({x, 14, 88}))
+            return 239;
+        g.p = {46.5, 12.78, 83};
+        if (!immersed(g.p) || currentFlow(g.p).len() < 1)
+          return 240;
+      }
+      g = before;
+    }
+    if (!valid(tapeSite()) || abs(ground(tapeSite()) - tapeSite().y) > .01f) {
+      fprintf(stderr, "tape %d invalid\n", level);
+      return 224;
+    }
+    for (auto &e : g.guards)
+      if (!valid(e.p)) {
+        fprintf(stderr, "spawn %d %f %f\n", level, e.p.x, e.p.z);
+        return 63;
+      }
+    {
+      auto original = g;
+      g.p = route(1);
+      for (int i = 1; i < 4; i++) {
+        planPatrol(i);
+        auto start = g.guards[i].p;
+        advance(i, g.minds[i].end, 1, .01f);
+        if ((start - g.guards[i].p).len() < .001f) {
+          fprintf(stderr, "stuck patrol %d %d\n", level, i);
+          return 155;
+        }
+        hear(start, 1);
+        if (g.minds[i].mode != Investigate)
+          return 156;
+        g = original;
+      }
+      g = original;
+    }
+    if (level == 2) {
+      auto before = g;
+      g.weapon = 0;
+      if (!shieldUnit(1))
+        return 210;
+      for (int j = 0; j < 3; j++) {
+        impact({721, 120, g.guards[1].p + Y, Z});
+        if (g.injury[1].arm != (j == 2))
+          return 211;
+      }
+      g = before;
+      g.p = {2, 0, 16.7};
+      g.angle = 0;
+      g.look = .02f;
+      scene();
+      overlay();
+      record("live-tank.png");
+      if (target.target != 500)
+        return 203;
+      impact(target);
+      for (int i = 0; i < 130; i++)
+        labTick(.01f);
+      auto &bug = g.brood.members[0];
+      if (bug.age < 1.2f || bug.p.z >= 19)
+        return 204;
+      g.look = -.62f;
+      scene();
+      record("released.png");
+      g = before;
+    }
+    if (level == 5) {
+      auto saved = g;
+      g.p = {0, 14, 73};
+      g.angle = 0;
+      g.look = .13f;
+      scene();
+      record("mall.png");
+      g.p = {-1, 14, 74.6f};
+      g.look = -.06f;
+      g.locals[2].facing = pi;
+      scene();
+      record("shopper.png");
+      g.p = {26, 14, 93};
+      g.angle = pi;
+      g.look = .16f;
+      scene();
+      record("waterpark.png");
+      for (int i = 0; i < 3; i++) {
+        g.p = {17, 14, 98};
+        for (int j = 0; j < 575; j++) {
+          walkAxis(Z * (-.04f));
+          g.p.y = ground(g.p);
+        }
+        if (abs(g.p.z - 75) > .06f || abs(g.p.y - 18) > .06f)
+          return 212;
+        for (int j = 0; j < 175 + 100 * (i == 2 ? 1 : 2 * i); j++)
+          walkAxis(X * .04f);
+        action();
+        if (g.ride != 1 + i)
+          return 205;
+        for (int j = 0; j < 120; j++)
+          rideTick(.01f);
+        scene();
+        record(i == 2 ? "tube.png" : i ? "ride.png" : "blue.png");
+        if (i == 2) {
+          bool old = playing;
+          thirdPerson = playing = true;
+          scene();
+          if (!chasing)
+            return 241;
+          record("tube-third.png");
+          thirdPerson = false;
+          playing = old;
+        }
+        while (g.ride)
+          rideTick(.01f);
+        if (!immersed(g.p) || !valid(g.p))
+          return 206;
+        for (int j = 0; j < 55; j++)
+          update(.01f);
+        if (!immersed(g.p) || g.p.y > 13.1f)
+          return 208;
+      }
+      g = saved;
+      g.angle = 0;
+      g.look = .13f;
+      g.p = {-6, 18, 87.6f};
+      scene();
+      record("cinema.png");
+      g.p = {-9.1f, 14, 71.9f};
+      g.look = .24f;
+      g.angle = -.19f;
+      scene();
+      record("terraces.png");
+      g.p = {-11.8f, 18, 81.65f};
+      action();
+      if (g.bridge <= 0)
+        return 219;
+      g.bridge = 1;
+      handTime = 0;
+      for (float x = -11; x <= 11; x += .1f) {
+        V q{x, 18, crossingZ};
+        if (!valid(q) || ground(q) != 18)
+          return 220;
+      }
+      for (auto t : terraces) {
+        V q{t.x + t.w * .5f, t.top, t.z + .7f};
+        if (!valid(q) || ground(q) != t.top)
+          return 221;
+      }
+      g.p = {-7.4f, 18, 91.1f};
+      action();
+      if (!g.relayLive)
+        return 222;
+      handTime = 0;
+      typing = false;
+      g.p = {-9, 18, 80.65f};
+      g.angle = 1.05f;
+      g.look = -.18f;
+      scene();
+      record("crossing.png");
+      g = saved;
+      g.p = {0, 14, 85};
+      g.angle = 1.25f;
+      scene();
+      record("shops.png");
+      for (int side : {-1, 1}) {
+        V rider{7.f * side, side > 0 ? 14.f : 18.f, side > 0 ? 78.f : 87.f};
+        for (int j = 0; j < 600; j++) {
+          rider.z += beltSpeed(rider) * .01f;
+          if (!valid(rider))
+            return 186;
+          rider.y = ground(rider);
+        }
+        if (abs(rider.y - (side > 0 ? 18.f : 14.f)) > .06f)
+          return 187;
+      }
+      g.credits = 3;
+      for (int k = 0; k < 3; k++) {
+        g.p = {3.86f + 1.64f * k, 14, 89.9f};
+        int count = g.bag[k];
+        if (!valid(g.p) || counter() != k)
+          return 188;
+        action();
+        snackTick(1);
+        if (g.bag[k] != count + 1 || g.credits != 2 - k)
+          return 189;
+      }
+      action();
+      if (g.dropTime || g.credits)
+        return 190;
+      saveGame();
+      g.bag[1] = 0;
+      restore();
+      if (!g.bag[1])
+        return 191;
+      g.p = {0, 14, 97};
+      if (!valid({0, 14, 105}))
+        return 192;
+      communityTick(.01f);
+      if (!g.ruptured || valid({0, 14, 105}))
+        return 193;
+      g.ruptured = false;
+      restore();
+      if (!g.ruptured || valid({0, 14, 105}))
+        return 194;
+      communityTick(2.1f);
+      auto walk = [](V a, V b) {
+        for (int j = 0; j <= 250; ++j)
+          if (!valid(a + (b - a) * (j / 250.f)))
+            return false;
+        return true;
+      };
+      for (float x : {-15.f, 17.5f, 38.f}) {
+        if (!walk({0, 14, 99.2f}, {x, 14, 99.2f}) ||
+            !walk({x, 14, 99.2f}, {x, 14, 112}) ||
+            !walk({x, 14, 112}, {0, 14, 112}))
+          return 195;
+      }
+      g.p = {14.9f, 14, 98};
+      g.angle = .87f;
+      g.look = .08f;
+      scene();
+      record("pool.png");
+      g.p = {38, 14, 98};
+      g.angle = 0;
+      scene();
+      record("drain.png");
+      g.p = {0, 14, 98};
+      scene();
+      record("ruptured-main.png");
+      g.bills[1] = 3;
+      g.p = g.guards[1].p;
+      g.credits = 0;
+      communityTick(.01f);
+      communityTick(.01f);
+      if (g.credits != 3 || g.bills[1])
+        return 196;
+      g.p = {-11, 14, 75};
+      int beforeLunch = g.bag[2];
+      action();
+      if (g.credits != 1 || g.bag[2] != beforeLunch + 2)
+        return 197;
+      g = saved;
+    }
+    if (level == nursery) {
+      auto original = g;
+      g.p = {-3, 0, 31.7};
+      g.angle = 0;
+      g.look = .045;
+      g.hp = 100;
+      g.weapon = 0;
+      g.ammo = 12;
+      zoom = kick = flash = handTime = drawTime = cool = noticeTime = 0;
+      scene();
+      overlay();
+      record("nursery.png");
+      if (target.target != 500 || targeting.seen[4])
+        return 147;
+      fire();
+      for (int i = 0; i < 8; i++) {
+        V inside = tankAt(i) + Y * .41f;
+        if (i && valid(inside))
+          return 225;
+        if (i)
+          g.brood.members[i].age = 2;
+        if (!valid(inside) || abs(ground(inside) - .41f) > .01f)
+          return 226;
+        if (i)
+          g.brood.members[i].age = 0;
+      }
+      auto &s = g.brood.members[0];
+      if (!s.age || s.hp != 58 || g.brood.members[1].age)
+        return 148;
+      auto tick = [](int frames) {
+        while (frames--) {
+          labTick(.01f);
+          scatter(.01f);
+        }
+      };
+      tick(27);
+      kick = flash = 0;
+      g.look = -.14;
+      scene();
+      overlay();
+      record("rupture.png");
+      saveGame();
+      g.brood = {};
+      restore();
+      if (s.age < .26f || s.age > .29f)
+        return 149;
+      tick(94);
+      auto dist = (g.p - s.p).len();
+      tick(50);
+      if ((g.p - s.p).len() >= dist || s.p.y != 0)
+        return 150;
+      g.look = atan2(.39f - 1.57f, s.p.z - g.p.z);
+      scene();
+      overlay();
+      record("crawler.png");
+      if (!targeting.seen[4])
+        return 151;
+      tick(110);
+      if (g.hp == 100)
+        return 152;
+      impact({520, 91, s.p + Y * .42f, Z});
+      if (s.hp > 0)
+        return 153;
+      auto end = s.p;
+      tick(20);
+      if ((s.p - end).len() > .001f)
+        return 154;
+      g = original;
+      for (auto &d : drops)
+        d = {};
+      targeting = {};
+      hurt = noticeTime = 0;
+    }
+    {
+      auto saved = g;
+      float z = mission().spawns[0];
+      g.p = route(z - 5, plan().offsets[0] * .62f);
+      V eye = g.guards[0].p - g.p;
+      g.angle = atan2(eye.x, eye.z);
+      g.look = atan2(eye.y - .4f, hypot(eye.x, eye.z));
+      noticeTime = 0;
+      scene();
+      overlay();
+      record(("contact" + to_string(level) + ".png").c_str());
+      g = saved;
+    }
+    // Sweep reachable intervals at quarter-metre spacing, from entry to exit.
+    array<bool, 241> reachable{};
+    reachable[120] = true;
+    for (float z = 2; z < mission().path[9].z - 2.5f; z += .25f) {
+      array<bool, 241> next{};
+      for (int i = 1; i < 240; i++) {
+        V q{(i - 120) * .25f, section(z).y, z};
+        next[i] =
+            valid(q) && (reachable[i] || reachable[i - 1] || reachable[i + 1]);
+      }
+      reachable = next;
+      if (none_of(next.begin(), next.end(), [](bool b) { return b; })) {
+        fprintf(stderr, "route %d %.2f\n", level, z);
+        return 64;
+      }
+    }
+    if (level >= 4) {
+      for (int j = 0; j <= 100; j++) {
+        float t = .18f + .64f * j / 100;
+        if (!valid(flankPoint(t, bulge(t) + 2)))
+          return 144;
+      }
+      for (float t : {.18f, .82f})
+        for (float d = -.6f; d < bulge(t) + 2; d += .1f)
+          if (!valid(flankPoint(t, d)))
+            return 145;
+      if (level == 4) {
+        auto saved = g;
+        g.p = flankPoint(.21f, bulge(.21f) + 2);
+        V delta = supply() - g.p;
+        g.angle = atan2(delta.x, delta.z);
+        g.look = -.1;
+        scene();
+        overlay();
+        record("flank.png");
+        g = saved;
+      }
+      auto old = g;
+      for (int i : {0, 1}) {
+        if (level == 4) {
+          V hub = securityHub(i);
+          g.p = hub - Z * 2.8f;
+          g.p.y = section(g.p.z).y;
+          g.angle = 0;
+          g.look = atan2(hub.y - g.p.y - 1.57f, 2.8f);
+          targeting = {};
+          scene();
+          if (!targeting.track(true, {}, .01f) ||
+              targeting.selected != Targeting::machines + i)
+            return 227;
+          targeting = {};
+        }
+        if (valid(mount(i)))
+          return 141;
+        for (int j = 0; j < 3; j++)
+          impact({240 + i, 7, mount(i) + Y * 2, X});
+        if (sentryDamage(i) < 60)
+          return 142;
+      }
+      g = old;
+    }
+    for (int step = 0; step < 3; step++) {
+      cut = handTime = noticeTime = 0;
+      if (needsPanel()) {
+        g.p = local(room().depth - 1.4f, .48f);
+        if (!valid(g.p) || prompt().empty())
+          return 139;
+        action();
+        if (needsPanel())
+          return 140;
+        handTime = 0;
+      }
+      V destination = goal();
+      g.p = destination - Z * 1.53f;
+      g.p.y = ground(g.p);
+      if (!valid(g.p)) {
+        g.p = destination - X * 1.6f;
+        g.p.y = ground(g.p);
+      }
+      if (!valid(g.p) || prompt().empty()) {
+        fprintf(stderr, "goal %d %d\n", level, step);
+        return 65;
+      }
+      g.angle = atan2(destination.x - g.p.x, destination.z - g.p.z);
+      g.look = -.21;
+      if (!step) {
+        auto prev = g;
+        g.p = route(level == 3 ? 81 : level == 2 ? 8 : 5);
+        g.angle = level == 2 ? 0 : level == 3 ? -1.16f : -.45f;
+        g.look = level == 3 ? .67f : .11f;
+        scene();
+        overlay();
+        record(("vista" + to_string(level) + ".png").c_str());
+        g = prev;
+        scene();
+        overlay();
+        record(("scientist" + to_string(level) + ".png").c_str());
+      }
+      if (step == 1) {
+        auto saved = g;
+        int alien = role(1) == 1 ? 1 : 2;
+        g.p = g.guards[alien].p - Z * 3;
+        g.p.y = ground(g.p);
+        g.angle = 0;
+        g.look = -.14f;
+        scene();
+        overlay();
+        record(("sector" + to_string(level) + ".png").c_str());
+        if (level == 5) {
+          V head = bones[alien][5].point({0, 1.69, .16});
+          impact({100 + alien * 32 + 5, 88, head, Z});
+          finishTick(alien, .5f);
+          if (g.guards[alien].hp > 0 || !g.bodies[alien].active)
+            return 143;
+          for (auto &drop : drops)
+            drop = {};
+        }
+        g = saved;
+      }
+      if (level == 3 && step == 2) {
+        auto old = g;
+        g.p = route(88);
+        V delta = interceptor() - g.p - Y * 1.57f;
+        g.angle = atan2(delta.x, delta.z);
+        g.look = asin(delta.unit().y);
+        scene();
+        overlay();
+        record("interceptor.png");
+        if (!jamming())
+          return 226;
+        for (int i : {0, 1})
+          for (int k = 0; k < 4; k++)
+            impact({740 + i, 6, turbine(i), Z});
+        if (jamming())
+          return 227;
+        g = old;
+        g.survey[5] |= relayFlag;
+      }
+      action();
+      if (step == 1) {
+        if (!hacking)
+          return 71;
+        scene();
+        overlay();
+        record("typing.png");
+        hackKey(!codeBit(0));
+        if (hackIndex)
+          return 72;
+        for (int j = 0; j < codeLength(); j++)
+          hackKey(codeBit(j));
+        if (hacking || g.step != 2)
+          return 73;
+      }
+    }
+    if (level != 3) {
+      if (!travel())
+        return 129;
+    } else {
+      for (int j = 0; j < 510; j++)
+        transferTick(.01f);
+      if (g.transit != 6)
+        return 130;
+      action();
+    }
+  }
+  if (screen != 3)
+    return 66;
+  resume();
+  g = State{};
+  cut = handTime = noticeTime = 0;
+  g.guards[0].hp = 0;
+  g.p = g.guards[0].p;
+  if (nearbyGun() != 0)
+    return 67;
+  action();
+  if (nearbyGun() != -1 || g.weapon != 1)
+    return 68;
+  g.p = {0, 0, -8};
+  survival(45);
+  if (g.cold < .7f)
+    return 69;
+  for (int i = 0; i < 8; i++)
+    g.prints[i] = {{i % 2 ? .12f : -.12f, .02f, -7.5f + i * .48f}, 0, 1, i % 2};
+  for (auto &f : g.prints)
+    if (f.life > 0)
+      stampSnow(f.p, f.angle, f.side, false);
+  g.look = -.7f;
+  scene();
+  overlay();
+  record("exposure.png");
+  g.cold = 0;
+  pad.active = true;
+  scene();
+  overlay();
+  record("xbox.png");
+  pad.active = false;
+  g.cold = .72f;
+  for (int i = 0; i < 4; i++) {
+    icon(170 + 150 * i, 185, i, false);
+    icon(170 + 150 * i, 260, i, true);
+  }
+  record("glyphs.png");
+  g.p = {0, 0, 3};
+  survival(16);
+  if (g.cold > .01f)
+    return 70;
+  handTime = drawTime = noticeTime = 0;
+  filesystem::remove(savePath);
+  g = State{};
+  for (float speed : {3.f, 6.f}) {
+    g.p = {-3, 2.75f, 19};
+    for (int i = 0; i < 40; i++) {
+      walkAxis(Z * (-speed / 60));
+      followSlope(true, false);
+      if (abs(g.p.y - ground(g.p)) > .001f)
+        return 250;
+    }
+    if (abs(g.p.z - (19 - speed * 40 / 60)) > .001f)
+      return 251;
+  }
+  // A jump is consumed once, even across multiple simulation steps.
+  g = State{};
+  jumpBuffer = .14f;
+  for (int i = 0; i < 32; i++)
+    update(.01f);
+  if (g.p.y < .9f)
+    return 41;
+  for (int i = 0; i < 85; i++)
+    update(.01f);
+  if (g.p.y != 0 || g.vy != 0)
+    return 42;
+  g.p = {-2.8f, 0, -17};
+  jumpBuffer = .14f;
+  for (int j = 0; j < 65; j++) {
+    if (j < 42)
+      walkAxis(Z * .037f);
+    update(.01f);
+  }
+  if (abs(g.p.y - 1.5f) > .02f)
+    return 207;
+  jumpBuffer = .14f;
+  for (int j = 0; j < 64; j++) {
+    if (j < 60)
+      walkAxis(X * (-.03f));
+    update(.01f);
+  }
+  if (abs(g.p.y - 3) > .05f || !(g.loot & cacheMask)) {
+    fprintf(stderr, "dock landing %.2f %.2f %.2f loot %d\n", g.p.x, g.p.y,
+            g.p.z, g.loot);
+    return 209;
+  }
+  g = State{};
+  g.ammo = 7;
+  equip(1);
+  g.ammo = 17;
+  equip(2);
+  equip(0);
+  if (g.ammo != 7)
+    return 43;
+  for (int i = 0; i < 3; i++) {
+    g = State{};
+    g.p = {1, 0, 8.1f};
+    g.look = -.076f;
+    g.open = g.feed = 1;
+    g.shutter = 4;
+    equip(i);
+    zoom = kick = drawTime = flash = cool = noticeTime = 0;
+    playing = true;
+    for (auto &d : drops)
+      d = {};
+    scene();
+    overlay();
+    record(("weapon" + to_string(i) + ".png").c_str());
+    fire();
+    if (!g.injury[0].count || g.ammo != guns[i].capacity - 1)
+      return 44 + i;
+    if (i == 2 && g.injury[0].count < 2)
+      return 47;
+    for (int t = 0; t < 5; t++)
+      update(.01f);
+    flash = kick = 0;
+    scene();
+    record(("strike" + to_string(i) + ".png").c_str());
+    if (i == 0) {
+      for (auto &drop : drops)
+        drop = {};
+      scene();
+      record("wound.png");
+    }
+    if (i == 1) {
+      int count = g.injury[0].count;
+      saveGame();
+      g = State{};
+      restore();
+      filesystem::remove(savePath);
+      if (g.weapon != 1 || g.ammo != 29 || g.injury[0].count != count)
+        return 48;
+    }
+  }
+  g = State{};
+  g.p = {1, 0, 8.1f};
+  g.look = -.35f;
+  g.angle = .032f;
+  scene();
+  cool = 0;
+  fire();
+  if (!g.injury[0].limp)
+    return 49;
+  impact({107, 32, bones[0][7].point(pivot[7]), Y});
+  if (!g.injury[0].arm)
+    return 50;
+  for (int m = 0; m < 64; m++)
+    impact({110, 32, bones[0][10].point(pivot[10]), Y});
+  if (g.stainCount < 64)
+    return 51;
+  for (int t = 0; t < 40; t++)
+    update(.01f);
+  scene();
+  for (auto &d : drops)
+    d = {};
+  kick = noticeTime = flash = 0;
+  g = State{};
+  g.p = {1, 0, 6};
+  g.look = .018;
+  kick = 0;
+  scene();
+  if (target.target != 105)
+    return 7;
+  cool = 0;
+  fire();
+  if (g.guards[0].hp > 0)
+    return 8;
+  if (g.bodies[0].active || g.finish[0].joint != 5)
+    return 214;
+  finishTick(0, .18f);
+  if (!g.bodies[0].active)
+    return 80;
+  auto &body = g.bodies[0];
+  float standing = body.p[4].y;
+  for (int i = 0; i < 50; i++)
+    stepBody(0, .01f);
+  g.look = -.22f;
+  kick = flash = 0;
+  scene();
+  record("fall.png");
+  if (body.p[4].y >= standing)
+    return 81;
+  saveGame();
+  V saved = body.p[4];
+  body = {};
+  restore();
+  filesystem::remove(savePath);
+  if (!body.active || (body.p[4] - saved).len() > .001f)
+    return 82;
+  for (int i = 0; i < 420; i++)
+    stepBody(0, .01f);
+  for (auto v : body.p)
+    if (!isfinite(v.y) || v.y < ground(v) || v.y > .8f)
+      return 83;
+  g.p = {2.65f, 0, 10};
+  g.angle = -.77f;
+  g.look = -.59f;
+  scene();
+  record("settled.png");
+  g = State{};
+  g.p = {0, 0, 1};
+  g.open = 1;
+  g.shutter = 4;
+  for (int i = 0; i < 3; i++)
+    g.guards[i].p = {1.2f * i, 0, 7};
+  g.guards[3].p = {4.5f, 0, 11};
+  scene();
+  if (targeting.seen[3])
+    return 84;
+  auto aim = [](float x) { return targeting.track(true, {x, 0}, .01f); };
+  if (!aim(0) || targeting.selected != 0)
+    return 85;
+  aim(1);
+  aim(1);
+  if (targeting.selected != 1)
+    return 86;
+  aim(0);
+  aim(1);
+  if (targeting.selected != 2)
+    return 87;
+  aim(0);
+  aim(-1);
+  if (targeting.selected != 1)
+    return 88;
+  for (int i = 0; i < 30; i++)
+    aim(0);
+  zoom = 1;
+  scene();
+  overlay();
+  record("lock.png");
+  thirdPerson = true;
+  playing = true;
+  targeting.track(true, {0, -.25f}, .01f);
+  scene();
+  overlay();
+  record("shoulder.png");
+  if (!chasing || target.target != 137) {
+    fprintf(stderr, "head %d\n", target.target);
+    return 232;
+  }
+  thirdPerson = false;
+  targeting.track(false, {}, .01f);
+  if (targeting.selected != -1)
+    return 89;
+  g.angle = pi;
+  scene();
+  if (aim(0))
+    return 90;
+  g.level = 1;
+  g.angle = 0;
+  targeting = {}; // The visibility buffer belongs to the previous district.
+  targeting.seen[0] = true;
+  for (int i = 1; i < 4; i++)
+    g.guards[i].hp = 0;
+  if (aim(0))
+    return 91;
+  targeting = {};
+  g = State{};
+  zoom = 0;
+  flash = 0;
+  noticeTime = 0;
+  g.p = {0, 7, 37};
+  g.angle = .4;
+  g.stage = 3;
+  playing = true;
+  scene();
+  overlay();
+  for (auto &c : pixels)
+    c = SDL_SwapBE32((c << 8) | 255);
+  stbi_write_png("roof.png", W, H, 4, pixels, W * 4);
+  g = State{};
+  g.p = {-5, 0, 2};
+  g.angle = -pi / 2;
+  g.look = .86f;
+  scene();
+  record("window.png");
+  if (target.target < 300 || target.target >= 354)
+    return 95;
+  impact(target);
+  if (!draft(g.p))
+    return 96;
+  scene();
+  record("breach.png");
+  g.angle = 0;
+  g.look = atan2(7.30f - 1.57f, 3.f);
+  g.p = {0, 0, 3};
+  scene();
+  if (target.target < 354 || target.target >= 364)
+    return 97;
+  impact(target);
+  saveGame();
+  g = State{};
+  restore();
+  filesystem::remove(savePath);
+  if (!g.fixtures[55])
+    return 98;
+  for (int l = 0; l < 10; l++) {
+    g = State{};
+    g.level = l;
+    g.shutter = 4;
+    g.open = g.feed = 1;
+    for (int i = 0; i < 4; i++)
+      g.guards[i].p = {0, 0, 100};
+    for (float t : {.17f, .83f})
+      for (float x = -.7f; x < 1.3f; x += .05f)
+        if (!valid(local(x, t)))
+          return 100 + l;
+    for (float t = .17f; t < .84f; t += .01f)
+      if (!valid(local(1, t)))
+        return 104 + l;
+    g.p = local(1, .25f);
+    g.angle = atan2(devicePos().x - g.p.x, devicePos().z - g.p.z);
+    g.look = -.16f;
+    caption = 3;
+    noticeTime = handTime = 0;
+    scene();
+    overlay();
+    record(("annex" + to_string(l) + ".png").c_str());
+    float w = room().depth;
+    g.p = local(w - 1.25f, .25f);
+    if (valid(local(w + 1, .25f)) || !lockerNear())
+      return 131;
+    action();
+    for (int j = 0; j < 170; j++)
+      transferTick(.01f);
+    for (float x = w - 1; x < w + 2.45f; x += .1f)
+      if (!valid(local(x, .25f)))
+        return 132;
+    for (int j : {0, 1}) {
+      g.p = local(w + 1.24f, j ? .32f : .18f);
+      g.angle = j ? 0 : pi;
+      if (!l && !j) {
+        g.p = local(w + 1.24f, .25f);
+        g.look = -.18f;
+        scene();
+        overlay();
+        record("locker.png");
+        g.p = local(w + 1.24f, .18f);
+      }
+      if (!valid(g.p) || cabinetNear() != j) {
+        fprintf(stderr, "cabinet %d %d\n", l, j);
+        return 155;
+      }
+      action();
+      if (!l && !j) {
+        g.p = local(w + 1.24f, .25f);
+        g.hatches[0] = 1;
+        scene();
+        overlay();
+        record("opened.png");
+      }
+      if (!g.outfit.has(j ? 4 : 1, g.level + 1))
+        return 156;
+      action();
+    }
+    g.p = local(w + 2, .25f);
+    if (!cacheNear())
+      return 133;
+    action();
+    restore();
+    if (g.opened || !g.outfit.has(0, l + 1) || !g.outfit.has(4, l + 1))
+      return 157;
+    if (g.secret != 2 || cacheNear())
+      return 134;
+    if (bypass()) {
+      for (int j = 0; j < 170; j++)
+        transferTick(.01f);
+      for (float t = .25f; t < .77f; t += .01f)
+        if (!valid(local(w + 2, t)))
+          return 135;
+      for (float x = w + 2; x > w - 1; x -= .1f)
+        if (!valid(local(x, .75f)))
+          return 136;
+    }
+    g.p = local(room().depth - 1.4f, .48f);
+    if (prompt().empty())
+      return 108 + l;
+    action();
+    if (!used())
+      return 112 + l;
+    if (l == 0 && g.leaks[2] < 14)
+      return 116;
+    if (l == 3) {
+      screen = 3;
+      playing = false;
+      scene();
+      overlay();
+      record("epilogue.png");
+    }
+    restore();
+    if (!used())
+      return 117;
+    filesystem::remove(savePath);
+  }
+  g = State{};
+  resetFreight();
+  playing = true;
+  cut = kick = zoom = noticeTime = handTime = 0;
+  crouch = false;
+  g.open = g.feed = 1;
+  g.p = {-7.6, 3, 22};
+  g.angle = -.92;
+  g.look = -.19;
+  auto runFreight = [](int frames) {
+    while (frames--)
+      updateFreight(1.f / 90);
+  };
+  runFreight(140);
+  scene();
+  overlay();
+  record("freight.png");
+  if (!valid({-7, 3, 22}) || valid({-7, 3, 26}) || valid({-20, 3, 29}))
+    return 118;
+  g.p = {-9, 3, 21.2};
+  g.angle = 0;
+  g.look = -.59;
+  scene();
+  if (!canTakeCargo())
+    return 119;
+  impact(target);
+  runFreight(2);
+  if (g.freightRoom.cargo[6].velocity.z < .2f)
+    return 126;
+  resetFreight();
+  g.freightRoom = {};
+  runFreight(140);
+  scene();
+  action();
+  if (heldCargo != 6)
+    return 120;
+  runFreight(40);
+  int rounds = g.ammo;
+  fire();
+  runFreight(7);
+  if (g.ammo != rounds || heldCargo != -1 ||
+      g.freightRoom.cargo[6].velocity.z < 1)
+    return 121;
+  resetFreight();
+  g.freightRoom = {};
+  runFreight(140);
+  handTime = 0;
+  scene();
+  action();
+  for (int i = 0; i < 300; i++) {
+    float f = (i + 1) / 300.f;
+    g.p = {-9 - 8 * max(0.f, 2 * f - 1), 3, 21.2f + 5.4f * min(1.f, 2 * f)};
+    g.look = -.05f;
+    runFreight(1);
+  }
+  runFreight(60);
+  if (heldCargo != 6 || g.freightRoom.flags)
+    return 122;
+  action();
+  runFreight(210);
+  if (!valid({-20, 3, 29}) || g.freightRoom.flags != 1)
+    return 123;
+  g.freightRoom = {};
+  restore();
+  runFreight(210);
+  if (!freight::loaded(g.freightRoom.cargo, -1) || !valid({-20, 3, 29}))
+    return 124;
+  g.p = {-21, 3, 29};
+  g.hp = 50;
+  scene();
+  action();
+  restore();
+  if (g.hp != 85 || canResupply() || g.freightRoom.flags != 3)
+    return 125;
+  {
+    ofstream legacy(savePath, ios::binary);
+    legacy.write("PHR8", 4);
+    legacy.write((char *)&g, offsetof(State, freightRoom));
+  }
+  g.hp = 1;
+  restore();
+  if (g.hp != 85 || g.freightRoom.flags || g.freightRoom.door)
+    return 127;
+  filesystem::remove(savePath);
+  return 0;
+}

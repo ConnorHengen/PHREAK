@@ -1,6 +1,11 @@
-// Shared assets and survey data are resident. Stage only mutable simulation
-// state.
-State nextSector;
+// Snapshot only on the simulation thread. The worker reads immutable authored
+// data and its private copy. A new request cannot publish an older result.
+struct Payload {
+  State state;
+  lighting::Map probes;
+};
+future<Payload> pendingSector;
+bool synchronousTest = false;
 bool prepared = false;
 int previousRoom(int level) {
   int prev = 0;
@@ -19,16 +24,9 @@ bool returnPanel() {
   return !g.transit && visits.has(previousRoom(g.level)) && g.p.z < -1.6f &&
          g.p.z > -4.55f && heldCargo < 0;
 }
-void prepareSector() {
-  int dest = g.returning ? previousRoom(g.level) : following(g.level);
-  if (visits.has(dest)) {
-    nextSector = visits.rooms[dest];
-    prepared = true;
-    return;
-  }
-  nextSector = State{};
-  auto &n = nextSector;
-  n.level = following(g.level);
+State buildSector(int level) {
+  State n{};
+  n.level = level;
   if (n.level == 2)
     n.brood.members[0].p = {2, 1.68f, 20};
   n.open = n.feed = n.lamp = 1;
@@ -44,6 +42,22 @@ void prepareSector() {
                      a.y + (b.y - a.y) * f, z};
     n.guards[i].hp =
         (m.roles[i] == 1 ? 96 : 75) + (n.level >= 4 && i >= 2 ? 24 : 0);
+  }
+  return n;
+}
+void prepareSector() {
+  int dest = g.returning ? previousRoom(g.level) : following(g.level);
+  bool cave = g.level == 8 && !g.returning && !g.cave.cleared;
+  bool visited = visits.has(dest);
+  State saved = visited ? visits.rooms[dest] : State{};
+  auto task = [dest, cave, visited, saved]() {
+    return Payload{visited ? saved : buildSector(dest),
+                   lighting::read(cave ? 10 : dest)};
+  };
+  try {
+    pendingSector = async(launch::async, task);
+  } catch (const system_error &) {
+    pendingSector = async(launch::deferred, task);
   }
   prepared = true;
 }
@@ -85,6 +99,13 @@ void transferTick(float dt) {
       prepareSector();
     g.gap -= dt * 2.1f;
     if (g.gap <= -.95f) {
+      if (!synchronousTest && pendingSector.wait_for(chrono::seconds(0)) ==
+                                  future_status::timeout) {
+        g.gap = -.95f;
+        return;
+      }
+      auto next = pendingSector.get();
+      lighting::active = move(next.probes);
       if (g.level == 8 && !g.returning && !g.cave.cleared) {
         g.cave.active = true;
         g.cave.anchor = g.p;
@@ -109,7 +130,7 @@ void transferTick(float dt) {
       visits.remember();
       V offset = g.returning ? g.p + Z * 6 : g.p - threshold();
       detachCover();
-      g = nextSector;
+      g = next.state;
       resetManeuver();
       g.outfit = old.outfit;
       g.credits = old.credits;
