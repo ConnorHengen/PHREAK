@@ -15,6 +15,10 @@ bool serviceFace(const Island &b) {
 bool ladderNear(Ladder &out) {
   if (g.transit || heldCargo >= 0 || slideLeft || abs(g.vy) > .01f)
     return false;
+  if (auto h = hall::plan(); h && hall::contains(g.p)) {
+    out = {hall::point(*h, 8, 0, 3.93f), hall::point(*h, 8, hall::rise, 4.87f)};
+    return (g.p - out.bottom).len() < 1 || (g.p - out.top).len() < 1;
+  }
   if (!g.level) {
     out = {dockRung, dockRung + Y * 3 + Z * .86f};
     return (g.p - out.bottom).len() < 1.f || (g.p - out.top).len() < 1.f;

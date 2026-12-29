@@ -35,6 +35,19 @@ struct Encounter {
   float speed, range, period;
 };
 constexpr Encounter encounters[] = {
+    {0, 1, Hound, "CUSTOMS K9", -15, 18, .54, .87, 51, 2.4, 2, 2},
+    {4, 4, Scout, "PIPE INSPECTOR", 128, -2, 2, .85, 54, 1.7, 10, 2.6},
+    {5, 4, Roller, "TRANSIT PATROL", 166, 2, .55, .89, 62, 2, 9, 2.3},
+    {6, 4, Seeker, "WEATHER EYE", 181, -2, 2, .92, 61, 1.9, 10, 2.45},
+    {7, 4, Hound, "NIGHT WATCH", 126, -2, .57, 1, 72, 3, 2, 1.65},
+    {7, 5, Beam, "WARD SENSOR", 179, 2, 1.55, .86, 54, 0, 12, 2.2},
+    {9, 4, Syringe, "INFUSER", 42, 1, 1.62, .83, 57, 2, 8, 2},
+    {9, 5, Hunter, "QUARANTINE", 150, -2, 1.32, .9, 86, 1.7, 10, 2.7},
+    {8, 4, Hound, "BREAKER K9", 92, 2, .58, 1, 79, 3, 2, 1.65},
+    {8, 5, Kite, "RELAY PATROL", 212, -2, 2.45, 1, 86, 1.6, 13, 2.35},
+    {3, 2, Scout, "MAST EYE", 82, 2, 2.34, .93, 68, 1.8, 11, 2.5},
+    {3, 4, Roller, "RELAY CART", 34, 1, .59, 1, 70, 1.9, 8, 2.3},
+    {3, 5, Hunter, "UPLINK GUARD", 95, 1, 1.3, 1, 95, 1.35, 11, 2.85},
     {0, 3, Scout, "YARD EYE", -10, -5.4, 2, .76, 32, 1.5, 9, 3.6},
     {1, 3, Hound, "TRACKER", 42, -1, .54, .89, 56, 2.7, 2, 1.8},
     {2, 3, Roller, "SAMPLE CART", 16, 2, .56, .85, 42, 1.7, 7, 3},
@@ -87,7 +100,7 @@ V originOf(const Encounter &e) {
     return {e.offset, 0, e.z};
   if (aquatic(e.frame))
     return {e.offset, 13.35f, e.z};
-  if (e.slot == 3)
+  if (e.slot >= 3 || (e.level == 3 && e.slot == 2))
     for (float dz : {0.f, 1.5f, -1.5f, 3.f, -3.f})
       for (float side : {e.offset, -e.offset, 0.f, 2.f, -2.f}) {
         V p = route(e.z + dz, side);
@@ -97,7 +110,7 @@ V originOf(const Encounter &e) {
   return route(e.z, e.offset);
 }
 V unitCenter(const Encounter &e) {
-  auto &s = g.units[e.slot];
+  auto &s = g.unit(e.slot);
   V p = s.ready ? s.base : originOf(e);
   float y = e.height;
   if (airborne(e.frame) || aquatic(e.frame))
@@ -108,7 +121,7 @@ void drawUnits() {
   for (auto &e : encounters) {
     if (e.level != g.level)
       continue;
-    auto &s = g.units[e.slot];
+    auto &s = g.unit(e.slot);
     V c = unitCenter(e);
     if ((c - cam).len() > 43)
       continue;

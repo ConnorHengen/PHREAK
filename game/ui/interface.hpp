@@ -280,7 +280,7 @@ void overlay() {
         label(74 + i * 140, 318,
               array<string, 4>{"JUMP", "CROUCH", "RELOAD", "USE"}[i], 1.5);
       }
-      label(45, 342, "1-3 / WHEEL / BUMPERS   SWITCH WEAPON", 1.5);
+      label(45, 342, "1-8 / WHEEL / BUMPERS   SWITCH WEAPON", 1.5);
       label(45, 365,
             "V VIEW    Z SHOULDER    G ARC    Q COVER    SPRINT + CROUCH SLIDE",
             1.45, cyan);
@@ -309,10 +309,17 @@ void overlay() {
       bezel(195, 96, 410, 122);
       label(216, 116, "PLAZA 07  /  MIRROR THE SIGNAL", 1.7, cyan);
       for (int i = 0; i < codeLength(); i++) {
-        label(230 + 57 * i, 151, codeBit(i) ? "UP" : "DN", 2,
-              i < hackIndex    ? cyan
-              : i == hackIndex ? amber
-                               : cream);
+        int d = codeBit(i), x = 244 + 57 * i;
+        U tint = i < hackIndex ? cyan : i == hackIndex ? amber : cream;
+        ice::glass(x - 21, 139, 42, 39, i == hackIndex);
+        for (int j = -11; j <= 11; j++) {
+          int half = j < 0 ? j + 11 : 3;
+          int a = (d % 2 ? -j : j);
+          if (d < 2)
+            rect(x - half, 158 + a, 2 * half + 1, 1, tint);
+          else
+            rect(x + a, 158 - half, 1, 2 * half + 1, tint);
+        }
       }
       label(214, 189, "ARROWS / D-PAD     MATCH IN ORDER", 1.55);
     }
@@ -374,7 +381,7 @@ void overlay() {
       int i = targeting.selected - Targeting::extra;
       if (auto e = encounter(i)) {
         label(322, 86, e->name, 1.5f, cream);
-        rect(322, 103, 156 * max(0, e->hp - g.units[i].damage) / e->hp, 3,
+        rect(322, 103, 156 * max(0, e->hp - g.unit(i).damage) / e->hp, 3,
              amber);
       }
     }
@@ -427,6 +434,8 @@ void overlay() {
         rect(398 + int(75 * sin(b)), 223 - int(75 * cos(b)), 4, 4, 0xffff5832);
       }
     }
+    if (hall::contains(g.p) && !hacking)
+      ice::type(232, 66, hall::plan()->name, 14, cyan, 373);
     if (newsTime > 0) {
       bezel(142, 92, 516, 66);
       badge(153, 109, 3);
@@ -444,9 +453,10 @@ void overlay() {
     ice::type(27, 401, pad.active ? "RIGHT    ARC" : "G    ARC", 14);
     rect(26, 421, int(116 * clamp(1 - g.arcDelay / 5, 0.f, 1.f)), 3, cyan);
     for (int i = 0; i < 3; i++) {
-      ice::glass(567 + i * 69, 373, 61, 53, g.weapon == i);
-      if (g.outfit.guns & (1 << i))
-        ice::item(570 + i * 69, 372, 55, i + 60);
+      int w = clamp(g.weapon - 1, 0, weaponCount - 3) + i;
+      ice::glass(567 + i * 69, 373, 61, 53, g.weapon == w);
+      if (g.outfit.guns & (1 << w))
+        ice::item(570 + i * 69, 372, 55, gunIcon(w));
     }
     ice::type(583, 350,
               string(guns[g.weapon].name) + "    " + to_string(g.ammo) + " / " +

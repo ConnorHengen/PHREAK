@@ -262,8 +262,18 @@ void rasterBand(const BatchFace &face, int low, int high) {
         color =
             arctic[((t - 48) / 4 * 64 + 1 + int((v - floor(v)) * 62)) * 256 +
                    (t - 48) % 4 * 64 + 1 + int((u - floor(u)) * 62)];
-        if (t == 48)
+        if (t == 48) {
           intensity = .99f;
+          if (powder::deep() && !viewmodel) {
+            float wx = u / .44f, wz = v / .44f;
+            if (auto tile = powder::lookup(wx, wz)) {
+              float weight = 0, shade = 1;
+              if (powder::sample(wx - tile->x, 1 - (wz - tile->z), weight,
+                                 shade, tile))
+                intensity *= 1 + weight * (shade - 1);
+            }
+          }
+        }
         if (t == 63)
           intensity *= 1.6f;
       } else if (t >= 32) {
@@ -417,7 +427,18 @@ struct TransparentFace {
 };
 vector<TransparentFace> waterFaces;
 bool resolvingWater = false;
+// Keep solid world triangles before frustum culling. A shoulder shot can
+// intersect cover that lies outside the camera's view.
+struct ShotFace {
+  V a, b, c;
+  int object, material;
+};
+vector<ShotFace> shotFaces;
+bool captureCover = false;
 void tri(Point a, Point b, Point c, int t, float light) {
+  if (captureCover && !marking && t != 64 && t != 153 && t != 12 && t != 15 &&
+      !(id >= 100 && id < 228) && id != 710 && !(id >= 800 && id < 810))
+    shotFaces.push_back({a.p, b.p, c.p, id, t});
   if ((t == 153 || (t >= 116 && t <= 118)) && !viewmodel && !resolvingWater) {
     waterFaces.push_back(
         {a, b, c, light, t, id, (a.p + b.p + c.p - cam * 3).dot(cameraAxis)});

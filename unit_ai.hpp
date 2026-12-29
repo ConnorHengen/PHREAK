@@ -2,7 +2,7 @@ void unitTick(float dt) {
   for (auto &e : encounters) {
     if (e.level != g.level)
       continue;
-    auto &s = g.units[e.slot];
+    auto &s = g.unit(e.slot);
     if (s.damage >= e.hp)
       continue;
     Frame k = e.frame;
@@ -45,6 +45,8 @@ void unitTick(float dt) {
         if (abs(y - s.base.y) < .35f && (q - home).len() < 10 && valid(q) &&
             (!aquatic(k) || deepWater(q))) {
           q.y = y;
+          if (!airborne(k) && !aquatic(k))
+            stepTrack(20 + e.slot, s.base, q);
           s.base = q;
         }
       }

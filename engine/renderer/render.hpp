@@ -3,7 +3,7 @@ void renderScene() {
     fill_n(pixels + y * W, W, rgb(90 + y * .45, 125 + y * .32, 145 + y * .21));
   fill_n(depth, N, 0);
   fill_n(ids, N, 0);
-  lens = 415 + zoom * 168;
+  lens = 415 + zoom * (g.weapon == 5 ? 495 : 168);
   cam = g.p + Y * ((g.ride          ? .8f
                     : immersed(g.p) ? 1.56f
                     : crouch        ? 1.02f
@@ -19,11 +19,16 @@ void renderScene() {
   gpu::start();
   gpu::frame.constants.projection.w =
       g.level && outside(cam) ? .00062f * (min(g.level, 3) + 1) : .00038f;
+  if (powder::deep())
+    powder::indexTiles();
+  shotFaces.clear();
+  captureCover = chasing;
   collect = true;
   if (g.cave.active)
     hollow::draw();
   else
     world();
+  captureCover = false;
   flushBands();
   if (!g.cave.active) {
     fixtureLight();
@@ -51,9 +56,9 @@ void renderScene() {
   for (int i = 0; i < gun.pellets; i++) {
     float angle = i * 2.4f + clockTime * 6;
     float r = gun.spread * (1 - .48f * zoom) *
-              (i               ? (.46f + .07f * i)
-               : g.weapon == 1 ? .65f
-                               : 0.f);
+              (i                                  ? (.46f + .07f * i)
+               : (g.weapon == 1 || g.weapon == 4) ? .65f
+                                                  : 0.f);
     int dx = int(r * cos(angle)), dy = int(r * sin(angle)),
         k = mid + dx + dy * W;
     V ray = cameraAxis + rightAxis * (dx / lens) - upAxis * (dy / lens);
@@ -121,6 +126,12 @@ void renderScene() {
     return;
   }
   if (handTime > 0) {
+    viewmodel = false;
+    return;
+  }
+  if (g.weapon >= 3) {
+    p.y -= zoom * (g.weapon == 5 ? .067f : .036f);
+    fieldGun(g.weapon, p, Z, Y, kick, alpine::reloadPose());
     viewmodel = false;
     return;
   }

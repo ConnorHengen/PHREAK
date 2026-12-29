@@ -113,7 +113,13 @@ bool outside(V p) {
   return g.level ? section(p.z).h == 0 : p.z < -1 || p.z >= 36;
 }
 int role(int i) { return g.level ? mission().roles[i] : 0; }
-int gunType(int i) { return (i + 1 + g.level) % 3; }
+int gunType(int i) {
+  if (g.level && i > 0 && role(i) == 0) {
+    constexpr int kit[] = {0, 3, 4, 7, 4, 5, 5, 6, 7, 6};
+    return kit[g.level];
+  }
+  return (i + 1 + g.level) % 3;
+}
 V consoleAt(int step) {
   auto a = mission().path[step == 1 ? 7 : 9];
   return route(a.z + (step == 1 ? 2.4f : -2.f), step == 1 ? 2.2f : 0);
@@ -160,8 +166,13 @@ bool hacking = false;
 int hackIndex = 0;
 float cut = 0;
 int codeLength() { return min(6, 3 + g.level); }
-bool codeBit(int i) {
-  return ((0xA793E612DAD2CBULL >> (6 * (g.level - 1) + i)) & 1) != 0;
+int codeBit(int i) {
+  constexpr int sequence[10][6] = {{0, 2, 3},          {2, 0, 3, 1},
+                                   {1, 3, 0, 2, 1},    {2, 1, 3, 0, 3, 2},
+                                   {3, 2, 0, 1, 2, 0}, {0, 2, 1, 3, 1, 2},
+                                   {1, 2, 0, 3, 3, 1}, {3, 0, 2, 1, 0, 3},
+                                   {2, 1, 0, 2, 3, 1}, {0, 3, 1, 2, 0, 2}};
+  return sequence[g.level][i];
 }
 bool draft(V v) {
   for (int i = 0; i < 54; i++)

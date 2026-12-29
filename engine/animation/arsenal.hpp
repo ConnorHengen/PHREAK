@@ -1,0 +1,124 @@
+// Same local grip frame in both cameras, racks, floor drops and thumbnails.
+void fieldGun(int model, V origin, V forward, V up, float cycle = 0,
+              float reload = 0) {
+  V right = up.cross(forward).unit();
+  auto pt = [&](float z, float y = 0, float x = 0) {
+    return origin + forward * z + up * y + right * x;
+  };
+  auto tube = [&](float z, float end, float radius, int mat, float y = 0,
+                  float x = 0, float gain = 1.25f) {
+    pipe(pt(z, y, x), pt(end, y, x), radius, mat, gain);
+  };
+  auto block = [&](float z, float end, float y, float h, float width, int t,
+                   float x = 0) {
+    V a = pt(z, y, x - width * .5f), r = right * width, u = up * h,
+      d = forward * (end - z);
+    quad(a, r, u, t, 1.3);
+    quad(a + d, r, u, t, 1.1);
+    quad(a, d, u, t, 1.18);
+    quad(a + r, d, u, t, 1.45);
+    quad(a + u, r, d, t, 1.65);
+    quad(a, r, d, t, .77);
+  };
+  pipe(pt(0), pt(-.035, -.15), .04, 33);
+  block(-.065, .195, -.033, .087, .085, 42);
+  if (model == 3) { // break-action service revolver
+    tube(.055, .165, .071, 43);
+    for (int i = 0; i < 6; i++) {
+      float a = i * pi / 3 + cycle;
+      tube(.05, .171, .014, 9, sin(a) * .065, cos(a) * .065);
+    }
+    tube(.14, .421, .031, 42, .025);
+    block(.151, .4, -.027, .024, .042, 33);
+    block(.39, .41, .053, .024, .009, 6);
+    block(-.048, -.023, .056, .022, .04, 9);
+  } else {
+    block(-.245, -.04, -.039, .088, .069, 33);
+    block(-.26, -.236, -.082, .145, .078, 9);
+    if (model == 4) { // recessed reflex sight and ribbed magazine
+      block(.126, .20, -.205f - reload * .16f, .19, .06, 9);
+      block(.184, .419, -.035, .088, .089, 43);
+      tube(.4, .644, .022, 42);
+      for (int i = 0; i < 7; i++)
+        block(.195 + i * .03, .209 + i * .03, -.04, .098, .095, 33);
+      for (int s : {-1, 1})
+        block(-.049, -.018, .045, .061, .008, 9, s * .034f);
+      block(-.05, -.018, .102, .008, .075, 42);
+      block(.39, .404, .056, .016, .009, 94);
+    } else if (model == 5) { // marksman rifle
+      tube(.18, .85, .021, 42);
+      tube(.8, .91, .034, 33);
+      block(.07, .15, -.13 - reload * .1, .115, .062, 33);
+      block(.18, .53, -.044, .048, .073, 43);
+      block(-.043, .176, .048, .026, .044, 9);
+      tube(-.11, .28, .035, 33, .106);
+      for (float a : {-.115f, .185f})
+        tube(a, a + .092, .051, 42, .106);
+      tube(-.117, -.116, .041, 14, .106, 0, 1.8);
+      pipe(pt(.04, .03, .04), pt(.04 - cycle * .06, .07, .105), .018, 9);
+    } else if (model == 6) { // twin capacitor rails
+      tube(.05, .52, .068, 39);
+      for (int s : {-1, 1}) {
+        tube(.12, .667, .038, 42, .02, .075 * s);
+        tube(.16, .68, .015, 94, .055, .075 * s, 2);
+      }
+      for (int i = 0; i < 6; i++)
+        tube(.21 + .048 * i, .235 + .048 * i, .075, 94, 0, 0, 2 - cycle);
+      tube(.03, .22, .045, 6, -.093 - reload * .1);
+    } else { // rotary flechette cluster
+      tube(.05, .25, .102, 9);
+      for (int i = 0; i < 5; i++) {
+        float a = 2 * pi * i / 5 + cycle;
+        tube(.22, .61, .027, 42, .063 * sin(a), .063 * cos(a));
+      }
+      tube(.46, .52, .098, 43);
+      pipe(pt(.13, -.14 - reload * .12, -.112),
+           pt(.13, -.14 - reload * .12, .112), .089, 33);
+      block(.02, .14, .09, .019, .05, 6);
+    }
+  }
+  if (cycle > .1f) {
+    float len = model == 3   ? .42f
+                : model == 5 ? .91f
+                : model == 6 ? .68f
+                             : .63f;
+    pipe(pt(len), pt(len + .20f * cycle), .028f, model == 6 ? 94 : 63, 3);
+  }
+}
+void bakeGuns() {
+  viewmodel = true;
+  lens = 910;
+  id = 0;
+  for (int model = 3; model < 8; model++) {
+    fill_n(depth, N, 0);
+    fill_n(pixels, N, 0);
+    V f = X.yaw(-.24f).roll(.36f), up = Y.roll(.36f);
+    fieldGun(model, Z * 3 - f * (model == 5 ? .27f : .16f), f, up);
+    unsigned char icon[96 * 96 * 4]{};
+    for (int y = 0; y < 96; y++)
+      for (int x = 0; x < 96; x++) {
+        int r = 0, g = 0, b = 0, n = 0;
+        for (int j = 0; j < 4; j++)
+          for (int i = 0; i < 4; i++) {
+            int k = (33 + y * 4 + j) * W + 208 + x * 4 + i;
+            if (depth[k] > 0) {
+              auto c = pixels[k];
+              r += c >> 16 & 255;
+              g += c >> 8 & 255;
+              b += c & 255;
+              n++;
+            }
+          }
+        auto d = icon + (x + 96 * y) * 4;
+        if (n) {
+          d[0] = r / n;
+          d[1] = g / n;
+          d[2] = b / n;
+          d[3] = n * 255 / 16;
+        }
+      }
+    stbi_write_png(("assets/icons/" + to_string(63 + model) + ".png").c_str(),
+                   96, 96, 4, icon, 384);
+  }
+  viewmodel = false;
+}

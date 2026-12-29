@@ -35,6 +35,8 @@ float ground(V p) {
   float hDeck = raisedFloor(p);
   if (hDeck > -50 && p.y >= hDeck - .21f)
     return hDeck;
+  if (hall::contains(p))
+    return hall::center(*hall::plan()).y;
   if (inCinema(p) || brewHall(p)) {
     float h = venueTop(p);
     if (h > -50 && p.y >= h - .24f)
@@ -65,6 +67,8 @@ bool valid(V p) {
     return hollow::walk(p);
   if (slabBlocks(p))
     return false;
+  if (hall::contains(p))
+    return !hall::blocked(p);
   if (customs(p))
     return insideCustoms(p);
   if (inCinema(p))
@@ -146,6 +150,10 @@ string prompt() {
   if (g.ride)
     return "";
   Ladder ladder;
+  if (hall::atRack())
+    return string("E   /   TAKE ") + guns[hall::plan()->gun].name;
+  if (hall::panel())
+    return g.hallLift < .2f ? "E   /   LIFT UP" : "E   /   LIFT DOWN";
   int cabinetId = cabinetNear();
   if (cabinetId >= 0)
     return (g.opened >> cabinetId & 1) ? "E   /   CLOSE LOCKER"

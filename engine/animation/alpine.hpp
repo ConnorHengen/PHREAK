@@ -108,24 +108,35 @@ void tick(float dt) {
              dt);
 }
 int actorIndex;
-void piece(int i, const Basis *rig, bool actor = false) {
+void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
   auto &part = pieces[i];
   for (int k = 0; k < part.size(); k += 3) {
+    // The permanent mesh uses atlas tile 13 only for blonde hair.
+    // Under knits keep the lower side locks, under a hood hide all hair.
+    bool hair = i == 0 && int(part[k].u * 4) + 4 * int(part[k].v * 4) == 13;
+    if (hair && head == 10)
+      continue;
+    bool knit = hair && head >= 2 && head <= 6;
+    if (knit && min({part[k].p.y, part[k + 1].p.y, part[k + 2].p.y}) >= 1.693f)
+      continue;
     Point p[3];
     for (int j = 0; j < 3; j++) {
       auto v = part[k + j];
+      if (knit)
+        v.p.y = min(v.p.y, 1.693f);
       p[j] = {rig[v.joint].point(v.p), v.u * 4, v.v * 4};
       if (actor)
         id = 100 + actorIndex * 32 + v.joint;
     }
     V n = (p[1].p - p[0].p).cross(p[2].p - p[0].p).unit();
-    gpu::skinTriangle(&part[k]);
+    if (!knit)
+      gpu::skinTriangle(&part[k]);
     tri(p[0], p[1], p[2], 234 + int(p[0].u) + 4 * int(p[0].v),
         1.04f + .4f * abs(n.z) + .21f * abs(n.x));
   }
 }
 void avatar(const Basis *rig, const int *worn, bool live) {
-  piece(0, rig);
+  piece(0, rig, false, worn[0]);
   for (int i = 0; i < 5; i++)
     if (worn[i] >= 0)
       piece(1 + i * 12 + worn[i], rig);
@@ -133,7 +144,8 @@ void avatar(const Basis *rig, const int *worn, bool live) {
       piece(60 + i, rig);
   if (worn[0] == 10)
     return;
-  V a = rig[5].point({0, 1.681, -.158});
+  V a =
+      rig[5].point({0, worn[0] >= 2 && worn[0] <= 6 ? 1.625f : 1.681f, -.158});
   for (int j = 0; j < 7; j++) {
     float t = j / 6.f;
     V d = {live ? sway.offset * t * 1.82f : 0.f, -.34f - t,

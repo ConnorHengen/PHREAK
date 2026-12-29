@@ -107,6 +107,17 @@ struct State {
     float retreat = 0, beat = 0, flash = 0;
     V anchor{}, beast{}, from{};
   } cave;
+  // Appended fields preserve the exact PHRP checkpoint prefix.
+  float hallLift = 0;
+  int hallDirection = 0;
+  bool hallTaken = false;
+  int magazines[5] = {6, 24, 5, 10, 40}, reserves[5] = {24, 72, 15, 30, 120};
+  Unit reinforcements[2]{};
+  Local summitCrew[3]{};
+  Local &resident(int i) { return i < 12 ? locals[i] : summitCrew[i - 12]; }
+  Unit &unit(int i) { return i < 4 ? units[i] : reinforcements[i - 4]; }
+  int &clip(int i) { return i < 3 ? loaded[i] : magazines[i - 3]; }
+  int &supply(int i) { return i < 3 ? stock[i] : reserves[i - 3]; }
 } g;
 struct Visits {
   unsigned mask = 0;

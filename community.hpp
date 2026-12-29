@@ -20,7 +20,7 @@ void communityTick(float dt){
  for(int i=0;i<headCount;i++){
    auto &p=people[i];
    if(g.level!=p.district)continue;
-   auto &s=g.locals[i];
+   auto &s=g.resident(i);
    V here=positionAt(i),d=p.b-p.a,to=g.p-here;
    bool fear=panicAt(here),talk=to.len()<2.1f&&!fear;
    if(fear)s.back=(g.p-p.a).len()>(g.p-p.b).len();
@@ -30,6 +30,7 @@ void communityTick(float dt){
    if(!talk && (fear||!s.wait)){
      float prev=s.progress;
      s.progress=clamp(prev+dir*dt*(fear?2.65f:.83f)/d.len(),0.f,1.f);
+     stepTrack(4+i,here,positionAt(i));
      s.phase+=abs(prev-s.progress)*d.len()*5;
      if(s.progress==0||s.progress==1){
        s.phase=0;

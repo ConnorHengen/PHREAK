@@ -1,20 +1,20 @@
 void equip(int next) {
-  next = (next + 3) % 3;
+  next = (next + weaponCount) % weaponCount;
   if (next == g.weapon)
     return;
-  g.loaded[g.weapon] = g.ammo;
-  g.stock[g.weapon] = g.reserve;
+  g.clip(g.weapon) = g.ammo;
+  g.supply(g.weapon) = g.reserve;
   g.outfit.guns |= 1u << next;
   g.weapon = next;
-  g.ammo = g.loaded[next];
-  g.reserve = g.stock[next];
+  g.ammo = g.clip(next);
+  g.reserve = g.supply(next);
   reloadTime = flash = kick = 0;
   drawTime = .21f;
   sound(445, .14, .6);
 }
 void cycleWeapon(int direction) {
-  for (int j = 1; j <= 3; j++) {
-    int i = (g.weapon + direction * j + 6) % 3;
+  for (int j = 1; j <= weaponCount; j++) {
+    int i = (g.weapon + direction * j + weaponCount) % weaponCount;
     if (g.outfit.guns & (1 << i)) {
       equip(i);
       return;
@@ -33,10 +33,6 @@ void reload() {
 void fire() {
   if (braced && crouch)
     return;
-  if (target.target && !clearShot(target.p)) {
-    announce("MUZZLE BLOCKED");
-    return;
-  }
   if (heldCargo >= 0) {
     pushCargo(heldCargo, cameraAxis * 86,
               positionOf(g.freightRoom.cargo[heldCargo].p));
@@ -54,7 +50,10 @@ void fire() {
     return;
   }
   --g.ammo;
-  pad.pulse(g.weapon);
+  pad.pulse(g.weapon < 3    ? g.weapon
+            : g.weapon == 4 ? 1
+            : g.weapon == 6 ? 0
+                            : 2);
   g.alarm = 3;
   hear(g.p, 23);
   g.fear = 1;
@@ -62,6 +61,14 @@ void fire() {
   cool = gun.cycle;
   flash = .054f;
   kick = gun.recoil;
+  if (g.weapon == 6) {
+    sound(1280, .23, .04, 0, .8);
+    sound(392, .34, .11, 0, .48, .05);
+  }
+  if (g.weapon == 5)
+    sound(91, .53, .87, .16, 1.3, .03);
+  if (g.weapon == 7)
+    sound(574, .14, .43, -.15, .52, .051);
   sound(gun.frequency,
         g.weapon == 2   ? .42f
         : g.weapon == 1 ? .11f
@@ -76,8 +83,12 @@ void fire() {
           atrium(g.p) ? .11f : .052f);
     sound(103, .32, .54, .44, .33, atrium(g.p) ? .18f : .085f);
   }
-  for (int i = 0; i < gun.pellets; i++)
-    impact(pellets[i]);
+  for (int i = 0; i < gun.pellets; i++) {
+    Hit shot = pellets[i];
+    if (!shot.target && shot.n.len() < .1f)
+      shot.p = cam + cameraAxis * 100;
+    impact(traceShoulder(shot));
+  }
 }
 float ground(V);
 #include "lab_actions.hpp"
@@ -120,13 +131,17 @@ void impact(Hit hit, int overrideDamage) {
     }
     return;
   }
-  if (hit.target >= 800 && hit.target < 804) {
+  if (hit.target >= 800 && hit.target < 806) {
     int slot = hit.target - 800;
     auto e = encounter(slot);
-    auto &s = g.units[slot];
+    auto &s = g.unit(slot);
     if (!e || s.damage >= e->hp)
       return;
-    s.damage += overrideDamage ? overrideDamage : guns[g.weapon].damage;
+    s.damage += overrideDamage
+                    ? overrideDamage
+                    : guns[g.weapon].damage * (g.weapon == 6 ? 2 : 1);
+    if (g.weapon == 6 && !overrideDamage)
+      s.timer = 0;
     s.flash = .11f;
     if (aquatic(e->frame) || e->frame == Beast || e->frame == Trap)
       spray(hit.p, (hit.p - cam).unit(), 17, 2, true);
@@ -179,7 +194,8 @@ void impact(Hit hit, int overrideDamage) {
     int i = hit.target - 720;
     auto &inj = g.injury[i];
     inj.flinch = 1;
-    if (g.weapon == 2 || ++g.shieldHits[i] >= 3)
+    if (g.weapon == 2 || g.weapon == 5 || g.weapon == 3 ||
+        ++g.shieldHits[i] >= 3)
       inj.arm = true;
     fixtureBurst(hit.p, hit.n, true);
     soundAt(hit.p, 480, .24, .6, 2.1f);

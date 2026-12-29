@@ -86,12 +86,33 @@ constexpr Person people[] = {{0,
                               {11.6, 18, 85.9},
                               "MEL / SUMMIT TEAM",
                               "I LEFT A COPY AT THE END OF THIS RAIL",
-                              "MIND THE WEST GATE WHEN IT OPENS"}};
+                              "MIND THE WEST GATE WHEN IT OPENS"},
+                             {6,
+                              3,
+                              {4, 3.5, 46},
+                              {.5, 3.166667, 48.0},
+                              "SATO / WEATHER CREW",
+                              "THE BALLOON HAS A CAMERA",
+                              "THE WEST LAB HAS A LIFT"},
+                             {8,
+                              1,
+                              {-16, -6.4, 86},
+                              {-13, -4.8, 91},
+                              "ELI / POWER CREW",
+                              "KEEP LOW ON THE RIDGE",
+                              "THE SPARE COILS ARE UPSTAIRS"},
+                             {3,
+                              3,
+                              {-14, 10, 86},
+                              {-13, 10, 91},
+                              "KAI / MAST CREW",
+                              "THEY ARE TRACKING YOUR FOOTPRINTS",
+                              "MOVE WHILE THE WIND IS UP"}};
 constexpr int headCount = sizeof people / sizeof *people;
-static_assert(headCount <= 12);
+static_assert(headCount <= 15);
 V positionAt(int i) {
   auto &p = people[i];
-  return p.a + (p.b - p.a) * g.locals[i].progress;
+  return p.a + (p.b - p.a) * g.resident(i).progress;
 }
 bool atDeli() {
   return g.level == 5 && g.p.x < -9.25f && g.p.x > -11.5f && g.p.z > 73 &&
@@ -116,8 +137,8 @@ void drawLocals() {
     V delta = actor.p - cam;
     if (delta.len() > 23 || cameraAxis.dot(delta) < -.5f)
       continue;
-    actor.phase = g.locals[i].phase;
-    guard(actor, 0, p.outfit, g.locals[i].facing, panicAt(actor.p));
+    actor.phase = g.resident(i).phase;
+    guard(actor, 0, p.outfit, g.resident(i).facing, panicAt(actor.p));
   }
   for (int i = 0; i < 4; i++)
     if (g.bills[i] > 0) {

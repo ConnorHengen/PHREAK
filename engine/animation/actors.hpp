@@ -239,6 +239,11 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       V up = Y.pitch(g.look + kick * alpine::motion.muzzleRise -
                      alpine::reloadPose() * .53f)
                  .yaw(g.angle);
+      if (g.weapon >= 3) {
+        fieldGun(g.weapon, hand, axis, up, kick, alpine::reloadPose());
+        id = 0;
+        return;
+      }
       pipe(hand, hand - up * .145f, .041, 9);
       if (g.weapon) {
         pipe(hand + axis * .09f,
@@ -396,6 +401,11 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     return;
   }
   region(9);
+  if (gunType(index) >= 3) {
+    fieldGun(gunType(index), world({0, 1.30f, .45f}), Z.yaw(state.facing), Y);
+    id = 0;
+    return;
+  }
   if (e.hp > 0 && (!g.level || g.minds[index].mode == Engaged) &&
       e.delay > 1.59f)
     pipe(world({0, 1.30f, .86f}), world({0, 1.30f, 1.02f}), .093f, 12, 3);

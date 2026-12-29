@@ -85,4 +85,36 @@ bool sample(float u, float v, float &coverage, float &light, const Tile *tile) {
                 .25f, 1.53f);
   return true;
 }
+// Index only the visible mountain patch before dispatching raster workers.
+// The simulation owns the tiles. Readers never mutate them.
+Tile *patch[128][128]{};
+bool deep() {
+  return !g.cave.active && (g.level == 1 || g.level == 5 || g.level == 6 ||
+                            g.level == 8 || g.level == 3);
+}
+void indexTiles() {
+  for (auto &row : patch)
+    fill_n(row, 128, nullptr);
+  for (auto &t : tiles)
+    if (t.level == g.level && abs(t.x - cam.x) < 61 && abs(t.z - cam.z) < 61)
+      patch[t.x & 127][t.z & 127] = &t;
+}
+Tile *lookup(float x, float z) {
+  int i = int(floor(x)), j = int(floor(z));
+  auto t = patch[i & 127][j & 127];
+  return t && t->x == i && t->z == j ? t : nullptr;
+}
+float sink(float x, float z) {
+  Tile *t = lookup(x, z);
+  if (!t)
+    return 0;
+  int a = 1 + clamp(int((x - t->x) * R), 0, R - 1),
+      b = 1 + clamp(int((z - t->z) * R), 0, R - 1);
+  return clamp(-t->relief[b * S + a] / 90.f, 0.f, 1.f);
+}
+float depthAt(V p) {
+  float base = g.level == 1 ? .095f : g.level == 3 ? .26f : .20f;
+  return base * (.88f + .27f * sin(p.x * .78f + p.z * .41f) +
+                 .19f * sin(p.z * 1.18f - p.x * .4f));
+}
 } // namespace powder

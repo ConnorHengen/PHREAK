@@ -50,14 +50,13 @@ void followPlayer() {
   }
   for (int i = 1; i <= 40; i++) {
     V q = eye + boom * (i / 40.f);
-    if (!g.ride &&
-        (!valid(q) || q.y < ground(q) + .19f || q.y > ground(q) + 4.05f))
+    if (!g.ride && (!valid(q) || q.y < ground(q) + .19f))
       break;
     cam = q;
   }
   // Keep the avatar in frame at a wall by raising the shoulder pivot.
-  if ((cam - eye).len() < .98f)
-    cam = cam + Y * .81f;
+  float clearance = (cam - eye).len();
+  cam = cam + Y * (.81f * clamp(1.f - clearance / 1.18f, 0.f, 1.f));
   V focusPoint =
       targeting.selected >= 0 ? targeting.point() : eye + axis * 10.f;
   V aim = (focusPoint - cam).unit();
@@ -67,18 +66,42 @@ void followPlayer() {
   pitch = asin(clamp(aim.y, -.999f, .999f)) -
           .075f * (1 - focus) * (targeting.selected < 0);
 }
-bool clearShot(V hit) {
+// Segment/triangle intersection, retaining material and surface normal so
+// hitting real cover creates the same decal as a direct shot.
+Hit traceShoulder(Hit goal) {
   if (!chasing)
-    return true;
-  V muzzle = g.p + Y * (crouch ? .96f : 1.48f), d = hit - muzzle;
-  int steps = min(300, int(d.len() * 9));
-  for (int i = 1; i < steps; i++) {
-    V p = muzzle + d * (float(i) / steps);
-    if ((hit - p).len() > .42f && !valid(p))
-      return false;
+    return goal;
+  V start = g.p + Y * (crouch ? .96f : 1.48f);
+  V d = goal.p - start;
+  float length = d.len();
+  if (length < .12f)
+    return goal;
+  float nearest = 1 - .025f / length;
+  for (auto &f : shotFaces) {
+    V e = f.b - f.a, h = f.c - f.a, q = d.cross(h);
+    float det = e.dot(q);
+    if (abs(det) < 1e-6f)
+      continue;
+    V s = start - f.a;
+    float u = s.dot(q) / det;
+    if (u < 0 || u > 1)
+      continue;
+    V r = s.cross(e);
+    float v = d.dot(r) / det;
+    if (v < 0 || u + v > 1)
+      continue;
+    float t = h.dot(r) / det;
+    if (t <= .035f / length || t >= nearest)
+      continue;
+    nearest = t;
+    V n = e.cross(h).unit();
+    if (n.dot(d) > 0)
+      n = n * (-1);
+    goal = {f.object, f.material, start + d * t + n * .003f, n};
   }
-  return true;
+  return goal;
 }
+bool clearShot(V hit) { return traceShoulder({-1, 0, hit, {}}).target == -1; }
 void finishTick(int i, float dt) {
   auto &f = g.finish[i];
   f.age += dt;

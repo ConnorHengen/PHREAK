@@ -2,7 +2,7 @@
 // Weapon models and the HUD have not yet written to the depth buffer.
 struct Targeting {
   static constexpr int machines = 4 + specimens, extra = machines + 2,
-                       count = extra + 4;
+                       count = extra + 6;
   int selected = -1;
   bool latched = false;
   float vertical = 0, lateral = 0;
@@ -26,7 +26,7 @@ struct Targeting {
       return role(i) != 2 && g.guards[i].hp > 0;
     if (i >= extra) {
       auto e = encounter(i - extra);
-      return e && g.units[i - extra].damage < e->hp;
+      return e && g.unit(i - extra).damage < e->hp;
     }
     if (i >= machines)
       return (g.level >= 4 || jamming()) && sentryDamage(i - machines) < 60;

@@ -153,6 +153,8 @@ void transferTick(float dt) {
       g.cold = old.cold;
       g.evidence = old.evidence;
       g.weapon = old.weapon;
+      copy_n(old.magazines, 5, g.magazines);
+      copy_n(old.reserves, 5, g.reserves);
       g.ammo = old.ammo;
       g.reserve = old.reserve;
       copy_n(old.loaded, 3, g.loaded);

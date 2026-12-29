@@ -100,7 +100,23 @@ Shooting a tank vents steam from its side for nine seconds. The cloud interrupts
 
 ## Combat pass
 
-Start with a pistol and recover the SMG and shotgun from fallen guards. Use 1 / 2 / 3, mouse wheel or controller bumpers to switch. The pistol fires once per press, the SMG repeats while held and the twin shotgun resolves nine separate pellet hits per shell. Ammunition pickups replenish the selected gun. Changing weapons cancels a reload. Space or A/Cross queues one jump per press, with a short input buffer before landing.
+Start with a pistol and recover the SMG and shotgun from fallen guards. Use 1 through 8, mouse wheel or controller bumpers to switch. The pistol fires once per press, the SMG repeats while held and the twin shotgun resolves nine separate pellet hits per shell. Ammunition pickups replenish the selected gun. Changing weapons cancels a reload. Space or A/Cross queues one jump per press, with a short input buffer before landing.
+
+Hold Left Shift or click and hold the left stick to run while firing. Terminal sequences accept all four arrow keys or D-pad directions. In shoulder view, a target visible over cover can still be protected by a wall between the character and the target.
+
+### Upper galleries
+
+Look for the following side entrances while travelling forward. Take the stairs, climb the ladder or call the platform from either landing. Check the upper gallery for the weapon pickup.
+
+| Area | Side | Key | Weapon |
+| --- | --- | --- | --- |
+| Plaza Underpass · Counterweights | Right | 4 | R6 Magnum, six-shot heavy sidearm |
+| Quarantine · Observation | Left | 5 | C24 Carbine, automatic rifle |
+| Echo Weather · Radiosonde | Left | 6 | S5 Longshot, scoped rifle |
+| Night Shift · Dispensary | Right | 7 | Ion Driver, disrupts machines |
+| Last Light · Transformers | Left | 8 | F40 Cyclone, automatic flechettes |
+
+Mountain snow retains nearby tracks in a rolling cache of 512 one-metre tiles. Old impressions are recycled as new ones are made.
 
 The patrol atlas supplies clothing, hardware and impact sprites. Hits follow the animated joint, including during falls. Arm injuries slow return fire and leg injuries slow pursuit. Headshots remain lethal. The game recycles 24 wounds per guard, 48 floor stains and 192 airborne droplets. Checkpoints retain weapons, ammo, wounds and floor stains. Older saves start with the pistol selected.
 

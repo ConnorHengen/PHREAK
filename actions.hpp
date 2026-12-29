@@ -11,6 +11,19 @@ void action() {
       plantAxes();
     return;
   }
+  if (hall::atRack()) {
+    int k = hall::plan()->gun;
+    g.hallTaken = true;
+    equip(k);
+    saveGame();
+    announce(string("ARMORY   /   ") + guns[k].name);
+    return;
+  }
+  if (hall::panel()) {
+    g.hallDirection = g.hallLift < .2f ? 1 : -1;
+    sealSound();
+    return;
+  }
   int boxId = cabinetNear();
   if (boxId >= 0) {
     g.opened ^= 1u << boxId;
@@ -291,10 +304,10 @@ void survival(float dt) {
     }
   }
 }
-void hackKey(bool up) {
+void hackKey(int direction) {
   if (!hacking)
     return;
-  if (up != codeBit(hackIndex)) {
+  if (direction != codeBit(hackIndex)) {
     hackIndex = 0;
     sound(72, .22, .5);
     return;

@@ -3,11 +3,46 @@ void surface(V a, V b, V c, V d, int mat, float l = 1) {
   tri({a, 0, v}, {b, u, v}, {c, u, 0}, mat, l);
   tri({a, 0, v}, {c, u, 0}, {d, 0, 0}, mat, l);
 }
+#include "game/atriums.hpp"
 #include "architecture.hpp"
 #include "annex.hpp"
 #include "district.hpp"
 #include "flank_draw.hpp"
 #include "landmarks.hpp"
+// A displaced snow skin over the existing hard floor. Fade at doors and
+// survey seams so the mesh meets adjoining hard surfaces without cracks.
+void snowBank(V l, V r, V L, V R) {
+  int across = clamp(int(max(r.x - l.x, R.x - L.x) * 3), 12, 96);
+  float length = L.z - l.z;
+  if (l.z > cam.z + 49 || L.z < cam.z - 49)
+    return;
+  int rows = max(2, int(length * 3));
+  Point strip[97];
+  bool was = captureCover;
+  captureCover = false;
+  for (int j = 0; j <= rows; j++) {
+    float t = float(j) / rows;
+    V left = l + (L - l) * t, right = r + (R - r) * t;
+    Point previous{}, diagonal{};
+    for (int i = 0; i <= across; i++) {
+      V p = left + (right - left) * (float(i) / across);
+      float edge = clamp(
+          min({t * length, (1 - t) * length, p.x - left.x, right.x - p.x}) *
+              1.3f,
+          0.f, 1.f);
+      p.y += edge * powder::depthAt(p) * (1 - .94f * powder::sink(p.x, p.z));
+      Point q{p, p.x * .44f, p.z * .44f};
+      if (j && i) {
+        tri(diagonal, strip[i], q, 48, 1);
+        tri(diagonal, q, previous, 48, 1);
+      }
+      if (j)
+        diagonal = strip[i];
+      strip[i] = previous = q;
+    }
+  }
+  captureCover = was;
+}
 void habitat() {
   landmarks();
   const auto &m = mission();
@@ -24,7 +59,10 @@ void habitat() {
       deck = 198;
     if (g.level == 5 && (i == 3 || i == 4))
       deck = 196;
-    surface(l, r, R, L, deck, deck == 196 ? .80f : a.h ? 1.17f : 1.25f);
+    if (!a.h && powder::deep())
+      snowBank(l, r, L, R);
+    else
+      surface(l, r, R, L, deck, deck == 196 ? .80f : a.h ? 1.17f : 1.25f);
     if (a.h && !(g.level == 5 && (i == 3 || i == 4)))
       trusses(a, b, i);
     for (int side : {-1, 1}) {
@@ -49,6 +87,10 @@ void habitat() {
       if (g.level == 5 && i == 4 && side > 0)
         continue;
       V p = side < 0 ? l : r, q = side < 0 ? L : R;
+      if (auto h = hall::plan(); h && h->span == i && h->side == side) {
+        hall::draw(*h, p, q, a.h);
+        continue;
+      }
       if (g.level >= 4 && i == 6 && side == spur().side) {
         drawFlank(a.h ? a.h : 5);
         continue;
@@ -155,6 +197,10 @@ void weaponDrops() {
     if (!role(i) && g.guards[i].hp <= 0 && !(g.taken >> i & 1)) {
       int gun = gunType(i);
       V p = g.guards[i].p + V{-.2f, .16f + .025f * sin(clockTime * 3), .24f};
+      if (gun >= 3) {
+        fieldGun(gun, p + Y * .1f, X, Y);
+        continue;
+      }
       pipe(p, p + X * (gun ? .65f : .29f), .046f, 42, 1.8f);
       pipe(p, p - Y * .15f, .036f, 33);
       if (gun == 2) {

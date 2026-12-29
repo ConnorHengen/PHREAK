@@ -4,8 +4,11 @@ namespace field {
 int page, cursor, district, row, cell;
 bool grid;
 float turn = 0;
+int gunSlot(int i) { return i < 3 ? i : i - 3; }
+bool weaponSlot(int i) { return i < 3 || i >= 6; }
 bool available(int i) {
-  return i < 3 ? (g.outfit.guns & (1u << i)) != 0 : g.bag[i - 3] > 0;
+  return weaponSlot(i) ? (g.outfit.guns & (1u << gunSlot(i))) != 0
+                       : g.bag[i - 3] > 0;
 }
 int sector(int n) { return n ? campaign[n - 1] : 0; }
 int ordinal() {
@@ -32,7 +35,7 @@ void open() {
   row = cell = 0;
   turn = 0;
   district = ordinal();
-  cursor = g.weapon;
+  cursor = g.weapon < 3 ? g.weapon : g.weapon + 3;
   menu(5);
 }
 void key(SDL_Keycode k) {
@@ -72,14 +75,14 @@ void key(SDL_Keycode k) {
   } else if ((page == 0 || page == 3) && d)
     district = clamp(district + d, 0, 9);
   else if (page == 1 && (h || d))
-    cursor = (cursor + 6 + h + 3 * d) % 6;
+    cursor = (cursor + 11 + h + 4 * d) % 11;
   else if (k == SDLK_RETURN && page == 1) {
     if (!available(cursor)) {
       sound(120, .1);
       return;
     }
-    if (cursor < 3)
-      equip(cursor);
+    if (weaponSlot(cursor))
+      equip(gunSlot(cursor));
     else {
       int k = cursor - 3;
       if (!g.bag[k]) {
@@ -150,13 +153,13 @@ void draw() {
     label(372, 340, to_string(seen * 100 / 216) + "%   MAPPED", 1.5f, amber);
   } else if (page == 1) {
     photo(35, 87, 280);
-    for (int i = 0; i < 6; i++) {
-      int x = 333 + i % 3 * 138, y = 91 + i / 3 * 87;
-      glass(x, y, 126, 78, i == cursor);
+    for (int i = 0; i < 11; i++) {
+      int x = 333 + i % 4 * 103, y = 91 + i / 4 * 59;
+      glass(x, y, 94, 54, i == cursor);
       if (available(i)) {
-        item(x + 23, y - 2, 82, 60 + i);
-        if (i >= 3)
-          type(x + 82, y + 54, "x" + to_string(g.bag[i - 3]), 16);
+        item(x + 16, y - 5, 64, 60 + i);
+        if (!weaponSlot(i))
+          type(x + 59, y + 34, "x" + to_string(g.bag[i - 3]), 16);
       }
     }
     glass(330, 272, 406, 89);
@@ -165,20 +168,24 @@ void draw() {
       return;
     }
     item(337, 275, 84, 60 + cursor);
-    type(426, 283, cursor < 3 ? guns[cursor].name : goods[cursor - 3], 20,
-         cream, 214);
+    type(426, 283,
+         weaponSlot(cursor) ? guns[gunSlot(cursor)].name : goods[cursor - 3],
+         20, cream, 214);
     type(648, 284,
-         cursor < 3
-             ? to_string(cursor == g.weapon ? g.ammo : g.loaded[cursor]) +
-                   " / " +
-                   to_string(cursor == g.weapon ? g.reserve : g.stock[cursor])
-             : "x" + to_string(g.bag[cursor - 3]),
+         weaponSlot(cursor) ? to_string(gunSlot(cursor) == g.weapon
+                                            ? g.ammo
+                                            : g.clip(gunSlot(cursor))) +
+                                  " / " +
+                                  to_string(gunSlot(cursor) == g.weapon
+                                                ? g.reserve
+                                                : g.supply(gunSlot(cursor)))
+                            : "x" + to_string(g.bag[cursor - 3]),
          19, cream, 80);
     type(429, 318,
-         cursor < 3    ? "EQUIP WEAPON"
-         : cursor == 3 ? "RESTORES 20 HP"
-         : cursor == 4 ? "25 HP AND WARMTH"
-                       : "RESTORES 45 HP",
+         weaponSlot(cursor) ? "EQUIP WEAPON"
+         : cursor == 3      ? "RESTORES 20 HP"
+         : cursor == 4      ? "25 HP AND WARMTH"
+                            : "RESTORES 45 HP",
          15, cream, 285);
   } else if (page == 2) {
     for (int i = 0; i < 320; i++) {

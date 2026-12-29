@@ -1,7 +1,8 @@
 void update(float dt) {
+  hall::move(dt);
   alpine::tick(dt);
-  for (int i = 0; i < 4; i++)
-    if ((g.ammoDrops >> i & 1) && (g.p - g.units[i].base).len() < 1.36f) {
+  for (int i = 0; i < 6; i++)
+    if ((g.ammoDrops >> i & 1) && (g.p - g.unit(i).base).len() < 1.36f) {
       g.ammoDrops &= ~(1u << i);
       g.reserve += guns[g.weapon].capacity;
       sound(632, .132, .24);
@@ -214,8 +215,8 @@ void update(float dt) {
       }
     }
     V motion = dir.yaw(g.angle) * (dt * (crouch   ? 2
+                                         : sprint ? (aim ? 5.7f : 7.65f)
                                          : aim    ? 2.7f
-                                         : sprint ? 6
                                                   : 4));
     if (slideLeft > 0) {
       if (jumpBuffer || immersed(g.p)) {
@@ -321,11 +322,11 @@ void update(float dt) {
         if (actual.len() > .0001f)
           gaitAxis = actual.unit();
         gaitLength += ((crouch   ? .18f
-                        : sprint ? .34f
+                        : sprint ? .43f
                                  : .27f) -
                        gaitLength) *
                       min(1.f, dt * 12);
-        bob += actual.len() * (sprint ? 2.13f : 2.54f);
+        bob += actual.len() * (sprint ? 1.92f : 2.54f);
         stridePose = actual.len() > .001f ? bob : 0;
         if (int(prev / pi) != int(bob / pi)) {
           bool snow = outside(g.p);
@@ -501,6 +502,9 @@ void update(float dt) {
         }
       }
     }
+    for (int i = 0; i < 4; i++)
+      if (g.guards[i].hp > 0)
+        stepTrack(i, oldFeet[i], g.guards[i].p);
     for (int i = 0; i < 4; i++)
       guardMotion[i] = (g.guards[i].p - oldFeet[i]).len() > .0001f
                            ? .07f

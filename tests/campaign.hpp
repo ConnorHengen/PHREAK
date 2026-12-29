@@ -122,6 +122,51 @@ int campaignTest() {
   };
   record("live.png");
   {
+    auto old = g;
+    bool before = playing;
+    for (auto &h : hall::plans) {
+      g = State{};
+      g.level = h.sector;
+      g.p = hall::point(h, 6, 0, -3);
+      if (!hall::panel() || !valid(g.p))
+        return 281;
+      action();
+      for (int j = 0; j < 220; j++)
+        hall::move(.01f);
+      if (abs(g.p.y - hall::center(h).y - hall::rise) > .02f)
+        return 282;
+      action();
+      for (int j = 0; j < 220; j++)
+        hall::move(.01f);
+      if (abs(g.p.y - hall::center(h).y) > .02f)
+        return 283;
+      Ladder l;
+      g.p = hall::point(h, 8, 0, 3.93);
+      if (!ladderNear(l) || !valid(l.top) ||
+          abs(ground(l.top) - l.top.y) > .02f)
+        return 284;
+      for (int j = 0; j < 180; j++) {
+        V step = hall::point(h, 14, 0, -4.5f + j * .05f);
+        step.y = hall::deck(step);
+        if (!valid(step))
+          return 285;
+      }
+      g.p = hall::point(h, 1, 0, -.5);
+      g.angle = h.side * pi * .5f;
+      g.look = .21f;
+      scene();
+      if (h.sector == 6)
+        record("weather-atrium.png");
+      g.p = hall::rack(h);
+      action();
+      if (g.weapon != h.gun || !g.hallTaken)
+        return 286;
+    }
+    g = old;
+    playing = before;
+    drawTime = noticeTime = 0;
+  }
+  {
     auto prior = playing;
     int tab = screen;
     noticeTime = 0;
@@ -226,6 +271,21 @@ int campaignTest() {
     overlay();
     record("third.png");
     V beforeCam = cam, beforeAim = cameraAxis;
+    g.p.y += 1.24f;
+    scene();
+    if (!chasing || (cam - beforeCam - Y * 1.24f).len() > .08f)
+      return 288;
+    g.p.y -= 1.24f;
+    scene();
+    auto keep = shotFaces;
+    shotFaces.clear();
+    if (!clearShot({10, 2, -10}))
+      return 289;
+    shotFaces.push_back({{-5, 0, -12}, {5, 0, -12}, {0, 6, -12}, 0, 7});
+    auto clipped = traceShoulder({100, 0, {-1, 1.5, -8}, Y});
+    if (clipped.target != 0 || abs(clipped.p.z + 12) > .01f)
+      return 290;
+    shotFaces = move(keep);
     auto stable = [&]() {
       return (cam - beforeCam).len() < .001f &&
              (cameraAxis - beforeAim).len() < .001f;
@@ -317,6 +377,12 @@ int campaignTest() {
     field::page = 2;
     field::draw();
     record("gear.png");
+    for (int hat : {2, 10}) {
+      g.outfit.worn[0] = hat;
+      field::draw();
+      record(hat == 2 ? "knit.png" : "hood.png");
+    }
+    g.outfit.worn[0] = -1;
     if (g.outfit.wear(1, 7))
       return 248;
     for (auto &m : g.outfit.owned)
@@ -1195,7 +1261,7 @@ int campaignTest() {
         scene();
         overlay();
         record("typing.png");
-        hackKey(!codeBit(0));
+        hackKey((codeBit(0) + 1) % 4);
         if (hackIndex)
           return 72;
         for (int j = 0; j < codeLength(); j++)
@@ -1240,6 +1306,26 @@ int campaignTest() {
   scene();
   overlay();
   record("exposure.png");
+  {
+    auto save = g;
+    g = State{};
+    g.level = 6;
+    g.p = route(49);
+    g.look = -.46f;
+    g.angle = -.72f;
+    for (int j = 0; j < 15; j++) {
+      V p = route(50 + j * .49f, j % 2 ? .11f : -.11f);
+      stampSnow(p, 0, j % 2, true);
+    }
+    auto seq = powder::serial;
+    for (int j = 0; j < 10; ++j)
+      stepTrack(7, route(51 + j * .07f), route(51 + (j + 1) * .07f));
+    if (powder::serial <= seq)
+      return 287;
+    scene();
+    record("drifts.png");
+    g = save;
+  }
   g.cold = 0;
   pad.active = true;
   scene();
@@ -1309,7 +1395,7 @@ int campaignTest() {
   equip(0);
   if (g.ammo != 7)
     return 43;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < weaponCount; i++) {
     g = State{};
     g.p = {1, 0, 8.1f};
     g.look = -.076f;

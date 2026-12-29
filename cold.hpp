@@ -3,7 +3,29 @@ void stampSnow(V p, float angle, int side, bool running) {
   powder::press(p, angle, side, slope,
                 (running ? 78 : 62) + min(5, g.level) * 8);
 }
+void stepTrack(int walker, V a, V b) {
+  static float distance[32]{};
+  static int side[32]{};
+  if (!outside(b) || g.cave.active)
+    return;
+  V d = b - a;
+  float len = d.len();
+  if (len < .0001f || len > .4f)
+    return;
+  distance[walker] += len;
+  if (distance[walker] < .56f)
+    return;
+  distance[walker] = 0;
+  int foot = side[walker] ^= 1;
+  float angle = atan2(d.x, d.z);
+  V p = b + X.yaw(angle) * (foot ? .105f : -.105f);
+  p.y = ground(p) + .021f;
+  if (abs(p.y - b.y) < .32f)
+    stampSnow(p, angle, foot, len > .025f);
+}
 void tracks() {
+  if (powder::deep())
+    return;
   for (auto &t : powder::tiles) {
     if (t.level != g.level)
       continue;

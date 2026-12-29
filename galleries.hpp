@@ -45,7 +45,7 @@ bool insideCustoms(V p) {
   return true;
 }
 float raisedFloor(V p) {
-  float floor = -100;
+  float floor = hall::deck(p);
   for (auto &s : landings)
     if (s.level == g.level && s.contains(p))
       floor = max(floor, s.at(p));

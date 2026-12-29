@@ -343,6 +343,7 @@ bool load() {
 }
 #include "engine/animation/ragdoll.hpp"
 #include "engine/animation/limbs.hpp"
+#include "engine/animation/arsenal.hpp"
 #include "engine/animation/actors.hpp"
 #include "game/world.hpp"
 struct Hit {
@@ -368,7 +369,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRP", 4);
+  f.write("PHRQ", 4);
   f.write((char *)&g, sizeof g);
   f.write((char *)&visits.mask, sizeof visits.mask);
   for (int i = 0; i < 10; ++i)
@@ -409,19 +410,21 @@ void restore() {
     return true;
   };
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRP" || string(header, 4) == "PHRO" ||
-       string(header, 4) == "PHRN" || string(header, 4) == "PHRM" ||
-       string(header, 4) == "PHRL" || string(header, 4) == "PHRK" ||
-       string(header, 4) == "PHRJ" || string(header, 4) == "PHRI" ||
-       string(header, 4) == "PHRH" || string(header, 4) == "PHRG" ||
-       string(header, 4) == "PHRF" || string(header, 4) == "PHRE" ||
-       string(header, 4) == "PHRD" || string(header, 4) == "PHRC" ||
-       string(header, 4) == "PHRB" || string(header, 4) == "PHRA" ||
-       string(header, 4) == "PHR9" || string(header, 4) == "PHR8" ||
-       string(header, 4) == "PHR7" || string(header, 4) == "PHR6" ||
-       string(header, 4) == "PHR5" || string(header, 4) == "PHR4" ||
-       string(header, 4) == "PHR3" || string(header, 4) == "PHR2") &&
-      readState(header[3] == 'O'   ? offsetof(State, opened)
+      (string(header, 4) == "PHRQ" || string(header, 4) == "PHRP" ||
+       string(header, 4) == "PHRO" || string(header, 4) == "PHRN" ||
+       string(header, 4) == "PHRM" || string(header, 4) == "PHRL" ||
+       string(header, 4) == "PHRK" || string(header, 4) == "PHRJ" ||
+       string(header, 4) == "PHRI" || string(header, 4) == "PHRH" ||
+       string(header, 4) == "PHRG" || string(header, 4) == "PHRF" ||
+       string(header, 4) == "PHRE" || string(header, 4) == "PHRD" ||
+       string(header, 4) == "PHRC" || string(header, 4) == "PHRB" ||
+       string(header, 4) == "PHRA" || string(header, 4) == "PHR9" ||
+       string(header, 4) == "PHR8" || string(header, 4) == "PHR7" ||
+       string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
+       string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
+       string(header, 4) == "PHR2") &&
+      readState(header[3] == 'P'   ? offsetof(State, hallLift)
+                : header[3] == 'O' ? offsetof(State, opened)
                 : header[3] == '2' ? offsetof(State, open)
                 : header[3] == '3' ? offsetof(State, weapon)
                 : header[3] == '4' ? offsetof(State, level)
@@ -452,8 +455,8 @@ void restore() {
     if (tmp.transit < 0 || tmp.transit > 6 || tmp.transit == 4 ||
         (tmp.transit == 2 && tmp.level == 3 && !tmp.returning))
       return;
-    if (tmp.ride < 0 || tmp.ride > 3 || tmp.weapon < 0 || tmp.weapon >= 3 ||
-        tmp.snack < 0 || tmp.snack >= 3)
+    if (tmp.ride < 0 || tmp.ride > 3 || tmp.weapon < 0 ||
+        tmp.weapon >= weaponCount || tmp.snack < 0 || tmp.snack >= 3)
       return;
     if (header[3] < '4') {
       tmp.loaded[0] = tmp.ammo;
@@ -465,7 +468,8 @@ void restore() {
       if (!f.read((char *)&restored.mask, sizeof restored.mask) ||
           restored.mask >= 1024)
         return;
-      size_t span = header[3] == 'O'   ? offsetof(State, opened)
+      size_t span = header[3] == 'P'   ? offsetof(State, hallLift)
+                    : header[3] == 'O' ? offsetof(State, opened)
                     : header[3] == 'M' ? offsetof(State, units)
                     : header[3] == 'N' ? offsetof(State, outfit)
                                        : sizeof g;
@@ -540,6 +544,7 @@ int main(int argc, char **argv) {
   }
   if (argc > 1 && string(argv[1]) == "--icons") {
     alpine::bake();
+    bakeGuns();
     return 0;
   }
   if (argc > 1 && string(argv[1]) == "--bake-lighting")
@@ -671,6 +676,12 @@ int main(int argc, char **argv) {
         pad.active = true;
         int b = ev.cbutton.button;
         key = pad.key(b, playing);
+        if (playing && hacking) {
+          if (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT)
+            key = SDLK_LEFT;
+          if (b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
+            key = SDLK_RIGHT;
+        }
         if (playing && !hacking) {
           if (b == SDL_CONTROLLER_BUTTON_DPAD_UP)
             key = SDLK_v;
@@ -723,8 +734,12 @@ int main(int argc, char **argv) {
         if (key == SDLK_ESCAPE || key == SDLK_c) {
           hacking = false;
           handTime = 0;
-        } else if (key == SDLK_UP || key == SDLK_DOWN)
-          hackKey(key == SDLK_UP);
+        } else if (key == SDLK_UP || key == SDLK_DOWN || key == SDLK_LEFT ||
+                   key == SDLK_RIGHT)
+          hackKey(key == SDLK_UP     ? 0
+                  : key == SDLK_DOWN ? 1
+                  : key == SDLK_LEFT ? 2
+                                     : 3);
         continue;
       }
       if (key == SDLK_ESCAPE) {
@@ -778,7 +793,7 @@ int main(int argc, char **argv) {
         }
         if (key == SDLK_SPACE)
           jumpBuffer = .14f;
-        if (key >= SDLK_1 && key <= SDLK_3)
+        if (key >= SDLK_1 && key <= SDLK_8)
           if (g.outfit.guns & (1 << (key - SDLK_1)))
             equip(key - SDLK_1);
         if (key == SDLK_LEFT || key == SDLK_RIGHT)
@@ -821,7 +836,7 @@ int main(int argc, char **argv) {
     if (playing && dischargeRequested && !hacking && !immersed(g.p))
       arcCaster();
     dischargeRequested = false;
-    if (playing && g.weapon == 1 &&
+    if (playing && (g.weapon == 1 || g.weapon == 4 || g.weapon == 7) &&
         (pad.trigger ||
          (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)))
       shoot = true;

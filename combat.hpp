@@ -5,7 +5,15 @@ struct Gun {
 };
 constexpr Gun guns[] = {{"P12 PISTOL", 12, 29, 1, .21f, 1, .85f, 165, 0},
                         {"V30 SMG", 30, 17, 1, .089f, 1.35f, .58f, 235, 9},
-                        {"M6 TWIN", 6, 16, 9, .82f, 1.65f, 1.65f, 84, 39}};
+                        {"M6 TWIN", 6, 16, 9, .82f, 1.65f, 1.65f, 84, 39},
+                        {"R6 MAGNUM", 6, 67, 1, .44f, 1.46f, 1.44f, 114, 0},
+                        {"C24 CARBINE", 24, 24, 1, .119f, 1.48f, .72f, 285, 5},
+                        {"S5 LONGSHOT", 5, 126, 1, .91f, 2.05f, 1.8f, 76, 0},
+                        {"ION DRIVER", 10, 46, 1, .31f, 1.73f, .47f, 768, 0},
+                        {"F40 CYCLONE", 40, 9, 4, .15f, 2.24f, .92f, 128, 25}};
+constexpr int weaponCount = sizeof guns / sizeof guns[0];
+int gunIcon(int i) { return i < 3 ? 60 + i : 63 + i; }
+
 struct Wound {
   V local;
   int joint = 0, gun = 0;
@@ -38,7 +46,7 @@ struct Drop {
   U color = 0;
 };
 Drop drops[192];
-Drop projectiles[19];
+Drop projectiles[25];
 unsigned nextDrop;
 void spray(V p, V dir, int count, float speed, bool alien = false) {
   for (int i = 0; i < count; i++) {
