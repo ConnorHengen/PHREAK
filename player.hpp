@@ -34,10 +34,14 @@ bool takeCover() {
 bool hiddenFrom(V p) {
   return braced && crouch && (p - g.p).unit().dot(rail) > .28f;
 }
+// Obstructions shorten the boom immediately. Ease out once clearance returns.
+float boomReach = 1;
 void followPlayer() {
   chasing = playing && thirdPerson;
-  if (!chasing)
+  if (!chasing) {
+    boomReach = 1;
     return;
+  }
   V eye = cam, axis = Z.pitch(pitch).yaw(yaw);
   float focus = zoom;
   V boom = X.yaw(yaw) * ((.69f - .17f * focus) * shoulder) -
@@ -48,12 +52,15 @@ void followPlayer() {
     boom = chutePath(g.ride - 1, max(0.f, t - .14f)) + Y * 1.57f -
            Z * max(0.f, 1.62f - t * 11.6f) - eye;
   }
+  float clear = 0;
   for (int i = 1; i <= 40; i++) {
     V q = eye + boom * (i / 40.f);
     if (!g.ride && (!valid(q) || q.y < ground(q) + .19f))
       break;
-    cam = q;
+    clear = i / 40.f;
   }
+  boomReach = g.ride ? 1.f : min(boomReach, clear);
+  cam = eye + boom * boomReach;
   // Keep the avatar in frame at a wall by raising the shoulder pivot.
   float clearance = (cam - eye).len();
   cam = cam + Y * (.81f * clamp(1.f - clearance / 1.18f, 0.f, 1.f));
@@ -77,7 +84,18 @@ Hit traceShoulder(Hit goal) {
   if (length < .12f)
     return goal;
   float nearest = 1 - .025f / length;
+  V middle = start + d * .5f;
+  V half = {abs(d.x) * .5f + .001f, abs(d.y) * .5f + .001f,
+            abs(d.z) * .5f + .001f};
   for (auto &f : shotFaces) {
+    auto separate = [](float a, float b, float c, float m, float r) {
+      return (a < m - r && b < m - r && c < m - r) ||
+             (a > m + r && b > m + r && c > m + r);
+    };
+    if (separate(f.a.y, f.b.y, f.c.y, middle.y, half.y) ||
+        separate(f.a.x, f.b.x, f.c.x, middle.x, half.x) ||
+        separate(f.a.z, f.b.z, f.c.z, middle.z, half.z))
+      continue;
     V e = f.b - f.a, h = f.c - f.a, q = d.cross(h);
     float det = e.dot(q);
     if (abs(det) < 1e-6f)

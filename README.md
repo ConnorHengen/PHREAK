@@ -116,11 +116,13 @@ Look for the following side entrances while travelling forward. Take the stairs,
 | Night Shift · Dispensary | Right | 7 | Ion Driver, disrupts machines |
 | Last Light · Transformers | Left | 8 | F40 Cyclone, automatic flechettes |
 
+In Counterweights, follow the stair landing out over the winding drums. The lift drives their rotation. Observation has a curved upper walkway around the glass pressure vessel. The twin platforms in Radiosonde overlook a moving dish. A crosswalk over the pharmacy counter connects the two sides of the dispensary. The transformer service deck extends behind the weapon rack in Last Light.
+
 Mountain snow retains nearby tracks in a rolling cache of 512 one-metre tiles. Old impressions are recycled as new ones are made.
 
 The patrol atlas supplies clothing, hardware and impact sprites. Hits follow the animated joint, including during falls. Arm injuries slow return fire and leg injuries slow pursuit. Headshots remain lethal. The game recycles 24 wounds per guard, 48 floor stains and 192 airborne droplets. Checkpoints retain weapons, ammo, wounds and floor stains. Older saves start with the pistol selected.
 
-The smoke test checks the jump arc, switching, shot consumption, pellet hits, limb effects, headshots, impact recycling and checkpoint restoration. It writes weapon0–2 and strike0–2 PNG frames into the build output.
+The smoke test checks the jump arc, switching, shot consumption, pellet hits, limb effects, headshots, impact recycling and checkpoint restoration. It writes weapon0–7, strike0–2 and paired entry/gallery PNG frames into the build output.
 
 ## Life in Plaza 07
 

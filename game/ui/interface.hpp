@@ -309,7 +309,7 @@ void overlay() {
       bezel(195, 96, 410, 122);
       label(216, 116, "PLAZA 07  /  MIRROR THE SIGNAL", 1.7, cyan);
       for (int i = 0; i < codeLength(); i++) {
-        int d = codeBit(i), x = 244 + 57 * i;
+        int d = codeBit(i), x = 400 - 57 * (codeLength() - 1) / 2 + 57 * i;
         U tint = i < hackIndex ? cyan : i == hackIndex ? amber : cream;
         ice::glass(x - 21, 139, 42, 39, i == hackIndex);
         for (int j = -11; j <= 11; j++) {

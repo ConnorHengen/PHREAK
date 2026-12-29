@@ -155,9 +155,41 @@ int campaignTest() {
       g.angle = h.side * pi * .5f;
       g.look = .21f;
       scene();
+      record(("entry" + to_string(h.sector) + ".png").c_str());
       if (h.sector == 6)
         record("weather-atrium.png");
+      g.p = hall::point(h, 3.9, hall::rise, .9);
+      g.look = h.sector == 6 ? .52f : -.25f;
+      scene();
+      record(("gallery" + to_string(h.sector) + ".png").c_str());
       g.p = hall::rack(h);
+      // Walk each new extension out from the original balcony.
+      for (int j = 0; j <= 80; j++) {
+        float t = j / 80.f;
+        V q{};
+        switch (h.sector) {
+        case 1:
+          q = {15 + 5 * t, 0, 4.8};
+          break;
+        case 2: {
+          float a = (t - .5f) * pi;
+          q = {9 + 3.2f * cos(a), 0, 3.2f * sin(a)};
+          break;
+        }
+        case 6:
+          q = {9, 0, 4.8f - t};
+          break;
+        case 7:
+          q = {10, 0, 5 - 10 * t};
+          break;
+        default:
+          q = {11 + 7 * t, 0, -7.4};
+          break;
+        }
+        V pos = hall::point(h, q.x, hall::rise, q.z);
+        if (!valid(pos) || abs(hall::deck(pos) - pos.y) > .02f)
+          return 291;
+      }
       action();
       if (g.weapon != h.gun || !g.hallTaken)
         return 286;

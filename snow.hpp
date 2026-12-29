@@ -102,7 +102,7 @@ void indexTiles() {
 Tile *lookup(float x, float z) {
   int i = int(floor(x)), j = int(floor(z));
   auto t = patch[i & 127][j & 127];
-  return t && t->x == i && t->z == j ? t : nullptr;
+  return t && t->level == g.level && t->x == i && t->z == j ? t : nullptr;
 }
 float sink(float x, float z) {
   Tile *t = lookup(x, z);

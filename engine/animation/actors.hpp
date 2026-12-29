@@ -38,7 +38,8 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       p.y += alpine::gait * .029f * sin(2 * bob);
       p.x += alpine::gait * .022f * sin(bob);
       p = (p - Y * .94f)
-              .pitch(-alpine::swim * .52f - alpine::gait * gaitLength * .31f +
+              .pitch(-alpine::swim * .52f - alpine::gait * gaitLength * .31f -
+                     alpine::gait * max(0.f, gaitLength - .3f) * .55f +
                      kick * alpine::motion.kickAngle) +
           Y * .94f;
       p.z -= kick * alpine::motion.kickDistance;
@@ -240,7 +241,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
                      alpine::reloadPose() * .53f)
                  .yaw(g.angle);
       if (g.weapon >= 3) {
-        fieldGun(g.weapon, hand, axis, up, kick, alpine::reloadPose());
+        fieldGun(g.weapon, hand, axis, up, kick, alpine::reloadPose(), true);
         id = 0;
         return;
       }

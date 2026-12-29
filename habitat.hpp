@@ -12,11 +12,11 @@ void surface(V a, V b, V c, V d, int mat, float l = 1) {
 // A displaced snow skin over the existing hard floor. Fade at doors and
 // survey seams so the mesh meets adjoining hard surfaces without cracks.
 void snowBank(V l, V r, V L, V R) {
-  int across = clamp(int(max(r.x - l.x, R.x - L.x) * 3), 12, 96);
+  int across = clamp(int(max(r.x - l.x, R.x - L.x) * 4), 12, 96);
   float length = L.z - l.z;
   if (l.z > cam.z + 49 || L.z < cam.z - 49)
     return;
-  int rows = max(2, int(length * 3));
+  int rows = max(2, int(length * 4));
   Point strip[97];
   bool was = captureCover;
   captureCover = false;

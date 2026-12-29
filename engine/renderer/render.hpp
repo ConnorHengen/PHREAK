@@ -131,7 +131,7 @@ void renderScene() {
   }
   if (g.weapon >= 3) {
     p.y -= zoom * (g.weapon == 5 ? .067f : .036f);
-    fieldGun(g.weapon, p, Z, Y, kick, alpine::reloadPose());
+    fieldGun(g.weapon, p, Z, Y, kick, alpine::reloadPose(), true);
     viewmodel = false;
     return;
   }

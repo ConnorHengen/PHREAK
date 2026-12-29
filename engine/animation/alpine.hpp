@@ -117,13 +117,13 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
     if (hair && head == 10)
       continue;
     bool knit = hair && head >= 2 && head <= 6;
-    if (knit && min({part[k].p.y, part[k + 1].p.y, part[k + 2].p.y}) >= 1.693f)
+    if (knit && min({part[k].p.y, part[k + 1].p.y, part[k + 2].p.y}) >= 1.681f)
       continue;
     Point p[3];
     for (int j = 0; j < 3; j++) {
       auto v = part[k + j];
       if (knit)
-        v.p.y = min(v.p.y, 1.693f);
+        v.p.y = min(v.p.y, 1.681f);
       p[j] = {rig[v.joint].point(v.p), v.u * 4, v.v * 4};
       if (actor)
         id = 100 + actorIndex * 32 + v.joint;

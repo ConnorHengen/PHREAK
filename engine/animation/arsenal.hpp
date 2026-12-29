@@ -1,6 +1,9 @@
 // Same local grip frame in both cameras, racks, floor drops and thumbnails.
 void fieldGun(int model, V origin, V forward, V up, float cycle = 0,
-              float reload = 0) {
+              float reload = 0, bool held = false) {
+  float recovery = held ? clamp(cool / guns[model].cycle, 0.f, 1.f) : 0.f;
+  float turn = 1 - recovery;
+  float rotor = turn * turn * (3 - 2 * turn);
   V right = up.cross(forward).unit();
   auto pt = [&](float z, float y = 0, float x = 0) {
     return origin + forward * z + up * y + right * x;
@@ -25,7 +28,7 @@ void fieldGun(int model, V origin, V forward, V up, float cycle = 0,
   if (model == 3) { // break-action service revolver
     tube(.055, .165, .071, 43);
     for (int i = 0; i < 6; i++) {
-      float a = i * pi / 3 + cycle;
+      float a = i * pi / 3 + rotor * pi / 3;
       tube(.05, .171, .014, 9, sin(a) * .065, cos(a) * .065);
     }
     tube(.14, .421, .031, 42, .025);
@@ -55,20 +58,22 @@ void fieldGun(int model, V origin, V forward, V up, float cycle = 0,
       for (float a : {-.115f, .185f})
         tube(a, a + .092, .051, 42, .106);
       tube(-.117, -.116, .041, 14, .106, 0, 1.8);
-      pipe(pt(.04, .03, .04), pt(.04 - cycle * .06, .07, .105), .018, 9);
+      pipe(pt(.04, .03, .04), pt(.04 - sin(turn * pi) * .088, .07, .105), .018,
+           9);
     } else if (model == 6) { // twin capacitor rails
       tube(.05, .52, .068, 39);
       for (int s : {-1, 1}) {
         tube(.12, .667, .038, 42, .02, .075 * s);
-        tube(.16, .68, .015, 94, .055, .075 * s, 2);
+        tube(.16, .68, .015, 224, .055, .075 * s, 2);
       }
       for (int i = 0; i < 6; i++)
-        tube(.21 + .048 * i, .235 + .048 * i, .075, 94, 0, 0, 2 - cycle);
+        tube(.21 + .048 * i, .235 + .048 * i, .075, 224, 0, 0,
+             .35f + 1.5f * turn);
       tube(.03, .22, .045, 6, -.093 - reload * .1);
     } else { // rotary flechette cluster
       tube(.05, .25, .102, 9);
       for (int i = 0; i < 5; i++) {
-        float a = 2 * pi * i / 5 + cycle;
+        float a = 2 * pi * i / 5 + rotor * 2 * pi / 5;
         tube(.22, .61, .027, 42, .063 * sin(a), .063 * cos(a));
       }
       tube(.46, .52, .098, 43);
@@ -77,12 +82,12 @@ void fieldGun(int model, V origin, V forward, V up, float cycle = 0,
       block(.02, .14, .09, .019, .05, 6);
     }
   }
-  if (cycle > .1f) {
+  if (cycle > .1f && held && flash > 0) {
     float len = model == 3   ? .42f
                 : model == 5 ? .91f
                 : model == 6 ? .68f
                              : .63f;
-    pipe(pt(len), pt(len + .20f * cycle), .028f, model == 6 ? 94 : 63, 3);
+    pipe(pt(len), pt(len + .20f * cycle), .028f, model == 6 ? 224 : 63, 3);
   }
 }
 void bakeGuns() {

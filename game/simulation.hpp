@@ -1,4 +1,5 @@
 void update(float dt) {
+  boomReach = min(1.f, boomReach + 4.8f * dt);
   hall::move(dt);
   alpine::tick(dt);
   for (int i = 0; i < 6; i++)

@@ -27,7 +27,8 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
              (hero ? gaitAxis : f) * swing;
     if (hero) {
       foot = foot - gaitAxis * (swing * (1 - alpine::gait));
-      lift *= alpine::gait * (.67f + gaitLength);
+      lift *= alpine::gait *
+              (.67f + gaitLength + max(0.f, gaitLength - .29f) * 1.6f);
     }
     float floorY = ground(foot);
     foot.y = e.p.y + (.10f + .15f * lift) * scale +

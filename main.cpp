@@ -50,7 +50,7 @@ struct V {
   }
 };
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
-float yaw, pitch, clockTime, bob, kick, hurt, reloadTime, flash, stridePose;
+float cool, yaw, pitch, clockTime, bob, kick, hurt, reloadTime, flash, stridePose;
 unsigned char *glyphs;
 U fabric[65536];
 U utility[256 * 256];
@@ -359,7 +359,7 @@ bool dischargeRequested = false;
 bool session = false;
 #include "audio.hpp"
 string savePath, notice;
-float noticeTime, cool;
+float noticeTime;
 bool running = true;
 int screen, selection;
 void announce(string s) {
