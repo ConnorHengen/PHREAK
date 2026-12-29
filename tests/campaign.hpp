@@ -216,6 +216,15 @@ int campaignTest() {
   overlay();
   record("dock.png");
   {
+    auto saved = g;
+    g.p = {0, 0, -20};
+    g.angle = 0;
+    g.look = .54f;
+    scene();
+    record("hoist.png");
+    g = saved;
+  }
+  {
     auto old = g;
     for (auto &e : encounters) {
       g = State{};
@@ -881,6 +890,39 @@ int campaignTest() {
       g.look = .13f;
       scene();
       record("mall.png");
+      for (bool collapsed : {false, true}) {
+        g.ruptured = collapsed;
+        for (float x : {-3.f, 6.f}) {
+          g.p = {x, 18, 91.25};
+          auto pace = [](V step, int count) {
+            for (int j = 0; j < count; ++j) {
+              walkAxis(step);
+              g.p.y = ground(g.p);
+            }
+          };
+          pace(Z * .05f, 205);
+          if (abs(g.p.z - 101.5f) > .04f || abs(g.p.y - 21.24f) > .01f)
+            return 292;
+          pace(X * (x < 0 ? .05f : -.05f), 180);
+          if (abs(g.p.x - (x < 0 ? 6 : -3)) > .04f)
+            return 293;
+          pace(Z * (-.05f), 205);
+          if (abs(g.p.z - 91.25f) > .04f || abs(g.p.y - 18) > .01f)
+            return 294;
+        }
+      }
+      g = saved;
+      g.p = {0, 21.24f, 102.88f};
+      g.angle = 0;
+      g.look = -.43f;
+      scene();
+      record("promenade.png");
+      g.p = {0, 18, 87.8f};
+      g.look = .16;
+      scene();
+      record("stairways.png");
+      g = saved;
+      g.angle = 0;
       g.p = {-1, 14, 74.6f};
       g.look = -.06f;
       g.locals[2].facing = pi;
@@ -946,6 +988,19 @@ int campaignTest() {
       g.p = {-6, 18, 87.6f};
       scene();
       record("cinema.png");
+      for (float z : {77.5f, 88.5f}) {
+        g.p = {-22, 18, z};
+        g.angle = -pi * .5f;
+        g.look = .08;
+        scene();
+        record(z < 83 ? "theatre-a.png" : "theatre-b.png");
+        for (int step = 0; step < 240; step++) {
+          walkAxis(X * (-.05f));
+          g.p.y = ground(g.p);
+        }
+        if (g.p.x > -33.95f)
+          return 295;
+      }
       g.p = {-9.1f, 14, 71.9f};
       g.look = .24f;
       g.angle = -.19f;

@@ -104,6 +104,12 @@ Start with a pistol and recover the SMG and shotgun from fallen guards. Use 1 th
 
 Hold Left Shift or click and hold the left stick to run while firing. Terminal sequences accept all four arrow keys or D-pad directions. In shoulder view, a target visible over cover can still be protected by a wall between the character and the target.
 
+### High Street overlook
+
+Ride the ascending escalator and face the broadcast screen. Each cyan lintel beside the screen marks a stair to the third floor. Both flights lead to the same curved observation deck. Look down at the steam main from the glass rail. After the collapse, the stairs remain open and the route around the debris still runs through the side wings.
+
+The test build captures the approaches in `stairways.png` and `promenade.png`. It walks both directions of the loop before and after the collapse, then checks the centre aisle in each auditorium. The loading crane and surgical lights are environmental animation and scenery. They have no player controls.
+
 ### Upper galleries
 
 Look for the following side entrances while travelling forward. Take the stairs, climb the ladder or call the platform from either landing. Check the upper gallery for the weapon pickup.

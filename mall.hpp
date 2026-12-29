@@ -28,6 +28,9 @@ float fountainTop(V p) {
 }
 bool mallBlocked(V p) {
   float x = abs(p.x);
+  if (p.y >= 17.78f && p.z >= 93.52f && p.z <= 95.2f &&
+      (abs(p.x - 6) < 1.13f || abs(p.x + 3) < 1.13f))
+    return false;
   if (ticketCounter(p) || p.y < terraceTop(p) - .01f)
     return true;
   if (p.y > 17.5f && p.x < -12.18f && abs(p.z - 81.65f) < .65f)
@@ -82,12 +85,18 @@ void fountain(V o) {
 void mall() {
   if (g.level != 5 || cam.z < 45 || cam.z > 132)
     return;
+  structure::promenade();
   wing();
   highCrossing();
   boxOffice();
   // Clerestory, suspended brass lights and tile-faced piers.
   for (float z : {72.f, 80.f, 88.f, 96.f, 104.f, 112.f}) {
-    box({-14, 22.54f, z}, {28, .45f, .25f}, 196, 1, 2);
+    // Keep the old light rails out of the upper stair and eye line.
+    if (z < 95)
+      box({-14, 22.54f, z}, {28, .45f, .25f}, 196, 1, 2);
+    else
+      for (float side : {-1.f, 1.f})
+        hall::girder({side * 14, 22.75, z}, {side * 9.6f, 22.75, z}, .15, 196);
     for (float side : {-1.f, 1.f}) {
       V top{side * 9.8f, 22.5f, z};
       pipe(top, top - Y * 1.25f, .034f, 4);
@@ -97,7 +106,7 @@ void mall() {
     }
   }
   for (float x : {-6.f, 0.f, 6.f})
-    box({x, 22.7, 71}, {.16, .26, 44}, 196, 1, 2);
+    box({x, 22.7, 71}, {.16, .26, 23}, 196, 1, 2);
   box({-12, 14, 73.3}, {.55, 1, 3.4}, 199, 1.15);
   box({-12.1, 15, 73.25}, {.75, .1, 3.5}, 196);
   for (int s : {-1, 1}) {
@@ -155,12 +164,19 @@ void mall() {
     for (float x = range.first; x < range.second; x += 1.2f)
       pipe({x, 18, 87}, {x, 19, 87}, .03, 4);
   }
-  box({-13.9, 18, 93.9}, {27.8, 5, .15}, 9, 1, 2);
-  quad({-4, 18.66, 93.84}, X * 8, Y * 4,
+  box({-1.75, 18, 93.9}, {6.5, 5, .15}, 126, 1, 2);
+  for (float door : {-3.f, 6.f}) {
+    box({door < 0 ? -13.9f : 7.25f, 18, 93.9},
+        {door < 0 ? 9.65f : 6.65f, 5, .15}, 126, 1, 2);
+    box({door - 1.25f, 21.45, 93.9}, {2.5, 1.55, .15}, 133, 1, 2);
+    hall::girder({door - 1.25f, 21.48, 93.8}, {door + 1.25f, 21.48, 93.8}, .063,
+                 224, 2);
+  }
+  quad({-1.61, 18.96, 93.84}, X * 6.21, Y * 3.3,
        g.relayLive ? 176 + int(clockTime * 6) % 8
                    : 184 + int(clockTime * 3) % 8,
        1.42);
-  quad({5, 18.36, 93.8}, X * 7, Y * 4.3, 167, 1.6);
+  quad({7.34, 18.36, 93.8}, X * 5.3, Y * 4.3, 167, 1.6);
   for (int i = 0; i < 3; ++i) {
     V p{3.1f + i * 1.64f, 14, 91};
     box(p, {1.52, 2.35, .8}, 4);

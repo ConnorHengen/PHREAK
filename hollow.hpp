@@ -98,6 +98,30 @@ void draw() {
   for (int n = 0; n < 4; n++) {
     float z = n * 14, y = n * rise;
     quad({92, y, z}, X * 16, Z * 14, 252, 1, 3);
+    // A frozen cascade closes the roof gap above each climb. Facets follow
+    // the exact wall samples on both shelves so the sky cannot leak through.
+    if (n) {
+      for (float sign : {-1.f, 1.f}) {
+        auto seam = [&](int l) {
+          float w = edge(z) + (l == 1 ? .65f * sin(z) : l == 2 ? -1.f : 0.f);
+          return V{100 + sign * (l == 3 ? 0 : w),
+                   y + (l == 3 ? 9.f : l * 3.f) + .6f * sin(z * 1.7f) * l, z};
+        };
+        for (int l = 0; l < 3; l++)
+          surface(seam(l), seam(l + 1), seam(l + 1) - Y * rise,
+                  seam(l) - Y * rise, 49, 1.35);
+        for (int k = 0; k < 8; ++k) {
+          V base = seam(3) + (seam(2) - seam(3)) * (k * .125f);
+          V tip = base - Y * (rise + .4f + .68f * sin(k * 4.f + n)) - Z * .36;
+          for (int side = 0; side < 5; ++side) {
+            V a = X.yaw(side * 2 * pi / 5) * .42,
+              b = X.yaw((side + 1) * 2 * pi / 5) * .42;
+            tri({base + a, 0, 0}, {base + b, 1, 0}, {tip, .5, 1}, 49,
+                1.16 + .33 * cos(side * 2.f));
+          }
+        }
+      }
+    }
     if (n) {
       quad({92, y - rise, z}, X * 16, Y * rise, 253, 1.2, 2.7);
       for (int k = 0; k < 13; k++) {

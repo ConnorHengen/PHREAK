@@ -3,6 +3,13 @@ bool cinemaEntry(float z) { return z > 89 && z < 91.6f; }
 bool inCinema(V p) {
   return g.level == 5 && p.y > 17.5f && p.x < -12.55f && p.z >= 72 && p.z < 94;
 }
+// Each bank descends toward its screen. Keep both centre aisles level.
+float cinemaGrade(V p) {
+  float d = abs(p.z - (p.z < 83 ? 77.5f : 88.5f));
+  if (p.x >= -22.72f || p.x < -31.57f || d < .91f || d > 4.33f)
+    return 0;
+  return .17f * (5 - clamp(int((-22.72f - p.x) / 1.77f), 0, 4));
+}
 float venueTop(V p) {
   if (inCinema(p)) {
     if (p.x > -16.5f && p.z < 81.4f && p.z > 74.45f)
@@ -11,7 +18,7 @@ float venueTop(V p) {
     for (int row = 0; row < 5; ++row) {
       float dx = p.x + 23.6f + row * 1.77f;
       if (abs(dx) < .6f && side > .86f && side < 4.15f)
-        return dx > -.06f ? 19.28f : 18.59f;
+        return cinemaGrade(p) + (dx > -.06f ? 19.28f : 18.59f);
     }
   }
   if (g.level == 4 && p.x > -21.7f && p.x < -19.62f && p.z > 88.6f &&
@@ -77,6 +84,7 @@ void westCinema() {
       box({-20.81f, 21.2f, z - .17f + j * .34f}, {.06, .64, .16}, 94, 2.1);
     if (cam.x > -14.3f || abs(cam.z - z) > 13)
       continue;
+    structure::auditorium(z);
     quad({-37, 18, z - 5.5f}, X * 16, Z * 11, 128, .56, 2);
     quad({-37, 24, z - 5.5f}, X * 16, Z * 11, 9, .6, 2);
     quad({-37, 18, z - 5.5f}, Z * 11, Y * 6, 9, .72, 2);
@@ -87,9 +95,13 @@ void westCinema() {
     for (float s : {-1.f, 1.f}) {
       for (int i = 0; i < 5; i++) {
         float x = -23.6f - i * 1.77f;
-        box({x, 18.01f, z + s * .89f}, {.63, .035, .053}, 94, 1.36);
+        float lift = cinemaGrade({x, 18, z + s * 1.45f});
+        box({x - .89f, 18, z + (s < 0 ? -4.33f : .91f)}, {1.77, lift, 3.42},
+            128, .91, 1.25);
+        box({x - .84f, 17.96f + lift, z + s * .91f - .03f}, {1.68, .04, .06},
+            224, 1.2);
         for (int j = 0; j < 4; j++) {
-          V seat{x, 18, z + s * (1.45f + j * .76f)};
+          V seat{x, 18 + lift, z + s * (1.45f + j * .76f)};
           box(seat + V{-.31, 0, -.31}, {.62, .46, .62}, 39, .76);
           box(seat + V{-.36, .44, -.32}, {.66, .15, .64}, z < 83 ? 214 : 213,
               1.18);
@@ -128,6 +140,7 @@ bool lineControl() {
 void bottling() {
   if (g.level != 4 || cam.z < 63 || cam.z > 124)
     return;
+  structure::brewery();
   quad({-34, -10, 85}, X * 18, Z * 19, 203, 1.1, 2);
   quad({-34, -2, 85}, X * 18, Z * 19, 7, .72, 3);
   quad({-34, -10, 85}, Z * 19, Y * 8, 122, .9, 3);

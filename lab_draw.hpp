@@ -75,6 +75,14 @@ void lab() {
     return;
   for (int i = 0; i < tankCount(); i++) {
     V p = tankAt(i);
+    // Short feed branches from the pressure line to the tank collars.
+    V header = p + Y * (section(p.z).h - .6f);
+    V outlet = header + X * ((section(p.z).x - p.x) * .77f);
+    pipe(header, outlet, .14, 4);
+    for (float y : {3.78f, 4.04f})
+      pipe(p + Y * y, p + Y * (y + .095f), .43, 127);
+    pipe(header - Y * .25, header + Y * .25, .41, 232);
+    pipe(outlet, outlet + Y * .61, .15, 4);
     for (float h : {0.f, 3.34f}) {
       pipe(p + Y * h, p + Y * (h + .38f), 1.25, 7);
       pipe(p + Y * (h + .14f), p + Y * (h + .24f), 1.28, 6);

@@ -24,6 +24,10 @@ constexpr Span landings[] = {
     {4, -19.4, 86, 2.1, 7, -10, -6.76, 5},
     {4, -22.45, 93, 5.15, 2.4, -6.76, -6.76, 7},
     {4, -19.4, 95.4, 2.1, 7, -6.76, -10, 5},
+    // High Street return stairs to the upper promenade.
+    {5, -4.22, 94, 2.44, 6.6, 18, 21.24, 133},
+    {5, 4.78, 94, 2.44, 6.6, 18, 21.24, 133},
+    {5, -8, 100.6, 16, 1.8, 21.24, 21.24, 196},
     // Nursery: a clean-room gallery with two ends and a transverse crossover.
     {9, 10.8, 110, 2, 6.8, 0, 3.06, 127},
     {9, 10.8, 116.8, 2, 7.3, 3.06, 3.06, 127},
@@ -46,6 +50,9 @@ bool insideCustoms(V p) {
 }
 float raisedFloor(V p) {
   float floor = hall::deck(p);
+  if (g.level == 5 && abs(p.x) <= 8 && p.z >= 102.4f &&
+      p.z <= 102.4f + .92f * cos(p.x * pi / 16))
+    return 21.24f;
   for (auto &s : landings)
     if (s.level == g.level && s.contains(p))
       floor = max(floor, s.at(p));

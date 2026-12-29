@@ -4,6 +4,7 @@ void surface(V a, V b, V c, V d, int mat, float l = 1) {
   tri({a, 0, v}, {c, u, 0}, {d, 0, 0}, mat, l);
 }
 #include "game/atriums.hpp"
+#include "game/structures.hpp"
 #include "architecture.hpp"
 #include "annex.hpp"
 #include "district.hpp"
@@ -45,6 +46,10 @@ void snowBank(V l, V r, V L, V R) {
 }
 void habitat() {
   landmarks();
+  if (g.level == 7)
+    structure::clinic();
+  if (g.level == 3)
+    structure::rescue();
   const auto &m = mission();
   for (int i = 0; i < 9; i++) {
     auto a = m.path[i], b = m.path[i + 1];
@@ -133,14 +138,11 @@ void habitat() {
       quad(edge - Y * 30, X * (2 * width), Y * 30, 50, .63, 3);
     }
     if (a.h) {
-      if (g.level == 5 && (i == 3 || i == 4))
-        quad(l + Y * a.h, r - l, L - l, 197, .87, 12);
-      else
-        surface(l + Y * a.h, r + Y * a.h, R + Y * a.h, L + Y * a.h,
-                g.level == 5 && (i == 3 || i == 4) ? 197 : plan().ceiling,
-                g.level == 5 ? .86f : .67f);
-      pipe(l + Y * a.h, r + Y * a.h, .18f, 4);
-      lamp(54 + i, route(a.z) + V{-1, a.h - .38f, 0}, {2, .18, .35});
+      structure::roof(a, b, i);
+      float tie = a.h + (g.level == 5 && i == 4 ? 2.7f : 0.f);
+      float inset = tie > a.h ? 2.f : 0.f;
+      pipe(l + Y * tie + X * inset, r + Y * tie - X * inset, .18f, 4);
+      lamp(54 + i, route(a.z) + V{-1, tie - .38f, 0}, {2, .18, .35});
     }
     if (bulkhead(i)) {
       float high = max(a.h, m.path[i - 1].h);

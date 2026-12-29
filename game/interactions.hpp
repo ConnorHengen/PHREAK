@@ -41,7 +41,7 @@ float ground(V p) {
     float h = venueTop(p);
     if (h > -50 && p.y >= h - .24f)
       return h;
-    return inCinema(p) ? 18 : -10;
+    return inCinema(p) ? 18+cinemaGrade(p) : -10;
   }
   if (bath(p) || shallows(p))
     return deckHeight(p);

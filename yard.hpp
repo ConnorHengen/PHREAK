@@ -29,6 +29,7 @@ void station(V p, int code, bool active) {
 constexpr V dockRung{4.25f, 0, -12.46f};
 void yard() {
   if (cam.z < 8) {
+    structure::hoist();
     quad({-7, 0, -22}, X * 14, Z * 21, 48, 1, 4);
     quad({-7, 0, -22}, X * 14, Y * 6, 7, 1, 3);
     for (int side : {-1, 1}) {
