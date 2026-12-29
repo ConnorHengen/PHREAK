@@ -1,11 +1,18 @@
 cmake_minimum_required(VERSION 3.20)
 project(PHREAK LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
 include(FetchContent)
 set(SDL_SHARED OFF CACHE BOOL "")
 set(SDL_STATIC ON CACHE BOOL "")
 set(SDL_TEST OFF CACHE BOOL "")
 FetchContent_Declare(SDL2 URL https://www.libsdl.org/release/SDL2-2.32.8.tar.gz URL_HASH SHA256=0ca83e9c9b31e18288c7ec811108e58bac1f1bb5ec6577ad386830eac51c787e)
+# Avoid SDL2 resetting the minimum CMake version for its optional ccache probe.
+# Compiler caching can still be set with CMAKE_C_COMPILER_LAUNCHER.
+set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+set(SDL_CCACHE OFF)
 FetchContent_MakeAvailable(SDL2)
 add_executable(phreak main.cpp libraries.cpp)
 target_link_libraries(phreak PRIVATE SDL2::SDL2-static)

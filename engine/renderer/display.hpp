@@ -17,7 +17,7 @@ void resize(SDL_Window *w) {
 }
 void init(SDL_Renderer *r, SDL_Window *w, string path) {
   renderer = r;
-  config = move(path);
+  config = std::move(path);
   ifstream file(config);
   int index;
   bool shade, dither, v, stats;

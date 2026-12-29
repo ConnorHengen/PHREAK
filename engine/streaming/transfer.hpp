@@ -105,7 +105,7 @@ void transferTick(float dt) {
         return;
       }
       auto next = pendingSector.get();
-      lighting::active = move(next.probes);
+      lighting::active = std::move(next.probes);
       if (g.level == 8 && !g.returning && !g.cave.cleared) {
         g.cave.active = true;
         g.cave.anchor = g.p;

@@ -317,7 +317,7 @@ int campaignTest() {
     auto clipped = traceShoulder({100, 0, {-1, 1.5, -8}, Y});
     if (clipped.target != 0 || abs(clipped.p.z + 12) > .01f)
       return 290;
-    shotFaces = move(keep);
+    shotFaces = std::move(keep);
     auto stable = [&]() {
       return (cam - beforeCam).len() < .001f &&
              (cameraAxis - beforeAim).len() < .001f;
