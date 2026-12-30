@@ -25,3 +25,15 @@ The renderer requests a station inside 300 m, waits for a missing asset inside 1
 The service ladder in each entry hall connects the floor to the suspended walk 11.5 m above it. Face uphill from the entrance. Look left at Talus, right at Cirque, and left at North Array. Use interact and move up. Jump the missing span with a running start, then search the lit console on the far side for a wearable in each category and a ration. The upper objective unlocks the relay controls. Drop from the far side onto the lower floor and interact at the exit desk. Each locker saves its own collection flag.
 
 Tile 5 in the station hull file designates decks that can be walked on and passed beneath. Keep landing coordinates in game/divide.hpp in sync with the Blender export. Cable stays and ladder rungs are decorative around the actual traversal path.
+
+## Exterior operations
+
+Run `blender -b -t 4 --python-exit-code 1 -P art/divide/expedition.py` from the repository root to regenerate Expedition.blend and the icefall, span, refuge and col GLBs. The script uses the mesh and atlas helpers from export.py. The four assets have local origins on the snow surface. The span shares the icefall origin and becomes walkable when deployed. Gameplay locations and hulls are in game/divide.hpp.
+
+| After | First action | Second action |
+|---|---|---|
+| Talus | Deploy the span from the near bank | Retrieve the flight log across the icefall |
+| Cirque | Restore heat inside the shelter | Check on the survivor by the east terminal |
+| North Array | Connect power beside the antenna | Align the dish from the opposite side |
+
+Every action saves progress in ascent flags 9–14. Earlier saves with completed relays will direct the player to any outstanding field operations. The end broadcast requires all six. The antenna and shelter use static props. Interacting with them changes objectives and game state without moving their meshes.

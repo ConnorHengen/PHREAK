@@ -130,6 +130,8 @@ void draw() {
       for (int i = 0; i < 3; i++)
         marker(divide::point(i, 0, 0), 4,
                g.ascent.flags & (1 << i) ? cyan : cream);
+      for(auto p:divide::sites)marker(p,3,steel);
+      marker(divide::destination(),5,cyan);
       marker(divide::beacon, 4, cream);
       marker(g.p, 3, amber);
     }

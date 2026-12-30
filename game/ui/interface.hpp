@@ -360,7 +360,7 @@ void overlay() {
       v.y = 0;
       label(22, 68,
             to_string(int(g.p.y + divide::datum)) + " M   /   " +
-                to_string(int(v.len())) + " M TO RELAY",
+                to_string(int(v.len())) + " M TO TARGET",
             1.44, cyan);
       float bearing = remainder(atan2(v.x, v.z) - g.angle, 2 * pi);
       label(390 + clamp(int(140 * bearing), -300, 300), 69,

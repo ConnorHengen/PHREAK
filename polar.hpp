@@ -105,8 +105,9 @@ V route(float z, float dx = 0) {
 bool flankValid(V);
 namespace ridge {bool on(V);bool indoors(V);}
 namespace range3d {bool active(V);bool inside(V);}
+namespace divide { bool sheltered(V); }
 bool outside(V p) {
-  if(divide::active())return divide::room(p)<0;
+  if(divide::active())return divide::room(p)<0 && !divide::sheltered(p);
   if(range3d::active(p))return !range3d::inside(p);
   if (ridge::on(p)) return !ridge::indoors(p);
   if (g.cave.active)

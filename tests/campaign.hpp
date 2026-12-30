@@ -210,6 +210,31 @@ int campaignTest() {
       if (divide::consoleNear() != i)
         return 616;
       g.ascent.flags |= 9 << i;
+      if (divide::operation() != 2 * i)
+        return 626;
+      shoot(divide::site(i) - Z * 14, 0, .05f,
+            i == 0   ? "icefall.png"
+            : i == 1 ? "glacier-refuge.png"
+                     : "col.png");
+      for (int n = i * 2; n < i * 2 + 2; n++) {
+        g.p = divide::target(n) - Z;
+        if (!divide::reach(n) || !valid(g.p) || abs(ground(g.p) - g.p.y) > .01f)
+          return 627;
+        g.ascent.flags |= divide::bit(n);
+        if (n == 0) {
+          g.p = divide::site(0) - Z * 6;
+          for (int t = 0; t < 240; t++)
+            divide::move(Z * .05f);
+          if (g.p.z < divide::site(0).z + 5.8f ||
+              abs(g.p.y - divide::site(0).y) > .05f)
+            return 628;
+          shoot(divide::site(0) - Z * 10, 0, -.1f, "bridge.png");
+        }
+        if (n == 2 && !divide::sheltered(g.p))
+          return 629;
+      }
+      if (divide::operation() != -1)
+        return 630;
       if (!valid(at(0, 19.6f)) || !valid(at(0, -10.8f)))
         return 617;
     }

@@ -115,9 +115,11 @@ struct StationFace {
 };
 using Building = vector<StationFace>;
 Building readStation(int i) {
-  const char *paths[] = {"assets/divide/intake.glb",
-                         "assets/divide/exchange.glb",
-                         "assets/divide/array.glb"};
+  const char *paths[] = {
+      "assets/divide/intake.glb", "assets/divide/exchange.glb",
+      "assets/divide/array.glb",  "assets/divide/icefall.glb",
+      "assets/divide/refuge.glb", "assets/divide/col.glb",
+      "assets/divide/span.glb"};
   cgltf_options opts{};
   cgltf_data *data = nullptr;
   if (cgltf_parse_file(&opts, paths[i], &data))
@@ -167,7 +169,7 @@ struct Station {
   Building faces;
   future<Building> job;
   void submit(int i) {
-    V base = point(i, 0, 0);
+    V base = i < 3 ? point(i, 0, 0) : site((i - 3) % 3);
     float d = (cam - base).len();
     if (d > 300) {
       faces.clear();
@@ -193,10 +195,24 @@ struct Station {
       tri(p(0), p(1), p(2), f.tile, f.light);
     }
   }
-} stations[3];
+} stations[7];
 void draw() {
   id = 0;
   stream();
+  for (int i = 3; i < 6; i++)
+    stations[i].submit(i);
+  if (g.ascent.flags & bit(0))
+    stations[6].submit(6);
+  if ((cam - site(1)).len() < 80) {
+    Guard guide;
+    guide.p = target(3) + X * 1.4;
+    guard(guide, 0, 2, -pi * .5f);
+  }
+  for (int n = 0; n < 6; n++) {
+    V p = target(n) + Y * 1.9f;
+    if ((p - cam).len() < 65 && operation() == n)
+      quad(p - rightAxis * .23f, rightAxis * .46f, upAxis * .22f, 63, 2.4f);
+  }
   for (int i = 0; i < 3; i++) {
     stations[i].submit(i);
     if ((cam - point(i, 0, 0)).len() > 150)

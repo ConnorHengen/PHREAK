@@ -191,6 +191,15 @@ void tick(float dt) {
 } // namespace ridge
 namespace divide {
 void use() {
+  int n=operation();
+  if(reach(n)){
+    g.ascent.flags|=bit(n);
+    if(n==3){g.hp=min(100,g.hp+25);g.bag[0]++;}
+    saveGame();
+    sound(420+n*48,.32,.5);
+    announce(reports[n]);
+    return;
+  }
   int r=room(g.p);
   if(g.grip.mode){releaseGrip();return;}
   if(ladderNear(r)){
@@ -213,6 +222,7 @@ void use() {
   if (i >= 0) {
     if(!(g.ascent.flags&((64u<<i)|(1u<<i)))){announce(task(i));return;}
     bool fresh = !(g.ascent.flags & (1 << i));
+    if(fresh&&(i!=next()||operation()>=0)){announce(objective());return;}
     g.ascent.flags |= (1 << i) | (8 << i);
     g.cold = 0;
     g.hp = min(100, g.hp + 35);
@@ -225,7 +235,7 @@ void use() {
     saveGame();
     sound(540, .23, .5);
     announce(fresh ? "RELAY ONLINE   /   BYPASS OPEN" : "REFUGE   /   SAVED");
-  } else if (atPeak() && next() == 3) {
+  } else if (atPeak() && next() == 3 && operation()<0) {
     session = false;
     menu(3);
     cinema::pending = 2;

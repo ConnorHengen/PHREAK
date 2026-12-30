@@ -24,6 +24,46 @@ float dem(float x, float z) {
              clamp(529 - (z - summit) / khumbu::metres, 1.f, 1021.f)) -
          datum;
 }
+// Stations unlock the following field operation. Local Z points uphill.
+constexpr V sites[] = {{2160, 0, 842}, {2080, 0, 1360}, {1940, 0, 1830}};
+constexpr V controls[] = {{-3, 0, -7}, {3, 0, 7},  {-6, 0, 2},
+                          {5, 0, -2},  {6, 0, -4}, {-6, 0, 5}};
+constexpr const char *calls[] = {
+    "ICEFALL / EXTEND BRIDGE", "CROSS / RECOVER FLIGHT LOG",
+    "REFUGE / START HEATER",   "CHECK ON THE SURVIVOR",
+    "SOUTH COL / POWER ARRAY", "ALIGN DISH WITH SUMMIT"};
+constexpr const char *reports[] = {"BRIDGE LOCKED / CROSS THE FISSURE",
+                                   "LOG RECOVERED / SIX CREW LEFT BEHIND",
+                                   "SHELTER HEATING / FIND THE GUIDE",
+                                   "GUIDE / THEY JAMMED OUR DISTRESS CHANNEL",
+                                   "BATTERY CONNECTED / ALIGN THE DISH",
+                                   "CHANNEL CLEAR / BROADCAST THE NAMES"};
+V site(int i) {
+  auto p = sites[i];
+  p.y = dem(p.x, p.z);
+  return p;
+}
+constexpr unsigned bit(int n) { return 1u << (9 + n); }
+int operation() {
+  for (int i = 0; i < 3; i++) {
+    if (!(g.ascent.flags & (1u << i)))
+      break;
+    for (int j = 2 * i; j < 2 * i + 2; j++)
+      if (!(g.ascent.flags & bit(j)))
+        return j;
+  }
+  return -1;
+}
+V target(int n) { return site(n / 2) + controls[n]; }
+bool reach(int n) { return n >= 0 && (target(n) - g.p).len() < 1.85f; }
+bool sheltered(V p) {
+  V q = p - site(1);
+  return (g.ascent.flags & bit(2)) && abs(q.x) < 8 && abs(q.z) < 5 && q.y < 4;
+}
+bool onDeck(V p) {
+  return (g.ascent.flags & bit(0)) && abs(p.x - sites[0].x) <= 1.55f &&
+         abs(p.z - sites[0].z) <= 5.5f;
+}
 float pad(int i) { return dem(passes[i].x, passes[i].z); }
 V local(V p, int i) { return p - V{passes[i].x, pad(i), passes[i].z}; }
 V point(int i, float x, float z) {
@@ -69,6 +109,15 @@ float raw(float x, float z) {
   float w = x - 2150 - 66 * sin((z - 830) * .017f);
   h += ice * (.6f * sin(w * .45f) -
               13 * blend((abs(w) - 49) / 18) * blend((96 - abs(w)) / 22));
+  for (int i = 0; i < 3; i++) {
+    float dx = abs(x - sites[i].x), dz = abs(z - sites[i].z);
+    if (dx > 45 || dz > 45)
+      continue;
+    float shelf = site(i).y;
+    if (!i)
+      shelf -= 8 * blend((5 - dz) / 2) * blend((17 - dx) / 5);
+    h += (shelf - h) * blend((43 - max(dx, dz)) / 26);
+  }
   return h;
 }
 // The fine mesh and collision queries share the same two triangles per cell.
@@ -87,6 +136,8 @@ struct Solid {
 vector<Solid> model[3];
 // The suspended decks and the incline occupy the same horizontal coordinates.
 float floorAt(V p) {
+  if (onDeck(p) && p.y >= site(0).y - .38f)
+    return site(0).y;
   float h = terrainAt(p);
   for (int i = 0; i < 3; i++) {
     if (abs(p.x - passes[i].x) > 12 || abs(p.z - passes[i].z) > 20)
@@ -135,6 +186,22 @@ bool build() {
 }
 bool open(const Solid &b) { return b.latch && (g.ascent.flags & b.latch); }
 bool valid(V p) {
+  for (int i = 0; i < 3; i++) {
+    if (abs(p.x - sites[i].x) > 18 || abs(p.z - sites[i].z) > 18)
+      continue;
+    V q = p - site(i);
+    if (i == 1 && q.y < 4.5f &&
+        ((abs(q.x) > 7.6f && abs(q.x) < 8.4f && abs(q.z) < 5.3f) ||
+         (abs(q.z) > 4.6f && abs(q.z) < 5.4f && abs(q.x) > 1.3f &&
+          abs(q.x) < 8.2f)))
+      return false;
+    if (i == 2 && hypot(q.x, q.z) < 2.6f)
+      return false;
+    for (int n = i * 2; n < i * 2 + 2; n++)
+      if (q.y < 1.65f && abs(q.x - controls[n].x) < .78f &&
+          abs(q.z - controls[n].z) < .59f)
+        return false;
+  }
   if (p.y + .34f < floorAt(p))
     return false;
   for (int i = 0; i < 3; i++) {
@@ -156,6 +223,9 @@ int next() {
   return 3;
 }
 V destination() {
+  int n = operation();
+  if (n >= 0)
+    return target(n);
   int i = next();
   return i == 3 ? beacon : point(i, 0, -22);
 }
@@ -166,7 +236,7 @@ void move(V d) {
     return;
   float floor = floorAt(g.p);
   bool feet = abs(g.p.y - floor) < .09f && g.vy <= 0;
-  V grad = gradient(g.p + d.unit() * .13f);
+  V grad = onDeck(g.p) ? V{} : gradient(g.p + d.unit() * .13f);
   float grade = grad.len();
   if (feet && grade >= 1 && grade <= 11.431f) {
     float along = grad.dot(d);
@@ -184,7 +254,7 @@ void move(V d) {
     g.p = q;
 }
 void pose(float dt) {
-  V grad = gradient(g.p);
+  V grad = onDeck(g.p) ? V{} : gradient(g.p);
   float grade = grad.len();
   float k = grade >= .999f && grade < 11.432f && abs(g.vy) < .02f
                 ? clamp(.42f + atan(grade) * .38f, 0.f, 1.f)
@@ -225,6 +295,9 @@ const char *task(int i) {
   return jobs[i];
 }
 string objective() {
+  int n = operation();
+  if (n >= 0)
+    return calls[n];
   int i = next();
   if (i < 3 && room(g.p) == i && !(g.ascent.flags & (64u << i)))
     return task(i);
@@ -248,6 +321,9 @@ bool ladderNear(int i) {
 bool cacheNear(int i) { return i >= 0 && (g.p - cache(i)).len() < 1.7f; }
 bool atPeak() { return hypot(g.p.x - summit, g.p.z - summit) < 3; }
 string promptText() {
+  int n = operation();
+  if (reach(n))
+    return string("E / ") + calls[n];
   int r = room(g.p);
   if (g.grip.mode)
     return "MOVE TO CLIMB   /   E RELEASE";
@@ -265,7 +341,8 @@ string promptText() {
     return (g.ascent.flags & (1 << i)) ? "E   /   REST AND SAVE"
                                        : "E   /   RESTORE RELAY";
   if (atPeak())
-    return next() == 3 ? "E   /   BROADCAST" : "RELAYS OFFLINE";
+    return next() == 3 && operation() < 0 ? "E   /   BROADCAST"
+                                          : "RELAYS OFFLINE";
   if (nearbyGun() >= 0)
     return "E   /   TAKE WEAPON";
   if (room(g.p) >= 0) {
