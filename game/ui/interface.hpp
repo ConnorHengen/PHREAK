@@ -124,7 +124,7 @@ void activate() {
     kick = cool = reloadTime = flash = hurt = 0;
     resume();
     saveGame();
-    announce("TALUS INTAKE   /   RESTORE THE LINE");
+    announce("SOUTH ANCHORAGE / DISTRESS CALL");
   } else if (s == "OPTIONS")
     menu(1);
   else if (s == "QUIT")

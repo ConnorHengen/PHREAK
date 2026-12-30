@@ -117,14 +117,14 @@ void draw() {
     if (!page) {
       for (int y = 0; y < 124; y++)
         for (int x = 0; x < 176; x++) {
-          float h = divide::raw(816 + x * 14, 2160 - y * 14);
+          float h = divide::raw(816 + x * 14, 2160 - y * 16);
           int light = clamp(int((h + 200) * .066f), 0, 144);
           rect(360 + 2 * x, 97 + 2 * y, 2, 2,
                int(h / 25) % 4 ? rgb(18 + light, 36 + light, 82 + light)
                                : steel);
         }
       auto marker = [](V p, int r, U c) {
-        rect(360 + int((p.x - 816) / 7) - r, 97 + int((2160 - p.z) / 7) - r,
+        rect(360 + int((p.x - 816) / 7) - r, 97 + int((2160 - p.z) / 8) - r,
              2 * r, 2 * r, c);
       };
       for (int i = 0; i < 3; i++)
@@ -133,6 +133,7 @@ void draw() {
       for(int i=0;i<3;i++)marker(divide::camps[i],3,g.ascent.flags&divide::rescued(i)?cyan:0xffff4747);
       label(70,289,"SOS / "+to_string(divide::survivors())+" OF 6 LOCATED",1.25,cream);
       for(auto p:divide::sites)marker(p,3,steel);
+      marker(divide::village(),3,steel);
       marker(divide::destination(),5,cyan);
       marker(divide::beacon, 4, cream);
       marker(g.p, 3, amber);

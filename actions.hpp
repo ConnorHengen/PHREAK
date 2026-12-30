@@ -191,6 +191,18 @@ void tick(float dt) {
 } // namespace ridge
 namespace divide {
 void use() {
+  if(riding())return;
+  if(!g.grip.mode&&rescueLadder()){mountLadder({rescueFoot(),rescueTop()});return;}
+  if(openingUse()){
+    auto e=errand();
+    g.ascent.flags|=e->flag;
+    if(e->flag==radio){g.bag[0]+=2;g.outfit.owned[0]|=1u<<6;}
+    sound(420,.22,.48);saveGame();announce(e->message);return;
+  }
+  if((g.ascent.flags&motor)&&nearDock()){
+    detachCover();board();sound(82,.6,.45);return;
+  }
+  if(introduction()&&room(g.p)>=0){announce(objective());return;}
   int party=partyNear();
   if(party>=0){
     g.ascent.flags|=rescued(party);

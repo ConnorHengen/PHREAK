@@ -77,7 +77,11 @@ int operation() {
 }
 V target(int n) { return site(n / 2) + controls[n]; }
 bool reach(int n) { return n >= 0 && (target(n) - g.p).len() < 1.85f; }
+#include "anchorage.hpp"
 bool sheltered(V p) {
+  V l = p - village();
+  if ((abs(l.x + 16) < 6 && abs(l.z - 5) < 8 && l.y < 5) || riding())
+    return true;
   V q = p - site(1);
   return (g.ascent.flags & bit(2)) && abs(q.x) < 8 && abs(q.z) < 5 && q.y < 4;
 }
@@ -185,15 +189,20 @@ struct Block {
   int tile;
 };
 vector<Block> summitBlocks, stores[3];
-float coverTop(V p){
-  float top=-1e6f;
-  auto scan=[&](V origin,const vector<Block>&blocks){
-    V q=p-origin;
-    for(auto &b:blocks)if(abs(q.x-b.x)<b.w*.5f+.22f && abs(q.z-b.z)<b.d*.5f+.22f)
-      top=max(top,origin.y+b.h);
+float coverTop(V p) {
+  float top = -1e6f;
+  auto scan = [&](V origin, const vector<Block> &blocks) {
+    V q = p - origin;
+    for (auto &b : blocks)
+      if (abs(q.x - b.x) < b.w * .5f + .22f &&
+          abs(q.z - b.z) < b.d * .5f + .22f)
+        top = max(top, origin.y + b.h);
   };
-  if(abs(p.z-summit)<25)scan(crown(),summitBlocks);
-  for(int i:{0,2})if(abs(p.z-sites[i].z)<21)scan(site(i),stores[i]);
+  if (abs(p.z - summit) < 25)
+    scan(crown(), summitBlocks);
+  for (int i : {0, 2})
+    if (abs(p.z - sites[i].z) < 21)
+      scan(site(i), stores[i]);
   return top;
 }
 bool upperDeck(V q) { return q.y >= 5.7f && abs(q.x) <= 6 && abs(q.z) <= 6; }
@@ -235,7 +244,7 @@ float raw(float x, float z) {
   }
   if (r < 58)
     h += (crown().y - h) * blend((58 - r) / 32);
-  return h;
+  return anchorageHeight(x, z, h);
 }
 // The fine mesh and collision queries share the same two triangles per cell.
 float terrainAt(V p) {
@@ -253,6 +262,8 @@ struct Solid {
 vector<Solid> model[3];
 // The suspended decks and the incline occupy the same horizontal coordinates.
 float floorAt(V p) {
+  if (p.z < 320 && rescueDeck(p))
+    return village().y + 4;
   if (abs(p.z - summit) < 7 && upperDeck(p - crown()))
     return crown().y + 6;
   if (onDeck(p) && p.y >= site(0).y - .38f)
@@ -292,16 +303,28 @@ float farHeight(float x, float z) {
   };
   return row(j) + (v - j) * (row(j + 1) - row(j));
 }
+vector<Block> villageHulls;
 bool build() {
+  ifstream campPlan("assets/divide/anchorage.txt");
+  villageHulls.clear();
+  Block hut{};
+  while (campPlan >> hut.x >> hut.z >> hut.w >> hut.d >> hut.h >> hut.tile)
+    villageHulls.push_back(hut);
+  if (!campPlan.eof() || villageHulls.empty())
+    return false;
   ifstream cover("assets/divide/cover.txt");
-  for(auto &list:stores)list.clear();
+  for (auto &list : stores)
+    list.clear();
   int area;
   Block cargo{};
-  while(cover>>area){
-    if((area!=0&&area!=2)||!(cover>>cargo.x>>cargo.z>>cargo.w>>cargo.d>>cargo.h>>cargo.tile))return false;
+  while (cover >> area) {
+    if ((area != 0 && area != 2) || !(cover >> cargo.x >> cargo.z >> cargo.w >>
+                                      cargo.d >> cargo.h >> cargo.tile))
+      return false;
     stores[area].push_back(cargo);
   }
-  if(!cover.eof()||stores[0].empty()||stores[2].empty())return false;
+  if (!cover.eof() || stores[0].empty() || stores[2].empty())
+    return false;
   ifstream plan("assets/divide/crown.txt");
   Block part{};
   summitBlocks.clear();
@@ -336,7 +359,21 @@ bool build() {
 }
 bool open(const Solid &b) { return b.latch && (g.ascent.flags & b.latch); }
 bool valid(V p) {
-  if(p.y<coverTop(p)-.02f)return false;
+  if (p.z < 354) {
+    V q = p - village();
+    if (!(g.ascent.flags & winch) && q.y > 3.7f && q.y < 6.6f &&
+        abs(q.x - 13.2f) < .37f && q.z > -3.22f && q.z < 9.22f)
+      return false;
+    if (q.y > 2 && q.y < 3.72f && q.x >= 10 && q.x <= 21 && q.z >= -3 &&
+        q.z <= 9)
+      return false;
+    for (auto b : villageHulls)
+      if (q.y < b.h && abs(q.x - b.x) < b.w * .5f + .22f &&
+          abs(q.z - b.z) < b.d * .5f + .22f)
+        return false;
+  }
+  if (p.y < coverTop(p) - .02f)
+    return false;
   if (abs(p.z - summit) < 25 && abs(p.x - summit) < 25) {
     V q = p - crown();
     if (abs(q.x) < 6.22f && abs(q.z) < 6.22f && q.y < 5.7f && q.y > 3.9f)
@@ -396,6 +433,8 @@ int next() {
   return 3;
 }
 V destination() {
+  if (introduction())
+    return openingGoal();
   for (int i = 0; i < 3; i++)
     if (!(g.ascent.flags & rescued(i)) && (g.p - camp(i)).len() < 55)
       return camp(i);
@@ -458,8 +497,8 @@ V hold(V foot, float height) {
 } // namespace divide
 namespace divide {
 void start() {
-  g.ascent.flags = 1u << 20;
-  g.p = point(0, 0, -27);
+  g.ascent.flags = (1u << 20) | anchorage;
+  g.p = village() - Z * 23;
   g.p.y = floorAt(g.p);
   slopePose = 0;
   for (int k = 0; k < 4; k++) {
@@ -475,6 +514,14 @@ const char *task(int i) {
   return jobs[i];
 }
 string objective() {
+  if (riding())
+    return g.ascent.flags & returning ? "RETURN TO SOUTH ANCHORAGE"
+                                      : "CROSS THE RAVINE";
+  if (auto e = errand())
+    return e->flag == winch && !rescueDeck(g.p) ? "EAST GANTRY / CLIMB LADDER"
+                                                : e->label;
+  if (introduction())
+    return "BOARD THE TALUS CARRIER";
   for (int i = 0; i < 3; i++)
     if (!(g.ascent.flags & rescued(i)) && (g.p - camp(i)).len() < 55)
       return "SOS / FIND THE RED BEACON";
@@ -506,6 +553,14 @@ bool ladderNear(int i) {
 bool cacheNear(int i) { return i >= 0 && (g.p - cache(i)).len() < 1.7f; }
 bool atPeak() { return (g.p - crown() - Y * 6).len() < 2.7f; }
 string promptText() {
+  if (riding())
+    return "";
+  if (!g.grip.mode && rescueLadder())
+    return "E / CLIMB GANTRY";
+  if (openingUse())
+    return string("E / ") + errand()->label;
+  if ((g.ascent.flags & motor) && nearDock())
+    return "E / RIDE CARRIER";
   if (finalReady() && !g.grip.mode) {
     if (nearCut())
       return "E / ISOLATE JAMMER";

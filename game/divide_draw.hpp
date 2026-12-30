@@ -129,11 +129,13 @@ struct StationFace {
 using Building = vector<StationFace>;
 Building readStation(int i) {
   const char *paths[] = {
-      "assets/divide/intake.glb", "assets/divide/exchange.glb",
-      "assets/divide/array.glb",  "assets/divide/icefall.glb",
-      "assets/divide/refuge.glb", "assets/divide/col.glb",
-      "assets/divide/span.glb",   "assets/divide/bivouac.glb",
-      "assets/divide/crown.glb"};
+      "assets/divide/intake.glb",  "assets/divide/exchange.glb",
+      "assets/divide/array.glb",   "assets/divide/icefall.glb",
+      "assets/divide/refuge.glb",  "assets/divide/col.glb",
+      "assets/divide/span.glb",    "assets/divide/bivouac.glb",
+      "assets/divide/crown.glb",   "assets/divide/anchorage.glb",
+      "assets/divide/carrier.glb", "assets/divide/terminal.glb",
+      "assets/divide/shutter.glb"};
   cgltf_options opts{};
   cgltf_data *data = nullptr;
   if (cgltf_parse_file(&opts, paths[i], &data))
@@ -183,10 +185,14 @@ struct Station {
   Building faces;
   future<Building> job;
   void submit(int i) {
-    V base = i == 10  ? crown()
-             : i >= 7 ? camp(i - 7)
-             : i < 3  ? point(i, 0, 0)
-                      : site((i - 3) % 3);
+    V base = i == 11   ? village()
+             : i == 12 ? cable(g.ascent.car[0])
+             : i == 14 ? village() + Y * ((g.ascent.flags & winch) ? 2.7f : 0.f)
+             : i == 13 ? dock(true)
+             : i == 10 ? crown()
+             : i >= 7  ? camp(i - 7)
+             : i < 3   ? point(i, 0, 0)
+                       : site((i - 3) % 3);
     float d = (cam - base).len();
     if (d > 300) {
       faces.clear();
@@ -194,14 +200,14 @@ struct Station {
     }
     if (faces.empty()) {
       if (!job.valid())
-        job = async(launch::async, readStation, i == 10 ? 8 : min(i, 7));
+        job = async(launch::async, readStation, i >= 10 ? i - 2 : min(i, 7));
       if (d > 150 && job.wait_for(chrono::seconds(0)) != future_status::ready)
         return;
       faces = job.get();
       if (faces.empty())
         throw runtime_error("Invalid station GLB " + to_string(i));
     }
-    if (d > 150 || !fabrication::visible(base + Y * 14, 40))
+    if (d > 150 || !fabrication::visible(base + Y * 14, i == 11 ? 65 : 40))
       return;
     for (auto &f : faces) {
       auto p = [&](int n) {
@@ -212,10 +218,26 @@ struct Station {
       tri(p(0), p(1), p(2), f.tile, f.light);
     }
   }
-} stations[11];
+} stations[15];
 void draw() {
   id = 0;
   stream();
+  if (cam.z < 700) {
+    for (int i = 11; i < 15; i++)
+      stations[i].submit(i);
+    if ((cam - village()).len() < 90) {
+      Guard operatorNPC;
+      operatorNPC.p = village() + opening[2].offset;
+      guard(operatorNPC, 0, 2, 2.9f);
+    }
+    if (abs(cam.z - 436) < 200)
+      for (float x : {-1.2f, 1.2f})
+        for (int j = 0; j < 32; j++) {
+          V offset{x, 4.5, 0};
+          pipe(cable(j / 32.f) + offset, cable((j + 1) / 32.f) + offset, .048,
+               4);
+        }
+  }
   for (int i = 0; i < 3; i++) {
     stations[i + 7].submit(i + 7);
     if ((g.ascent.flags & rescued(i)) || (cam - camp(i)).len() > 100)

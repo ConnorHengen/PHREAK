@@ -1,0 +1,98 @@
+// Included inside divide. The prologue is opt-in for new saves only.
+constexpr unsigned anchorage = 1u << 22, battery = 1u << 23, winch = 1u << 24,
+                   radio = 1u << 25, motor = 1u << 26, aboard = 1u << 27,
+                   returning = 1u << 28, arrived = 1u << 29;
+V village() { return {2016, dem(2016, 300), 300}; }
+V dock(bool high) {
+  return high ? V{2016, dem(2016, 576), 528} : village() + Z * 44;
+}
+V cable(float t) {
+  return dock(false) * (1 - t) + dock(true) * t - Y * (18 * t * (1 - t));
+}
+bool introduction() {
+  return (g.ascent.flags & anchorage) && !(g.ascent.flags & arrived);
+}
+bool riding() { return (g.ascent.flags & aboard) != 0; }
+V rescueFoot() { return village() + V{14, 0, -3.6f}; }
+V rescueTop() { return village() + V{14, 4, -2.4f}; }
+bool rescueDeck(V p) {
+  V q = p - village();
+  return q.y >= 3.72f && q.x >= 10 && q.x <= 21 && q.z >= -3 && q.z <= 9;
+}
+bool rescueLadder() {
+  return min((g.p - rescueFoot()).len(), (g.p - rescueTop()).len()) < 1.1f;
+}
+struct Errand {
+  unsigned flag;
+  V offset;
+  const char *label, *message;
+};
+constexpr Errand opening[] = {
+    {battery,
+     {-17, 0, 9},
+     "CLINIC / FIND THE SPARE CELL",
+     "CELL CHARGED / THE WINCH IS ON THE EAST GANTRY"},
+    {winch,
+     {18, 4, 6},
+     "GANTRY / RELEASE THE WINCH",
+     "BRAKE RELEASED / CHECK ON THE OPERATOR"},
+    {radio,
+     {11.5f, 4, 6},
+     "REACH THE STRANDED OPERATOR",
+     "SIX STILL UP THERE. TAKE MY RADIO. CALL THEM IN."},
+    {motor,
+     {-6, 0, 39},
+     "DEPOT / START THE DRIVE",
+     "DRIVE ONLINE / BOARD THE CARRIER"}};
+const Errand *errand() {
+  if (introduction())
+    for (auto &e : opening)
+      if (!(g.ascent.flags & e.flag))
+        return &e;
+  return nullptr;
+}
+V openingGoal() {
+  auto e = errand();
+  if (e && e->flag == winch && !rescueDeck(g.p))
+    return rescueFoot();
+  return e ? village() + e->offset : dock(riding());
+}
+bool nearDock() { return (g.p - dock(g.ascent.car[0] > .5f)).len() < 1.62f; }
+bool openingUse() {
+  auto e = errand();
+  return e && (g.p - village() - e->offset).len() < 1.95f;
+}
+void board() {
+  if (g.ascent.car[0] > .5f)
+    g.ascent.flags |= returning;
+  else
+    g.ascent.flags &= ~returning;
+  g.ascent.flags |= aboard;
+  g.p = cable(g.ascent.car[0]);
+  g.vy = 0;
+}
+bool advanceCar(float dt) {
+  float &t = g.ascent.car[0];
+  bool back = g.ascent.flags & returning;
+  t = clamp(t + (back ? -1.f : 1.f) * dt / 23.f, 0.f, 1.f);
+  g.p = cable(t);
+  g.vy = 0;
+  if (t != (back ? 0.f : 1.f))
+    return false;
+  g.ascent.flags &= ~(aboard | returning);
+  g.ascent.flags |= arrived;
+  g.p = g.p + Z * (back ? -2.2f : 2.2f);
+  return true;
+}
+float anchorageHeight(float x, float z, float h) {
+  if (z < 220 || z > 552 || abs(x - 2016) > 95)
+    return h;
+  float dx = abs(x - 2016);
+  if (z <= 344)
+    return h +
+           (village().y - h) * blend((72 - max(dx, abs(z - 300) - 16)) / 38);
+  float t = clamp((z - 344) / 184, 0.f, 1.f);
+  float bed = (z >= 524 ? dock(true).y : z <= 348 ? village().y : cable(t).y) - (43 + 7 * sin(.09f * z)) * blend((z - 352) / 37) *
+                               blend((519 - z) / 46);
+  return h + (bed - h) * blend((72 - dx) / 38) * blend((552 - z) / 18);
+}

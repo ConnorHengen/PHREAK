@@ -136,6 +136,38 @@ int campaignTest() {
       record(name);
     };
     shoot(g.p, 0, .22, "divide-start.png");
+    if(!divide::introduction()||!valid(g.p))return 650;
+    shoot(divide::village()+V{-16,0,-7},0,.1f,"anchorage-clinic.png");
+    V shutter=divide::village()+V{13.2f,4,4};
+    if(valid(shutter))return 657;
+    for(auto &e:divide::opening){
+      if(e.flag==divide::winch){
+        g.p=divide::rescueFoot();
+        divide::use();
+        for(int i=0;i<160&&g.grip.mode;i++)gripTick(1,1.f/60);
+        if(!divide::rescueDeck(g.p)||!valid(g.p))return 651;
+        shoot(g.p,0,0,"rescue-gantry.png");
+      }
+      g.p=divide::village()+e.offset-Z;
+      if(!valid(g.p)||!divide::openingUse())return 652;
+      divide::use();
+      if(!(g.ascent.flags&e.flag))return 653;
+      if(e.flag==divide::winch&&!valid(shutter))return 658;
+    }
+    for(int trip=0;trip<3;trip++){
+      g.p=divide::dock(trip==1);
+      divide::use();
+      if(!divide::riding())return 654;
+      for(int j=0;j<240&&divide::riding();j++){
+        divide::advanceCar(.1f);
+        if(trip==0&&j==115){
+          saveGame();g=State{};restore();
+          if(!divide::riding())return 655;
+          scene();record("skycar.png");
+        }
+      }
+      if(divide::riding()||divide::introduction()||!valid(g.p)||abs(ground(g.p)-g.p.y)>.1){fprintf(stderr,"Dock %d elevation %f ground %f valid %d\n",trip,g.p.y,ground(g.p),valid(g.p));return 656;}
+    }
     shoot(divide::point(1, 0, -31), 0, .18, "divide-vault.png");
     shoot(divide::point(0, -6, -5), .68, .16, "divide-intake.png");
     shoot(divide::point(2, -1, 4), -.48, .27, "divide-array.png");

@@ -213,7 +213,19 @@ void update(float dt) {
     dir = dir.unit();
   bool sprint =
       k[SDL_SCANCODE_LSHIFT] || pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK);
-  if (g.ascent.riding) {
+  if(divide::active()&&divide::riding()){
+    jumpBuffer=0;
+    float before = g.ascent.car[0];
+    if(divide::advanceCar(dt)){
+      saveGame();
+      announce(g.p.z>450?"TALUS INTAKE / RESTORE THE LINE":"SOUTH ANCHORAGE");
+    }else if(divide::introduction()){
+      float now = g.ascent.car[0];
+      if(before < .16f && now >= .16f) announce("OPERATOR / THE LAST CAR CAME DOWN EMPTY.");
+      if(before < .48f && now >= .48f) announce("OPERATOR / SIX BEACONS. TWO AT EACH STATION.");
+      if(before < .79f && now >= .79f) announce("DISPATCH / START AT TALUS. GET THE RELAY BACK.");
+    }
+  }else if (g.ascent.riding) {
     jumpBuffer = 0;
   } else if (g.grip.mode) {
     gripTick(dir.z, dt, dir.x);

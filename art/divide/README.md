@@ -62,3 +62,11 @@ The four simulated guards belong to the active region. Stations, Crown, icefall 
 PHRR saves written after summit deployment already lost their station guards. These saves retain summit progress and leave the lower stations empty. Checkpoints written before deployment retain the original guards. Older game builds cannot load PHRS.
 
 The Blender export reads assets/divide/cover.txt. Each row holds site index, local X and Z, width, depth, height and atlas tile. The game reads the same bounds to determine collision and which cargo can be used for cover. Regenerate Expedition.blend and the GLBs after editing the layout.
+
+### South Anchorage
+
+Run `blender -b --python-exit-code 1 -P art/divide/anchorage.py` from the repository root. The script rebuilds Anchorage.blend, the clinic and lower yard (anchorage.glb), upper drive (terminal.glb), movable gate (shutter.glb), carrier.glb and the static collision list anchorage.txt. Keep the moving pieces separate. The gate and village share an origin. The carrier origin is the centre of its deck at foot height.
+
+Use New Game to test the opening. Enter the clinic on the left, recover the cell, climb the gantry opposite, release the winch, cross to the operator and start the drive beside the lower station. Board at the deck centre. Check that you can walk out at Talus and board again to return. Existing checkpoints skip this sequence.
+
+The campaign smoke test places the player at interaction points, exercises the ladder and gate, reloads halfway through the first crossing and checks both dismounts. It does not measure first-time navigation, pacing or frame rate.
