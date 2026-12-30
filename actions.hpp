@@ -1,4 +1,5 @@
 void action() {
+  if(khumbu::nearIce()){plantAxes();return;}
   if (g.cave.active) {
     if (hollow::exitNear()) {
       g.p = g.cave.anchor;

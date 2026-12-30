@@ -27,20 +27,21 @@ int bone(string name, int parent, float x, float y, float z = 0) {
 struct Ring {
   float h, r, d, z = 0;
 };
+int sides=16;
 void shape(int b, int t, vector<Ring> a, int side = 0) {
   auto v = [&](int i, int k) {
     auto [h, r, d, z] = a[i];
     auto [x, y, w] = piv[b];
-    float l = k * 6.283185f / 10, u = r * cos(l);
+    float l = k * 6.283185f / sides, u = r * cos(l);
     pos.insert(pos.end(), {x + (side ? h * side : u), y + (side ? u : h),
                            w + z + d * sin(l)});
-    uv.insert(uv.end(), {(t % 4 + .04f + .092f * k) / 4,
+    uv.insert(uv.end(), {(t % 4 + .04f + .92f * k / sides) / 4,
                          (t / 4 + .96f - .92f * i / (a.size() - 1)) / 4});
     joints.insert(joints.end(), {(unsigned char)b, 0, 0, 0});
     weights.insert(weights.end(), {1, 0, 0, 0});
   };
   for (int i = 1; i < a.size(); i++)
-    for (int k = 0; k < 10; k++) {
+    for (int k = 0; k < sides; k++) {
       v(i - 1, k);
       v(i, k);
       v(i, k + 1);
@@ -48,6 +49,19 @@ void shape(int b, int t, vector<Ring> a, int side = 0) {
       v(i, k + 1);
       v(i - 1, k + 1);
     }
+}
+// Chamfered hard-shell accessories in bind-joint space.
+void panel(int b,int t,float x,float y,float z,float w,float h,float d){
+  auto start=pos.size();
+  int save=sides;sides=8;
+  shape(b,t,{{-h,0,0},{-h,w*.8f,d*.8f},{-h*.78f,w,d},{h*.78f,w,d},{h,w*.8f,d*.8f},{h,0,0}});
+  sides=save;
+  for(size_t j=start;j<pos.size();j+=3){
+    auto roundEdge=[](float a){return copysignf(powf(abs(a),.36f),a);};
+    pos[j]=piv[b].x+x+w*roundEdge((pos[j]-piv[b].x)/w);
+    pos[j+1]+=y;
+    pos[j+2]=piv[b].z+z+d*roundEdge((pos[j+2]-piv[b].z)/d);
+  }
 }
 template <class T> int add(vector<T> &a, int n, string type) {
   int i = g["accessors"].size(), len = a.size() * sizeof(T);
@@ -63,6 +77,7 @@ template <class T> int add(vector<T> &a, int n, string type) {
 }
 int main(int argc, char **) {
   bool hands = argc > 1;
+  if(hands)sides=10;
   if (!hands) {
     bone("Hips", -1, 0, .93);
     bone("Spine", 0, 0, 1.04);
@@ -78,6 +93,20 @@ int main(int argc, char **) {
            {.2, .22, .14},
            {.27, .17, .10},
            {.31, .055, .06}});
+    panel(2,1,0,.076,-.153,.153,.166,.047);
+    panel(2,10,0,.08,-.201,.096,.108,.025);
+    shape(3,7,{{.071,.18,.145},{.108,.162,.148},{.168,.148,.136},{.176,.09,.112}});
+    shape(5,1,{{.112,.145,.157},{.14,.145,.159},{.19,.128,.14},{.236,.088,.093},{.25,0,0}});
+    panel(5,4,0,.082,.117,.106,.035,.03);
+    for(int side:{-1,1}){
+      panel(5,1,side*.118,.063,0,.036,.065,.058);
+      panel(5,5,side*.058,.009,.113,.031,.04,.044);
+      panel(3,1,side*.196,.072,0,.088,.065,.132);
+      panel(3,6,side*.196,.067,.122,.054,.042,.014);
+      panel(2,3,side*.106,-.084,.13,.065,.064,.044);
+      panel(2,7,side*.126,.117,.116,.027,.147,.034);
+      panel(2,10,side*.126,.101,.151,.03,.023,.008);
+    }
     shape(4, 8, {{-.06, .085, .08}, {.13, .08, .08}});
     shape(5, 9,
           {{-.03, 0, 0}, {0, .082, .105}, {.13, .105, .105}, {.22, .07, .075}});
@@ -124,6 +153,10 @@ int main(int argc, char **) {
       bone(n + "Leg", b, s * .094, .5);
       bone(n + "Foot", b + 1, s * .094, .10);
       bone(n + "ToeBase", b + 2, s * .094, .04, .156);
+      panel(b,3,s*.087,-.195,0,.039,.094,.081);
+      panel(b+1,1,0,-.042,.077,.073,.08,.029);
+      panel(b+2,7,0,-.087,.05,.077,.018,.15);
+      panel(a+2,1,0,0,.052,.059,.048,.036);
       shape(b, 8,
             {{-.478, 0, 0},
              {-.438, .072, .082},
@@ -181,6 +214,15 @@ int main(int argc, char **) {
       }
     }
   }
+  if(!hands){
+    // Store the actual patrol swatch in the GLB for DCC preview.
+    for(size_t i=0;i<uv.size();i+=2){
+      int t=int(uv[i]*4)+4*int(uv[i+1]*4);
+      int m=t==12?4:t==14?5:t==9?2:t==11?3:t;
+      uv[i]=(m%4+fmodf(uv[i]*4,1))/4;
+      uv[i+1]=(m/4+fmodf(uv[i+1]*4,1))/4;
+    }
+  }
   add(pos, 3, "VEC3");
   for (int i = 0; i < 3; i++) {
     float low = 10, high = -10;
@@ -206,7 +248,7 @@ int main(int argc, char **) {
   g["materials"][0]["doubleSided"] = true;
   g["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"] = 0;
   g["textures"][0]["source"] = 0;
-  g["images"][0]["uri"] = hands ? "arctic.png" : "exchange.png";
+  g["images"][0]["uri"] = hands ? "arctic.png" : "patrol.png";
   g["asset"]["version"] = "2.0";
   g["buffers"][0]["byteLength"] = bytes.size();
   string j = g.dump();

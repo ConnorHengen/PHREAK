@@ -55,7 +55,7 @@ struct V {
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
 float cool, yaw, pitch, clockTime, bob, kick, hurt, reloadTime, flash, stridePose;
 unsigned char *glyphs;
-U fabric[65536];
+U fabric[512*512];
 U utility[256 * 256];
 U nightline[512 * 288];
 U deck[256 * 64], cashAtlas[128 * 192];
@@ -289,9 +289,9 @@ bool load() {
     arctic[i] = rgb(ice[i * 3], ice[i * 3 + 1], ice[i * 3 + 2]);
   stbi_image_free(ice);
   auto suit = stbi_load("assets/patrol.png", &w, &h, &n, 3);
-  if (!suit || w != 256 || h != 256)
+  if (!suit || w != 512 || h != 512)
     return false;
-  for (int i = 0; i < 65536; i++)
+  for (int i = 0; i < 512*512; i++)
     patrol[i] = rgb(suit[i * 3], suit[i * 3 + 1], suit[i * 3 + 2]);
   stbi_image_free(suit);
   auto yardData = stbi_load("assets/dock.png", &w, &h, &n, 3);

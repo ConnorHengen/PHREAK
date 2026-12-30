@@ -228,7 +228,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       for (int k : {9, 17}) {
         V a = rig[k].point(pivot[k]), b = a + Y * .36f;
         pipe(a - Y * .085f, b, .023, 39);
-        pipe(b - Z * .07f, b + Z * .19f, .032, 6);
+        pipe(b - g.grip.normal * .07f, b + g.grip.normal * .19f, .032, 6);
       }
     if (g.sip)
       packageModel(hand - Y * .038f, g.snack, g.sip < 1.7f ? -.8f : 0,
@@ -288,17 +288,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     for (int j = 0; j < 5; j++)
       alpine::piece(1 + j * 12 + kit[j], rig, !local);
     region(5);
-    auto joint = [&](float x, float y, float z) {
-      return rig[5].point({x, y, z});
-    };
-    pipe(joint(0, 1.51, 0), joint(0, 1.74, 0), .11f, guide ? 246 : 39, 1.34);
-    pipe(joint(0, 1.56, .026), joint(0, 1.69, .026), .114f, guide ? 246 : 245,
-         1.34);
-    pipe(joint(-.102, 1.66, .116), joint(.102, 1.66, .116), .031, 248, 1.52);
-    if (guide) {
-      pipe(joint(0, 1.73, 0), joint(0, 1.85, 0), .148, 242, 1.6);
-      pipe(joint(0, 1.59, .113), joint(0, 1.47, .14), .057, 245);
-    }
+    alpine::piece(64+(guide?4:alien?3:variant%4),rig,!local);
     for (int hand : {9, 17}) {
       region(hand);
       V a = rig[hand].point(pivot[hand]);
@@ -323,22 +313,18 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       points[k] = {rig[v.joint].point(v.p), v.u * 4, v.v * 4};
     }
     region(b);
-    int material = tile == 12   ? 4
-                   : tile == 14 ? 5
-                   : tile == 9  ? 2
-                   : tile == 11 ? 3
-                                : 0;
+    int material=tile;
     if (b == 5 && tile == 8)
       material = index % 2 ? 1 : 9;
     if ((b == 10 || b == 18) && tile == 8 && index % 2)
       material = 9;
-    if (b == 2)
+    if (b == 2 && tile==3 && points[0].p.y>e.p.y+1.18f)
       material = 8;
     if ((b == 7 || b == 15) && tile == 8)
       material = index % 2 ? 9 : 0;
     gpu::skinTriangle(&mesh[i]);
     tri(points[0], points[1], points[2], 32 + material,
-        tile == 12 ? 2.1f : 1.55f);
+        tile == 4 ? 2.1f : 1.55f);
   }
   auto face = [&](V p, float w, float h, int m) {
     quad(world(p), world(p + X * w) - world(p), world(p + Y * h) - world(p),

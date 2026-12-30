@@ -30,6 +30,7 @@ float obstacleTop(V p) {
   return top;
 }
 float ground(V p) {
+  float shelf=khumbu::terrace(p);if(shelf>-900)return shelf;
   if (g.cave.active)
     return hollow::rise * hollow::shelf(p.z);
   float hDeck = raisedFloor(p);
@@ -63,6 +64,8 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  float shelf=khumbu::terrace(p);if(shelf>-900)return p.y>=shelf-.21f;
+  if(khumbu::face(p.z)&&p.x>khumbu::anchor(p.z).x-.6f&&p.x<khumbu::anchor(p.z).x&&p.y>=section(p.z).y+2)return true;
   if (g.cave.active)
     return hollow::walk(p);
   if (slabBlocks(p))
@@ -163,6 +166,7 @@ string prompt() {
     return hollow::exitNear() ? "E   /   LEAVE BLACK ICE"
            : iceWall()        ? "E   /   PLANT ICE AXES"
                               : "";
+  if(khumbu::nearIce())return "E   /   PLANT ICE AXES";
   if (upPanel())
     return "E   /   LIFT UP";
   if (returnPanel())

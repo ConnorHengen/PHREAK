@@ -38,7 +38,7 @@ void finish(string name) {
                                       {"WEIGHTS_0", add(weights, 4, "VEC4")}};
   m["primitives"][0]["material"] = 0;
   g["nodes"].push_back({{"name", name}, {"mesh", i}, {"skin", 0}});
-  if (i == 0 || i >= 61)
+  if (i == 0 || (i >= 61 && i <64))
     g["scenes"][0]["nodes"].push_back(22 + i);
   pos.clear();
   uv.clear();
@@ -88,6 +88,16 @@ int main() {
     shape(s < 0 ? 9 : 17, 12,
           {{-.045, 0, 0}, {0, .036, .034}, {.086, .024, .045}, {.134, 0, 0}},
           s);
+  }
+  for(int sign:{-1,1}){
+    int hand=sign<0?9:17;
+    oval(hand,12,sign*.048,-.028,.037,.039,.018,.018);
+    for(int k=0;k<4;k++)
+      oval(hand,12,sign*(.114f-.006f*abs(k-1)),0,.029f-.019f*k,.042,.014,.011);
+    oval(5,0,sign*.048,.104,.133,.005,.007,.003);
+    oval(5,11,sign*.046,.107,.136,.002,.002,.001);
+    oval(5,13,sign*.048,.127,.122,.031,.005,.006);
+    oval(5,11,sign*.123,.049,.014,.006,.009,.006);
   }
   finish("Mira");
   for (int i = 0; i < 12; i++) {
@@ -173,6 +183,14 @@ int main() {
       if (i % 3 == 2)
         oval(2, 0, s * .09, -.086, .107, .055, .066, .023);
     }
+    shape(2,0,{{-.218,.18,.13},{-.201,.183,.131},{-.194,.173,.125}});
+    for(int sign:{-1,1}){
+      int arm=sign<0?7:15;
+      panel(2,0,sign*.094,-.096,.104,.066,.054,.026);
+      panel(2,t,sign*.094,-.066,.133,.065,.018,.009);
+      panel(arm,11,sign*.066,.018,.09,.04,.021,.009);
+      shape(arm+1,0,{{.209,.051,.054},{.255,.05,.05}},sign);
+    }
     finish("Jacket_" + to_string(i));
   }
   for (int i = 0; i < 12; i++) {
@@ -226,6 +244,14 @@ int main() {
     }
     if (i % 2)
       oval(2, 7, 0, h + .071, -.21, .23, .059, .063);
+    panel(2,t,0,.063,-.242,w*.90,h*.83,.072);
+    panel(2,0,0,.066,-.317,w*.74,h*.56,.028);
+    panel(2,11,0,.113,-.349,.058,.012,.006);
+    for(int side:{-1,1}){
+      panel(2,0,side*.079,.04,-.341,.014,h*.68,.012);
+      panel(2,11,side*.079,.041,-.356,.018,.019,.006);
+      panel(2,t,side*w,.022,-.22,.047,.085,.063);
+    }
     finish("Pack_" + to_string(i));
   }
   // Seamless thermal base set. Keep all 60 outer pieces addressable.
@@ -287,30 +313,29 @@ int main() {
            {.01, .054, .081, .024},
            {.079, .048, .053}});
   finish("Thermal socks");
-  int palette[] = {0x262438, 0x19ced0, 0x305ba6, 0xc82c44, 0x777389, 0x873acb,
-                   0xfd5236, 0xffb427, 0x214d5e, 0x619277, 0x45445b, 0xd6e1ed,
-                   0xefad7d, 0xf7bd54, 0x494482, 0x403a54};
-  unsigned char atlas[256 * 256 * 3];
-  for (int y = 0; y < 256; y++)
-    for (int x = 0; x < 256; x++) {
-      int t = y / 64 * 4 + x / 64;
-      float u = x % 64, v = y % 64;
-      float l = .86 + .09 * cos(u * .21) + .14 * sin(v * .052) +
-                .06 * sin(u * 2.9 + v * .21);
-      if (t < 12)
-        l += .17 * cos(v * .39) - .2 * (int(v) % 16 == 8);
-      if (t == 15)
-        l = .73 + .31 * pow(sin(u * .049), 4) + .14 * sin(v * .19) +
-            .19 * (int(u) % 32 == 3);
-      if (t == 13)
-        l += .16 * cos(u * 1.7) + .19 * sin(v * .15);
-      if (t == 14)
-        l = .68 + 1.15 * exp(-pow((v + u * .42 - 39) / 9, 2));
-      for (int k = 0; k < 3; k++)
-        atlas[(y * 256 + x) * 3 + k] =
-            clamp(int((palette[t] >> (16 - k * 8) & 255) * l), 0, 255);
+  // Additional heads use the same neck socket as the player.
+  for(int style=0;style<5;style++){
+    bool elder=style==4;
+    shape(4,12,{{-.061,.069,.075},{.113,.071,.082}});
+    shape(5,12,{{-.02,.032,.05,.047},{.019,.083,.09,.027},{.073,.109,.108,.018},{.129,.117,.119},{.193,.11,.106},{.235,0,0}});
+    oval(5,12,0,.07,.132,.021,.034,.017);
+    oval(5,3,0,.032,.115,.03,.005,.007);
+    for(int side:{-1,1}){
+      oval(5,12,side*.109,.07,0,.019,.036,.021);
+      oval(5,11,side*.047,.098,.119,.028,.011,.01);
+      oval(5,0,side*.047,.097,.126,.011,.011,.006);
+      oval(5,elder?11:0,side*.045,.12,.118,.035,.007,.008);
+      if(style==1||style==3){
+        oval(5,0,side*.058,.098,.116,.073,.048,.028);
+        oval(5,14,side*.058,.099,.127,.067,.039,.026);
+      }
+      if(style==2)oval(5,13,side*.099,.01,-.028,.037,.171,.058);
+      if(elder)oval(5,11,side*.092,-.016,-.034,.053,.182,.108);
     }
-  stbi_write_png("assets/alpine.png", 256, 256, 3, atlas, 768);
+    if(elder)shape(5,11,{{-.202,0,0,.112},{-.11,.062,.043,.11},{.018,.098,.063,.079},{.056,.11,.039,.07}});
+    if(style==0||style==3)shape(5,0,{{-.03,.084,.105,.027},{.042,.112,.135,.02},{.066,.11,.126,.017}});
+    finish("Rope_team_"+to_string(style));
+  }
   g["materials"][0]["doubleSided"] = true;
   g["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"] = 0;
   g["textures"][0]["source"] = 0;

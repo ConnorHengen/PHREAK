@@ -63,3 +63,37 @@ The CPU clears a grid of 8×8 pixel tiles at each frame. An opaque triangle must
 Metal and Direct3D use a four-word per-pixel record (primitive, gain, opaque inverse depth, shadow eligibility). The fragment shaders trace toward the active lamp, muzzle flash or nearby projectile and filter a 3×3 neighbourhood at the first blocker. High Street retains CPU lighting because water composites against the opaque image. The headless render check validates the packet contract and does not measure GPU execution.
 
 Static groups now include the receiving hall, customs conveyor structure, transfer cabins, annex and office interiors, service loops, inspection walks, workbenches, casework, containment plumbing and the conservatory. Dynamic components such as shutters, indicator lights, tank contents, belt cargo and water motion remain separate. These meshes preserve the existing surveys and traversal. A generated kit can be replaced individually using the attribute contract above.
+
+## Everest elevation and ice climbs
+
+The remote range is an elevation field, separate from the collision surfaces of
+the campaign. Each outdoor district has a staged camera origin and elevation on
+the south approach. The native renderer reads 1024 × 1024 unsigned little-endian
+quarter-metre heights from assets/khumbu.r16. The spacing is approximately
+33.75 m (34.56 km across). This is a stylised view, not a navigation survey.
+
+Source: Mapzen [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/),
+[upstream elevation credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md),
+including NASA SRTM. Terrarium zoom 12, x 3035–3038, y 1714–1717.
+Tile URL pattern https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/{x}/{y}.png.
+Arrange north up and decode RGB as 256R + G + B/256 − 32768 metres.
+
+The separate authoring archive includes the source tiles and 16 editable
+Terrain3D regions. Install TokisanGames/Terrain3D 1.1.0-stable under
+addons/terrain_3d in the archive's Godot 4.7 project. Set region size 256,
+vertex spacing 33.75 and data directory res://regions on a Terrain3D node.
+To regenerate from the original tiles, run godot --headless -s bake.gd
+after importing the extension. This overwrites edits. For edited regions export
+the layered height image as raw little-endian RF floats instead. From the game
+repo, run the following to apply summit correction and pack the result.
+
+    c++ -std=c++20 tools/summit.cpp -o /tmp/summit
+    /tmp/summit /path/to/everest.raw assets/khumbu.r16
+
+The original peak at (516,529) samples 8753 m. A local Gaussian correction
+targets 8848.86 m before quantization. Neither Godot nor the addon ships in
+the native game.
+
+For playable climbs, approach the marked right wall at level/Z pairs
+1/13, 5/26, 6/51 and 3/90. Use interact and hold forward to ascend, strafe to
+traverse or back down to release. The exchange test exercises all four mantles.

@@ -220,8 +220,8 @@ void rasterBand(const BatchFace &face, int low, int high) {
         }
       } else if (t >= 234 && t < 250) {
         int tile = t - 234;
-        color = fabric[(tile / 4 * 64 + int(63 * (v - floor(v)))) * 256 +
-                       tile % 4 * 64 + int(63 * (u - floor(u)))];
+        color = fabric[(tile / 4 * 128 + 3 + int(122 * (v - floor(v)))) * 512 +
+                       tile % 4 * 128 + 3 + int(122 * (u - floor(u)))];
       } else if (t >= 230 && t <= 233) {
         int tile = t - 230;
         color =
@@ -366,9 +366,9 @@ void rasterBand(const BatchFace &face, int low, int high) {
         if (t == 63)
           intensity *= 1.6f;
       } else if (t >= 32) {
-        int sx = (t - 32) % 4 * 64 + 1 + int((u - floor(u)) * 62);
-        int sy = (t - 32) / 4 * 64 + 1 + int((v - floor(v)) * 62);
-        color = patrol[sy * 256 + sx];
+        int sx = (t - 32) % 4 * 128 + 2 + int((u - floor(u)) * 124);
+        int sy = (t - 32) / 4 * 128 + 2 + int((v - floor(v)) * 124);
+        color = patrol[sy * 512 + sx];
         if (t >= 44) {
           if ((color >> 8 & 255) > 60)
             continue;
@@ -456,7 +456,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
               continue;
             int ix = clamp(int(32 + d.dot(rightAxis) * 31 / size), 0, 63),
                 iy = clamp(int(32 - d.dot(upAxis) * 31 / size), 0, 63);
-            U stain = patrol[(192 + iy) * 256 + ix + 64 * (mark.gun == 2)];
+            U stain = patrol[(384 + iy*2) * 512 + ix*2 + 128 * (mark.gun == 2)];
             if ((stain >> 8 & 255) < 115)
               color = 0xffb51217;
             if (d.dot(d) < size * size * .095f)

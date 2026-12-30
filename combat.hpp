@@ -38,7 +38,7 @@ struct Basis {
   V point(V p) const { return o + x * p.x + y * p.y + z * p.z; }
 };
 Basis bones[4][22];
-U patrol[65536];
+U patrol[512*512];
 float jumpBuffer, drawTime;
 struct Drop {
   V p, v;

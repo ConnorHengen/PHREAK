@@ -49,8 +49,10 @@ void snowBank(V l, V r, V L, V R) {
   captureCover = was;
 }
 void habitat() {
-  if (!kits::baking)
+  if (!kits::baking){
+    khumbu::ledges();
     landmarks();
+  }
   if (g.level == 7)
     kits::draw("clinic", structure::clinic);
   if (g.level == 3)

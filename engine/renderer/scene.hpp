@@ -35,7 +35,7 @@ void materials() {
   tiles.resize(atlasSide * atlasSide);
   pack(0, 16, atlas, 256, 4, 64, 2);
   pack(22, 4, dock, 256, 2, 128, 1);
-  pack(32, 12, patrol, 256, 4, 64, 1);
+  pack(32, 12, patrol, 512, 4, 128, 2);
   pack(48, 16, arctic, 256, 4, 64, 1);
   enabled[56] = false;
   pack(80, 16, detail, 256, 4, 64, 1);
@@ -55,7 +55,7 @@ void materials() {
   for (int i : {168, 169, 176, 177, 178, 179, 180, 181, 182, 183, 200, 201})
     enabled[i] = false;
   pack(230, 4, utility, 256, 2, 128, 1);
-  pack(234, 16, fabric, 256, 4, 64, 0);
+  pack(234, 16, fabric, 512, 4, 128, 3);
 }
 void row(V axis, const Basis &b) {
   frame.constants.rows[rows++] = {axis.dot(b.x), axis.dot(b.y), axis.dot(b.z),

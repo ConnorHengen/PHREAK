@@ -16,6 +16,7 @@ void renderScene() {
   cameraAxis = Z.pitch(pitch).yaw(yaw);
   rightAxis = X.yaw(yaw);
   upAxis = Y.pitch(pitch).yaw(yaw);
+  khumbu::draw();
   lighting::select();
   gpu::start();
   gpu::frame.constants.projection.w =

@@ -113,7 +113,7 @@ float sink(float x, float z) {
   return clamp(-t->relief[b * S + a] / 90.f, 0.f, 1.f);
 }
 float depthAt(V p) {
-  float base = g.level == 1 ? .095f : g.level == 3 ? .26f : .20f;
+  float base = g.level == 1 ? .23f : g.level == 3 ? .46f : .34f;
   return base * (.88f + .27f * sin(p.x * .78f + p.z * .41f) +
                  .19f * sin(p.z * 1.18f - p.x * .4f));
 }

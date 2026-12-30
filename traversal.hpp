@@ -61,6 +61,12 @@ bool iceWall() {
          abs(g.p.x - 100) < 5;
 }
 void plantAxes() {
+  if(khumbu::nearIce()){
+    auto f=khumbu::face(g.p.z);V a=khumbu::anchor(g.p.z);
+    mountLadder({a-X*.55,a+Y*f->rise+X*.92});
+    g.grip.normal=X; g.grip.mode=4;g.angle=pi*.5f;
+    return;
+  }
   int n = hollow::shelf(g.p.z) + 1;
   mountLadder({{g.p.x, (n - 1) * hollow::rise, 14 * n - .41f},
                {g.p.x, n * hollow::rise, 14 * n + .73f}});
@@ -72,11 +78,18 @@ void gripTick(float push, float dt, float side = 0) {
   if (r.mode == 4) {
     float prev = g.p.y;
     g.p.y = clamp(prev + push * dt * 1.27f, r.base.y, r.top.y - 1.45f);
-    g.p.x = clamp(g.p.x + side * dt, 95.2f, 104.8f);
+    if(g.cave.active)g.p.x = clamp(g.p.x + side * dt, 95.2f, 104.8f);
+    else if(auto f=khumbu::face(g.p.z)){
+      float z=clamp(g.p.z-side*dt,f->z-2.45f,f->z+2.45f);
+      V a=khumbu::anchor(z);
+      g.p.y+=a.y-r.base.y;
+      r.base=a-X*.55; r.top=a+Y*f->rise+X*.92;
+      g.p.x=r.base.x; g.p.z=z;
+    }
     if (int(prev * 3) != int(g.p.y * 3))
       sound(684, .14, .73);
-    if (g.p.y >= r.top.y - 1.46f || jumpBuffer) {
-      r.top.x = g.p.x;
+    if (g.p.y >= r.top.y - 1.46f || (g.cave.active && jumpBuffer)) {
+      if(g.cave.active)r.top.x = g.p.x;
       r.base = g.p;
       r.mode = 3;
       jumpBuffer = 0;

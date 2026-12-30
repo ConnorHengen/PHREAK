@@ -1,0 +1,123 @@
+// Terrain3D RF export, 1024 samples square. Local x east, z north.
+// The south approach is registered separately from the interior surveys.
+namespace khumbu {
+constexpr int size = 1024;
+constexpr float metres = 33.75f;
+uint16_t heights[size * size];
+bool load() {
+  ifstream in("assets/khumbu.r16", ios::binary);
+  return in.read((char *)heights, sizeof heights) && in.peek() == EOF;
+}
+float at(int x, int y) { return heights[y * size + x] * .25f; }
+// Render a perspective height field in front-to-back column order.
+// Only the sky colour is written, keeping remote peaks out of aim/depth IDs.
+void draw() {
+  if (g.cave.active || (!outside(cam) && !outside(g.p)))
+    return;
+  constexpr float base[] = {5520, 5670, 5850, 6710, 5960,
+                            6100, 6290, 6380, 6590, 6480};
+  float cx = 516 + cam.x / metres,
+        cy = 829 - (base[g.level] - 5520) * .072f - cam.z / metres;
+  float eye = base[g.level] + cam.y;
+  float cp = cos(pitch), sp = sin(pitch);
+  // Summit is west of the central line of travel.
+  V ahead = Z.yaw(yaw + .94f), right = X.yaw(yaw + .94f);
+  for (int y = 0; y < H; y++) {
+    float h = clamp(.97f - ((225 - y) / lens + pitch) * 1.02f, 0.f, 1.f);
+    fill_n(pixels + y * W, W, rgb(31 + 161 * h, 69 + 146 * h, 136 + 99 * h));
+  }
+  for (int x = 0; x < W; x++) {
+    float screen = (x - 400) / lens;
+    V ray = ahead + right * screen;
+    int bottom = H;
+    for (float d = 22; d < 1170 && bottom > 0; d += max(.68f, d * .003f)) {
+      float u = cx + d * ray.x, v = cy - d * ray.z;
+      if (u < 2 || v < 2 || u >= size - 3 || v >= size - 3)
+        break;
+      int i = int(u), j = int(v);
+      float s = u - i, t = v - j;
+      float a = at(i, j), b = at(i + 1, j), c = at(i, j + 1),
+            e = at(i + 1, j + 1);
+      float h = (a + (b - a) * s) * (1 - t) + (c + (e - c) * s) * t;
+      float slope = (h - eye) / (d * metres), depth = cp + slope * sp;
+      if (depth <= .01f)
+        continue;
+      int y = max(0, int(225 - lens * (slope * cp - sp) / depth));
+      if (y >= bottom)
+        continue;
+      V n = V{(a - b) * (1 - t) + (c - e) * t, metres,
+              (c - a) * (1 - s) + (e - b) * s}
+                .unit();
+      float sun = clamp(n.dot({-.81, .52, -.28}), 0.f, 1.f);
+      float snow = clamp((n.y - .64f) * 4 + (h - 6750) * .00038f, 0.f, 1.f);
+      float haze = clamp(d * .00067f, .05f, .57f);
+      float r = 34 + 64 * sun + snow * (65 + 108 * sun);
+      float g = 48 + 60 * sun + snow * (78 + 72 * sun);
+      float b2 = 79 + 40 * sun + snow * (88 + 50 * sun);
+      U col = composite(rgb(r, g, b2), rgb(138, 179, 226), haze);
+      while (bottom > y)
+        pixels[(--bottom) * W + x] = col;
+    }
+  }
+}
+struct Spur {
+  int level;
+  float z, rise;
+};
+constexpr Spur spurs[] = {{1, 13, 4.8}, {5, 26, 6}, {6, 51, 5.4}, {3, 90, 7.5}};
+const Spur *face(float z) {
+  if (!g.cave.active)
+    for (auto &f : spurs)
+      if (f.level == g.level && abs(z - f.z) <= 3.25f)
+        return &f;
+  return nullptr;
+}
+V anchor(float z) {
+  auto a = section(z);
+  return {a.x + a.r, a.y, z};
+}
+float terrace(V p) {
+  auto f = face(p.z);
+  if (!f || abs(p.z - f->z) > 2.72f)
+    return -1000;
+  V a = anchor(p.z);
+  return p.x >= a.x - .05f && p.x <= a.x + 4.4f ? a.y + f->rise : -1000;
+}
+bool nearIce() {
+  auto f = face(g.p.z);
+  if (!f || abs(g.p.z - f->z) > 2.5f || g.grip.mode || abs(g.vy) > .01f)
+    return false;
+  V d = anchor(g.p.z) - g.p;
+  return d.x >= .4f && d.x < 1.95f && abs(d.y) < .27f;
+}
+void ledges() {
+  for (auto f : spurs)
+    if (f.level == g.level) {
+      for (int j = 0; j < 16; j++) {
+        float z = f.z - 3.2f + j * .4f;
+        V a = anchor(z), b = anchor(z + .4f);
+        auto point = [&](V v, int k) {
+          float t = k / 7.f;
+          return v + Y * (f.rise * t) +
+                 X * (.11f + .16f * sin(3 * v.z + 2 * t) * sin(pi * t));
+        };
+        for (int k = 0; k < 7; k++) {
+          surface(point(a, k), point(b, k), point(b, k + 1), point(a, k + 1),
+                  k == 6 ? 252 : 253, 1.33);
+        }
+        V cap = a + Y * f.rise, end = b + Y * f.rise;
+        surface(cap - X * .16, end - X * .16, end + X * 4.8, cap + X * 4.8, 252,
+                1.44);
+        if (j % 4 == 1) {
+          V bolt = point(a, 1) - X * .09;
+          pipe(bolt, bolt + Y * .65, .046, 6, 1.8);
+          pipe(bolt + Y * .18, bolt + Y * .44, .05, 110, 2);
+        }
+        if (!j || j == 15) {
+          V v = j ? b : a;
+          quad(v, X * 4.8, Y * f.rise, 50, 1.18, 2);
+        }
+      }
+    }
+}
+} // namespace khumbu

@@ -1,5 +1,5 @@
 namespace alpine {
-vector<Vertex> pieces[64];
+vector<Vertex> pieces[69];
 // Override the procedural rig without changing simulation timings.
 struct Tuning {
   float stroke = 4.6f, flutter = 7, rung = 9, kickAngle = .044f,
@@ -25,9 +25,9 @@ bool load() {
   tune();
   int w, h, n;
   auto data = stbi_load("assets/alpine.png", &w, &h, &n, 3);
-  if (!data || w != 256 || h != 256)
+  if (!data || w != 512 || h != 512)
     return false;
-  for (int i = 0; i < 65536; i++)
+  for (int i = 0; i < 512*512; i++)
     fabric[i] = rgb(data[3 * i], data[3 * i + 1], data[3 * i + 2]);
   stbi_image_free(data);
   cgltf_data *m = nullptr;
@@ -37,9 +37,9 @@ bool load() {
   unique_ptr<cgltf_data, decltype(&cgltf_free)> owner(m, cgltf_free);
   if (m->skins_count != 1 || m->skins[0].joints_count != 22 ||
       cgltf_load_buffers(&opt, m, "assets/mira.glb") || cgltf_validate(m) ||
-      m->meshes_count != 64)
+      m->meshes_count != 69)
     return false;
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < 69; i++) {
     if (m->meshes[i].primitives_count != 1)
       return false;
     auto &pr = m->meshes[i].primitives[0];

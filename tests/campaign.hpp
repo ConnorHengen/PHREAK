@@ -121,6 +121,40 @@ int campaignTest() {
     stbi_write_png(path, W, H, 4, out.data(), W * 4);
   };
   record("live.png");
+  {
+    auto prior = g;
+    bool view = thirdPerson, run = playing;
+    playing = thirdPerson = true;
+    for (auto f : khumbu::spurs) {
+      g = State{};
+      g.level = f.level;
+      g.p = khumbu::anchor(f.z) - X * .9f;
+      g.angle = pi * .5f;
+      if (!valid(g.p) || !khumbu::nearIce())
+        return 410 + f.level;
+      action();
+      if (g.grip.mode != 4)
+        return 420 + f.level;
+      for (int i = 0; i < 800 && g.grip.mode; i++) {
+        gripTick(1, .01f, i < 25 ? .5f : 0);
+        if (i == 140 && f.level == 3) {
+          scene();
+          record("axe-ascent.png");
+        }
+      }
+      if (g.grip.mode || !valid(g.p) || abs(g.p.y - ground(g.p)) > .02f)
+        return 430 + f.level;
+      thirdPerson = false;
+      g.angle = -.94f;
+      g.look = .21f;
+      scene();
+      record(("everest" + to_string(f.level) + ".png").c_str());
+      thirdPerson = true;
+    }
+    g = prior;
+    thirdPerson = view;
+    playing = run;
+  }
   if (navigation::steer({0, 0, -18}, {0, 0, -15}).z <= 0)
     return 301;
   for (auto &r : landings) {

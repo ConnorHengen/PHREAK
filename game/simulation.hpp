@@ -219,6 +219,10 @@ void update(float dt) {
                                          : sprint ? (aim ? 5.7f : 7.65f)
                                          : aim    ? 2.7f
                                                   : 4));
+    if (powder::deep() && outside(g.p) && abs(g.vy) < .01f) {
+      float loose = 1 - powder::sink(g.p.x, g.p.z);
+      motion = motion * (1 - .36f * powder::depthAt(g.p) * loose);
+    }
     if (slideLeft > 0) {
       if (jumpBuffer || immersed(g.p)) {
         slideLeft = 0;
