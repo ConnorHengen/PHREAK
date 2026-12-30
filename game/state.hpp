@@ -124,6 +124,19 @@ struct State {
     int riding = 0;
     bool back = false, hit = false, remote = false;
   } ascent;
+  struct Team {
+    Guard guards[4]{};
+    Injury injury[4]{};
+    Body bodies[4]{};
+    Mind minds[4]{};
+    int bills[4]{},shieldHits[4]{};
+    Finish finish[4]{};
+    int taken=0;
+    float alarm=0;
+  } teams[4]{};
+  int localTeam=0;
+  unsigned initializedTeams=1;
+  float journeySeconds=0;
 } g;
 namespace divide {
 bool active(){return g.ascent.flags & (1u<<20);}

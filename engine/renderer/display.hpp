@@ -113,6 +113,7 @@ void present(SDL_Window *w, SDL_Texture *tex, float dt, Uint64 begin) {
     static vector<double> samples;
     auto now = SDL_GetPerformanceCounter();
     int next = g.cave.active ? 10 : g.level;
+    if(divide::active())next=20+g.localTeam;
     if (!playing || area != next) {
       samples.clear();
       area = next;

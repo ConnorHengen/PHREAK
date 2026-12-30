@@ -85,7 +85,7 @@ constexpr int campaign[] = {1, 2, 4, 5, 6, 7, 9, 8, 3};
 int following(int l) {
   return l == 2 ? 4 : l == 7 ? 9 : l == 9 ? 8 : l == 8 ? 3 : l + 1;
 }
-bool specialist(int slot) { return g.level >= 4 && slot >= 2; }
+bool specialist(int slot) { return (divide::active() && g.localTeam>0 && slot==2) || (g.level >= 4 && slot >= 2); }
 
 auto &mission() { return missions[clamp(g.level - 1, 0, 8)]; }
 Section section(float z) {
@@ -120,6 +120,7 @@ bool outside(V p) {
 }
 int role(int i) { return g.level ? mission().roles[i] : 0; }
 int gunType(int i) {
+  if(divide::active()&&g.localTeam>0)return i==2?5:i==3?3:1;
   if (g.level && i > 0 && role(i) == 0) {
     constexpr int kit[] = {0, 3, 4, 7, 4, 5, 5, 6, 7, 6};
     return kit[g.level];

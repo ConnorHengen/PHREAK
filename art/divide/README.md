@@ -50,6 +50,15 @@ Fine edge vertices interpolate between the adjacent coarse patch's shared sample
 
 Run `blender -b -t 4 --python-exit-code 1 -P art/divide/crown.py` to rebuild Crown.blend, crown.glb and crown.txt. The text file stores yard collision as centre X/Z, width, depth, height and material. Deck, hatch, rack and desk clearance are defined in game/divide.hpp.
 
-After all relays and field operations, entering the last 38 metres assigns the four existing guard slots to the summit. This replaces their previous positions, injuries and unclaimed cash for backtracking. The deployment flag prevents respawning after saving. The player can defeat security or isolate both circuits at the west and east transformers. Each isolation saves the game. Remaining guards are still hostile after a bypass. Use the ladder on the south face and interact at the upper transmitter. A final report records the rescue outcome.
+Once the relays and field operations are complete, the summit team activates inside 85 metres. The player can defeat security or isolate both circuits at the west and east transformers. Each isolation saves the game. Remaining guards are still hostile after a bypass. Use the ladder on the south face and interact at the upper transmitter. A final report records the rescue outcome.
 
 The campaign test checks both completion predicates by manipulating guard health and circuit flags. It also simulates climbing to the transmitter. It does not measure playtime, combat balance or frame rate.
+
+
+## Saved patrols and combat cover
+
+The four simulated guards belong to the active region. Stations, Crown, icefall and South Col retain separate guard records in PHRS checkpoints. Returning to a region restores health, patrol endpoints, injury and death poses, alarm, shield damage, unclaimed money and the collected weapon mask. A wider exit radius prevents repeated swaps along the streaming boundary. The icefall patrol deploys after the span opens. South Col security deploys after contact with the survivor. A crouched approach reduces detection until the alarm is raised.
+
+PHRR saves written after summit deployment already lost their station guards. These saves retain summit progress and leave the lower stations empty. Checkpoints written before deployment retain the original guards. Older game builds cannot load PHRS.
+
+The Blender export reads assets/divide/cover.txt. Each row holds site index, local X and Z, width, depth, height and atlas tile. The game reads the same bounds to determine collision and which cargo can be used for cover. Regenerate Expedition.blend and the GLBs after editing the layout.

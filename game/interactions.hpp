@@ -1,5 +1,6 @@
 bool nearLift(V p) { return p.z >= 32 && p.z <= 36 && abs(p.x) < 1.8; }
 float obstacleTop(V p) {
+  if(divide::active())return divide::coverTop(p);
   if (inCinema(p) || brewHall(p))
     return venueTop(p);
   float top = terraceTop(p);

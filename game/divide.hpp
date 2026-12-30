@@ -118,7 +118,7 @@ bool cleared() {
     return true;
   if (!(g.ascent.flags & defence))
     return false;
-  for (auto &e : g.guards)
+  for (auto &e : (g.localTeam == 1 ? g.guards : g.teams[1].guards))
     if (e.hp > 0)
       return false;
   return true;
@@ -134,25 +134,68 @@ int nearCut() {
       return s;
   return 0;
 }
+// Only the local four actors run AI. All other teams retain their exact state.
+void transfer(State::Team &team) {
+  swap(team.guards, g.guards);
+  swap(team.injury, g.injury);
+  swap(team.bodies, g.bodies);
+  swap(team.minds, g.minds);
+  swap(team.bills, g.bills);
+  swap(team.shieldHits, g.shieldHits);
+  swap(team.finish, g.finish);
+  swap(team.taken, g.taken);
+  swap(team.alarm, g.alarm);
+}
 void deploy() {
-  if (!finalReady() || (g.ascent.flags & defence) || (g.p - crown()).len() > 38)
+  int id = 0;
+  if (finalReady() && (g.p - crown()).len() < (g.localTeam == 1 ? 105 : 85))
+    id = 1;
+  else if ((g.ascent.flags & bit(0)) &&
+           (g.p - site(0)).len() < (g.localTeam == 2 ? 98 : 78))
+    id = 2;
+  else if ((g.ascent.flags & bit(3)) &&
+           (g.p - site(2)).len() < (g.localTeam == 3 ? 98 : 78))
+    id = 3;
+  if (id == g.localTeam)
     return;
-  g.ascent.flags |= defence;
-  constexpr V posts[] = {{-6, 0, -10}, {8, 0, -5}, {-9, 0, 4}, {3, 0, 10}};
+  transfer(g.teams[g.localTeam]);
+  transfer(g.teams[id]);
+  g.localTeam = id;
+  if (!id || (g.initializedTeams & (1u << id)))
+    return;
+  g.initializedTeams |= 1u << id;
+  if (id == 1)
+    g.ascent.flags |= defence;
+  constexpr V posts[][4] = {
+      {{-6, 0, -10}, {8, 0, -5}, {-9, 0, 4}, {3, 0, 10}},
+      {{-6, 0, 9}, {8, 0, 12}, {-1, 0, 15}, {-10, 0, 14}},
+      {{-10, 0, -6}, {9, 0, 1}, {-7, 0, 11}, {11, 0, -9}}};
+  V origin = id == 1 ? crown() : site(id == 2 ? 0 : 2);
   for (int i = 0; i < 4; i++) {
-    g.guards[i] = Guard{crown() + posts[i]};
-    g.guards[i].delay = 1.2f + i * .21f;
-    g.injury[i] = {};
-    g.finish[i] = {};
-    g.bodies[i] = {};
-    g.bills[i] = 0;
+    g.guards[i] = Guard{origin + posts[id - 1][i]};
+    g.guards[i].delay = 1.4f + i * .32f;
+    auto &m = g.minds[i];
+    m.home = g.guards[i].p;
+    m.end = m.home + X * (i % 2 ? -3.f : 3.f);
+    m.ready = true;
   }
 }
 struct Block {
   float x, z, w, d, h;
   int tile;
 };
-vector<Block> summitBlocks;
+vector<Block> summitBlocks, stores[3];
+float coverTop(V p){
+  float top=-1e6f;
+  auto scan=[&](V origin,const vector<Block>&blocks){
+    V q=p-origin;
+    for(auto &b:blocks)if(abs(q.x-b.x)<b.w*.5f+.22f && abs(q.z-b.z)<b.d*.5f+.22f)
+      top=max(top,origin.y+b.h);
+  };
+  if(abs(p.z-summit)<25)scan(crown(),summitBlocks);
+  for(int i:{0,2})if(abs(p.z-sites[i].z)<21)scan(site(i),stores[i]);
+  return top;
+}
 bool upperDeck(V q) { return q.y >= 5.7f && abs(q.x) <= 6 && abs(q.z) <= 6; }
 float raw(float x, float z) {
   float r = hypot(x - summit, z - summit);
@@ -250,6 +293,15 @@ float farHeight(float x, float z) {
   return row(j) + (v - j) * (row(j + 1) - row(j));
 }
 bool build() {
+  ifstream cover("assets/divide/cover.txt");
+  for(auto &list:stores)list.clear();
+  int area;
+  Block cargo{};
+  while(cover>>area){
+    if((area!=0&&area!=2)||!(cover>>cargo.x>>cargo.z>>cargo.w>>cargo.d>>cargo.h>>cargo.tile))return false;
+    stores[area].push_back(cargo);
+  }
+  if(!cover.eof()||stores[0].empty()||stores[2].empty())return false;
   ifstream plan("assets/divide/crown.txt");
   Block part{};
   summitBlocks.clear();
@@ -284,6 +336,7 @@ bool build() {
 }
 bool open(const Solid &b) { return b.latch && (g.ascent.flags & b.latch); }
 bool valid(V p) {
+  if(p.y<coverTop(p)-.02f)return false;
   if (abs(p.z - summit) < 25 && abs(p.x - summit) < 25) {
     V q = p - crown();
     if (abs(q.x) < 6.22f && abs(q.z) < 6.22f && q.y < 5.7f && q.y > 3.9f)

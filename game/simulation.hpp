@@ -1,5 +1,16 @@
 void update(float dt) {
-  if(divide::active()){divide::deploy();divide::pose(dt);}
+  if(divide::active()){
+    g.journeySeconds+=dt;
+    int previous=g.localTeam;
+    divide::deploy();
+    if(previous!=g.localTeam){
+      targeting={};
+      for(int j=0;j<4;j++)projectiles[j]={};
+      if(g.localTeam==2)announce("GUIDE / PATROL ON THE FAR BANK. STAY LOW.");
+      if(g.localTeam==3)announce("GUIDE / THE DISH IS GUARDED. USE THE POWER BANKS.");
+    }
+    divide::pose(dt);
+  }
   range3d::tick(dt);
   ridge::tick(dt);if(g.hp<=0)return;
   boomReach = min(1.f, boomReach + 4.8f * dt);
@@ -409,15 +420,37 @@ void update(float dt) {
         continue;
       }
       V d = g.p - e.p;
+      if(divide::active()&&g.localTeam)
+        g.minds[slot].scan=max(0.f,g.minds[slot].scan-dt*2.5f);
       if (hiddenFrom(e.p))
         continue;
       if (g.level) {
         if (!aware(slot, dt))
           continue;
       } else {
-        if (abs(d.y) > 1.8f || d.len() > (g.alarm > 0 ? 22 : 14) ||
-            !lineClear(e.p, g.p))
+        bool field=divide::active()&&g.localTeam;
+        float sight=field && slot==2?21.f:14.f;
+        if(field && crouch && g.alarm<=0)sight*=.55f;
+        if(abs(d.y)>1.8f || d.len()>(g.alarm>0?22:sight)||!lineClear(e.p,g.p)){
+          if(field && slot!=2 && g.minds[slot].ready && d.len()<48){
+            auto &m=g.minds[slot];
+            V to=(m.back?m.home:m.end)-e.p;
+            if(to.len()<.15f)m.back=!m.back;
+            else{
+              V q=e.p+to.unit()*(dt*.88f);
+              if(valid(q)&&abs(ground(q)-e.p.y)<.08f){
+                e.p=q;e.p.y=ground(q);e.phase+=dt*4;faceToward(slot,heading(to),dt);
+              }else m.back=!m.back;
+            }
+          }
           continue;
+        }
+        if(field){
+          faceToward(slot,heading(d),dt);
+          auto &raise=g.minds[slot].scan;
+          raise=min(1.f,raise+dt*5.5f);
+          if(raise<.95f)continue;
+        }
       }
       bool special = specialist(int(&e - g.guards));
       bool spitter = special && kind == 1;
@@ -459,7 +492,7 @@ void update(float dt) {
           e.phase += dt * (kind == 1 ? 10 : 6);
         }
       }
-      if (g.level && kind == 0 && !brace && !marksman && !inj.limp &&
+      if ((g.level || (divide::active()&&g.localTeam)) && kind == 0 && !brace && !marksman && !inj.limp &&
           d.len() <= 3 && e.delay > .55f) {
         V side = V{d.z, 0, -d.x}.unit() * (slot % 2 ? 1.f : -1.f);
         V next = e.p + side * (dt * 1.45f);

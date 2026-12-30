@@ -137,6 +137,8 @@ void draw() {
       marker(divide::beacon, 4, cream);
       marker(g.p, 3, amber);
     }
+    int elapsed=int(g.journeySeconds);
+    label(70,344,"ACTIVE TIME  "+to_string(elapsed/3600)+"H "+to_string(elapsed/60%60)+"M",1.15,cream);
     label(70, 317, divide::objective(), 1.25, amber);
     return;
   }

@@ -389,7 +389,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRR", 4);
+  f.write("PHRS", 4);
   f.write((char *)&g, sizeof g);
   f.write((char *)&visits.mask, sizeof visits.mask);
   for (int i = 0; i < 10; ++i)
@@ -430,7 +430,7 @@ void restore() {
     return true;
   };
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRR" || string(header, 4) == "PHRQ" || string(header, 4) == "PHRP" ||
+      (string(header, 4) == "PHRS" || string(header, 4) == "PHRR" || string(header, 4) == "PHRQ" || string(header, 4) == "PHRP" ||
        string(header, 4) == "PHRO" || string(header, 4) == "PHRN" ||
        string(header, 4) == "PHRM" || string(header, 4) == "PHRL" ||
        string(header, 4) == "PHRK" || string(header, 4) == "PHRJ" ||
@@ -443,7 +443,7 @@ void restore() {
        string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
        string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
        string(header, 4) == "PHR2") &&
-      readState(header[3] == 'Q' ? offsetof(State, ascent) : header[3] == 'P'   ? offsetof(State, hallLift)
+      readState(header[3] == 'R' ? offsetof(State, teams) : header[3] == 'Q' ? offsetof(State, ascent) : header[3] == 'P'   ? offsetof(State, hallLift)
                 : header[3] == 'O' ? offsetof(State, opened)
                 : header[3] == '2' ? offsetof(State, open)
                 : header[3] == '3' ? offsetof(State, weapon)
@@ -472,6 +472,15 @@ void restore() {
       tmp.open = tmp.feed = 1;
       tmp.shutter = 4;
     }
+    if(tmp.localTeam<0||tmp.localTeam>=4||!isfinite(tmp.journeySeconds)||tmp.journeySeconds<0)return;
+    if(header[3]=='R' && (tmp.ascent.flags&(1u<<20)) && (tmp.ascent.flags&divide::defence)){
+      // Pre-S saves lost the station actors when the summit spawned.
+      // Leave the evacuated stations empty instead of inventing loot.
+      tmp.localTeam=1;
+      tmp.initializedTeams=3;
+      tmp.teams[0].taken=15;
+      for(auto &e:tmp.teams[0].guards){e.hp=0;e.fall=1;}
+    }
     if (tmp.transit < 0 || tmp.transit > 6 || tmp.transit == 4 ||
         (tmp.transit == 2 && tmp.level == 3 && !tmp.returning))
       return;
@@ -489,7 +498,7 @@ void restore() {
       if (!f.read((char *)&restored.mask, sizeof restored.mask) ||
           restored.mask >= 1024)
         return;
-      size_t span = header[3] == 'Q' ? offsetof(State, ascent) : header[3] == 'P'   ? offsetof(State, hallLift)
+      size_t span = header[3] == 'R' ? offsetof(State, teams) : header[3] == 'Q' ? offsetof(State, ascent) : header[3] == 'P'   ? offsetof(State, hallLift)
                     : header[3] == 'O' ? offsetof(State, opened)
                     : header[3] == 'M' ? offsetof(State, units)
                     : header[3] == 'N' ? offsetof(State, outfit)

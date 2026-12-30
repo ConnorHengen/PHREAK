@@ -13,6 +13,26 @@ for i,name in enumerate(['icefall','refuge','col','span']):
             casing(x-.44,.66,z-.39,x+.44,1.33,z-.35,16+i,2)
             rail((x-.48,1.48,z),(x+.48,1.48,z),.08,110)
         group(name+'_controls')
+    if i in (0,2):
+        for row in (out/'cover.txt').read_text().splitlines():
+            site,x,z,w,d,h,t=map(float,row.split())
+            if site!=i:continue
+            # Cargo sleds on the ice, power converters around the dish.
+            casing(x-w*.5,-.25,z-d*.5,x+w*.5,h-.08,z+d*.5,t,1.35)
+            casing(x-w*.5,h-.08,z-d*.5,x+w*.5,h,z+d*.5,48,1.2)
+            for u in [x-w*.38,x+w*.38]:
+                for v in [z-d*.5,z+d*.5]:
+                    rail((u,0,v),(u,h,v),.07,110)
+                rail((u,h,z-d*.5),(u,h,z+d*.5),.05,4)
+            if i==2:
+                for j in range(5):
+                    y=.21+.14*j
+                    rail((x-w*.32,y,z-d*.51),(x+w*.32,y,z-d*.51),.051,4)
+                casing(x-.21,h-.28,z-d*.5-.05,x+.21,h-.13,z-d*.5,63,1.85)
+            else:
+                for side in [-1,1]:
+                    rail((x-w*.52,.12,z+d*.4*side),(x+w*.52,.12,z+d*.4*side),.098,7)
+        group(name+'_stores')
     if i==0:
         for z in [-6,6]:
             for x in [-2,2]:

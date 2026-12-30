@@ -4,7 +4,7 @@ float eyelid(int hp, int index, float now) {
     return .045f;
   return 1 - .94f * max(0.f, 1 - abs(remainder(now + index, 3.7f)) * 12);
 }
-bool shieldUnit(int i) { return g.level > 0 && !role(i) && i == 1; }
+bool shieldUnit(int i) { return (g.level > 0 || (divide::active()&&g.localTeam>=2)) && !role(i) && i == 1; }
 bool rusher(int i) { return g.level > 0 && role(i) == 1 && !specialist(i); }
 void guard(Guard &e, int index, int outfit = -1, float facing = 0,
            bool scared = false, bool hero = false, bool poseOnly = false) {
@@ -20,6 +20,13 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   bool alien = !local && role(index) == 1,
        scientist = local || role(index) == 2;
   bool elite = specialist(index);
+  // Field sentries lower the barrel on patrol and lift it into the shoulder
+  // before firing. Use the same turn for the upper arms and weapon.
+  float readyPitch=0;
+  if(!local && !hero && divide::active() && g.localTeam && e.hp>0){
+    readyPitch=.46f*(1-clamp(g.minds[index].scan,0.f,1.f));
+    if(e.delay>3.02f)readyPitch-=.09f*(e.delay-3.02f)/.18f;
+  }
   float breath = sin(clockTime * 3 + index) * .009f * (1 - e.fall);
   bool working =
       !local && scientist && (g.p - e.p).len() > 3.25f && g.fear < .1f;
@@ -146,7 +153,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
               : scientist ? 1.12f - shield * 1.87f -
                                 (!local && g.step && s > 0 ? .91f : 0)
               : alien     ? .66f - swipe * 1.1f + .29f * step
-                          : 0;
+                          : readyPitch;
           if (alien)
             p = pivot[base + 1] +
                 (p - pivot[base + 1]).yaw(s * (.52f - .41f * swipe));
@@ -397,7 +404,8 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   }
   region(9);
   if (gunType(index) >= 3) {
-    fieldGun(gunType(index), world({0, 1.30f, .45f}), Z.yaw(state.facing), Y);
+    fieldGun(gunType(index), world({0, 1.30f-.42f*sin(readyPitch), .45f*cos(readyPitch)}),
+             Z.pitch(-readyPitch).yaw(state.facing), Y.pitch(-readyPitch).yaw(state.facing));
     id = 0;
     return;
   }

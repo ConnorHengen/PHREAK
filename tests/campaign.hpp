@@ -243,6 +243,49 @@ int campaignTest() {
       if (!valid(at(0, 19.6f)) || !valid(at(0, -10.8f)))
         return 617;
     }
+    // Restoring a previous-generation summit save must not clone the
+    // summit team when the player returns to Talus.
+    {
+      auto legacy = g;
+      legacy.ascent.flags |= divide::defence;
+      legacy.guards[1].hp = 42;
+      ofstream out(savePath, ios::binary);
+      out.write("PHRR", 4);
+      out.write((char *)&legacy, offsetof(State, teams));
+      decltype(visits.mask) mask = 0;
+      out.write((char *)&mask, sizeof mask);
+      out.close();
+      restore();
+      if (g.localTeam != 1 || g.guards[1].hp != 42)
+        return 646;
+      g.p = divide::point(0, 0, -23);
+      divide::deploy();
+      if (g.localTeam != 0 || g.guards[1].hp != 0 || g.taken != 15)
+        return 647;
+      g = legacy;
+      g.ascent.flags &= ~divide::defence;
+    }
+    g.guards[1].hp = 27;
+    g.injury[1].limp = true;
+    g.bills[0] = 3;
+    g.taken = 1;
+    g.journeySeconds = 632;
+    for (int region : {0, 2}) {
+      g.p = divide::site(region) - Z * 11;
+      divide::deploy();
+      if (g.localTeam != (region == 0 ? 2 : 3) || g.guards[1].hp != 75 ||
+          g.taken)
+        return 640;
+      for (auto e : g.guards)
+        if (!valid(e.p))
+          return 641;
+      V cargo =
+          divide::site(region) + (region == 0 ? V{-6, 0, -10} : V{-5, 0, -11});
+      if (valid(cargo) || !lowWall(cargo) || !valid(cargo + Y * 1.56f))
+        return 648;
+      g.guards[1].hp = 39 + region;
+      shoot(g.p, 0, .05f, region ? "col-watch.png" : "crossing-watch.png");
+    }
     g.p = divide::crown() - Z * 21;
     divide::deploy();
     if (!divide::finalReady() || divide::cleared())
@@ -256,6 +299,26 @@ int campaignTest() {
     divide::deploy();
     if (!divide::cleared())
       return 635;
+    saveGame();
+    g = State{};
+    restore();
+    if (g.localTeam != 1 || g.journeySeconds != 632)
+      return 642;
+    g.p = divide::point(0, 0, -23);
+    divide::deploy();
+    if (g.localTeam || g.guards[1].hp != 27 || !g.injury[1].limp ||
+        g.bills[0] != 3 || g.taken != 1 || !divide::cleared())
+      return 643;
+    for (int region : {2, 0}) {
+      g.p = divide::site(region) - Z * 11;
+      divide::deploy();
+      if (g.guards[1].hp != 39 + region)
+        return 644;
+    }
+    g.p = divide::crown() - Z * 21;
+    divide::deploy();
+    if (!divide::cleared() || g.guards[0].hp)
+      return 645;
     g.guards[0].hp = 75;
     for (int sign : {-1, 1}) {
       g.p = divide::switchBox(sign) - Z;

@@ -249,3 +249,9 @@ Future Everest uses C and C++ only for host code. On macOS CMake downloads Apple
 Use F3 in windowed mode to see the backend, frame rate, CPU draw time and triangle counts in the title bar. Set PHREAK_REFERENCE=1 before launching to compare against software rendering. Run the executable with --gpu-smoke on a native desktop for a single presented frame or --render-check for a headless submission test.
 
 After changing level geometry, run the rebuilt executable with --bake-lighting and copy its assets/light PNGs back into the source assets/light directory. See [engine progress](docs/PROGRESS.md) and [verification limits](docs/KNOWN_ISSUES.md).
+
+### Mountain campaign playtesting
+
+On the map, Active Time is accumulated simulation time in the loaded checkpoint. Reloading restores that value. It excludes paused menus and does not count attempts discarded on death. For a full playthrough measurement also record wall time, retries and optional rescues separately.
+
+Set `EVEREST_PROFILE30=1` when launching a native build. The existing profiler logs 300-frame windows with p50, p95, p99, worst frame and number over 33.33 ms. Mountain area identifiers are 20 for the station group and approaches, 21 for Crown, 22 for the icefall and 23 for South Col. Remain in each region for a full sample window. Record the backend, hardware and settings alongside the output. Headless tests do not establish Metal or DirectX 11 performance.
