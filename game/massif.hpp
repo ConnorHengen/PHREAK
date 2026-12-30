@@ -1,5 +1,6 @@
 #include "vendor/Terrain3D/grid.hpp"
 #include "game/khumbu.hpp"
+#include "game/expedition.hpp"
 namespace relief {
 unsigned char data[512 * 512 * 2];
 bool load() {
@@ -37,10 +38,16 @@ void mountain(Section a, Section b, int side) {
       float blend = clamp((d - 1.8f) / 25.f, 0.f, 1.f);
       v.y += (max(edge.y + 2.f, relief::sample(v.x, v.z)) - v.y) * blend;
       // Windward cornice and a low, open valley rim opposite it.
-      if(side<0)v.y=edge.y+min(.7f,d*.22f)-d*.43f+ridge*min(d*.1f,1.6f);
-      else{
-        v.y=edge.y+min(d*.62f,6.f)+ridge*min(d*.23f,1.1f)+blend*min(5.f,v.y*.13f);
-        if(auto f=khumbu::face(edge.z);f&&d<=7)v.y=min(v.y,edge.y+f->rise-.36f);
+      if (side < 0)
+        v.y =
+            edge.y + min(.7f, d * .22f) - d * .43f + ridge * min(d * .1f, 1.6f);
+      else {
+        v.y = edge.y + min(d * .62f, 6.f) + ridge * min(d * .23f, 1.1f) +
+              blend * min(5.f, v.y * .13f);
+        if (auto f = khumbu::face(edge.z); f && d <= 7)
+          v.y = min(v.y, edge.y + f->rise - .36f);
+        if (auto f = ridge::entry(); f && abs(edge.z - f->z) < 5 && d > 1)
+          v.y = min(v.y, edge.y + f->rise - 1.5f);
       }
       vertices[j * (width + 1) + i] = {v, (d + v.y * .32f) * .26f,
                                        edge.z * .26f};

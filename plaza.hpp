@@ -198,6 +198,7 @@ void plazaWorld() {
       V start{b.x + s * b.r, b.y, b.z}, end{c.x + s * c.r, c.y, c.z};
       if (!b.h) {
         if (s < 0) continue; // Open valley on the Everest side.
+        if (auto f=ridge::entry(); f && f->z>=b.z && f->z<=c.z) continue;
         quad(start + X * (s * 9) - Y * 12, end - start, Y * 34, 144, 1.45, 6);
       } else if (s == (j % 2 ? 1 : -1)) {
         V span = end - start;

@@ -354,6 +354,8 @@ void overlay() {
             cream);
       rect(303, 76, 192, 5, 0xff17112b);
       rect(303, 76, 192 * g.cave.hp / 140, 5, amber);
+    } else if (ridge::on(g.p)) {
+      label(22,68,"UPHILL   /   E",1.5,cyan);
     } else if (g.level && !cut && !(jamming() && g.p.z > 81)) {
       V delta = (needsPanel()     ? devicePos()
                  : g.transit == 1 ? threshold()
@@ -397,7 +399,7 @@ void overlay() {
           }
       }
     }
-    if (jamming() && g.p.z > 81) {
+    if (!ridge::on(g.p) && jamming() && g.p.z > 81) {
       bezel(222, 46, 356, 46);
       label(240, 56,
             alternativeFeed() ? "INTERCEPTOR   /   CINEMA BYPASS READY"
@@ -413,7 +415,8 @@ void overlay() {
                            "04   /   TRANSMIT FROM ROOF"};
     ice::glass(498, 12, 284, 41);
     ice::type(510, 25,
-              g.cave.active    ? (g.cave.cleared ? "REACH THE UPPER EXIT"
+              ridge::on(g.p)   ? "REACH THE SUMMIT RADIO"
+              : g.cave.active  ? (g.cave.cleared ? "REACH THE UPPER EXIT"
                                   : g.cave.phase > hollow::shelf(g.p.z)
                                       ? "FOLLOW   /   CLIMB THE ICE"
                                       : "DODGE ICE   /   JUMP THE SLAM")

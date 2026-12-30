@@ -20,7 +20,7 @@ void renderScene() {
   lighting::select();
   gpu::start();
   gpu::frame.constants.projection.w =
-      g.level && outside(cam) ? .00062f * (min(g.level, 3) + 1) : .00038f;
+      ridge::on(g.p) ? .00023f : g.level && outside(cam) ? .00062f * (min(g.level, 3) + 1) : .00038f;
   if (powder::deep())
     powder::indexTiles();
   shotFaces.clear();

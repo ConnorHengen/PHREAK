@@ -149,6 +149,85 @@ int campaignTest() {
       g.look = .21f;
       scene();
       record(("everest" + to_string(f.level) + ".png").c_str());
+      // Walk from the ice shelf all the way onto the glacier.
+      g.p = khumbu::anchor(f.z) + X * .92f + Y * f.rise;
+      for (int j = 0; g.p.x < ridge::start + 2; j++) {
+        if (j > 1000)
+          return 440 + f.level;
+        walkAxis(X * .1f);
+        g.p.y = ground(g.p);
+      }
+      if (!ridge::indoors(g.p) || outside(g.p))
+        return 450 + f.level;
+      for (int i = 0; i < ridge::legs(); i++) {
+        float x = ridge::fissure(i);
+        V rim{x + 2, 0, f.z};
+        rim.y = ridge::height(rim.x, rim.z);
+        if (ground(rim) > rim.y - 18)
+          return 460;
+        rim.z += ridge::side(i) * 8;
+        if (abs(ground(rim) - ridge::height(rim.x, rim.z)) > .01f)
+          return 461;
+        g.p = {ridge::lip(i) - 1, 0, f.z};
+        g.p.y = ground(g.p);
+        action();
+        if (g.grip.mode != 4)
+          return 462;
+        for (int t = 0; t < 500 && g.grip.mode; t++)
+          gripTick(1, .01f);
+        if (g.grip.mode || !valid(g.p) || abs(ground(g.p) - g.p.y) > .01f)
+          return 463;
+      }
+      g.p = ridge::console(ridge::legs()) -
+            Z * (ridge::side(ridge::legs()) * 1.2f);
+      if (!valid(g.p) || !ridge::summitRadio() || !ridge::atConsole() ||
+          abs(ground(g.p) + ridge::origin() - 8848.75f) > .1f)
+        return 464;
+      if (f.level == 1) {
+        auto viewAt = [&](float x, float w, float angle, float look,
+                          const char *name) {
+          g.p = {x, ridge::height(x, f.z + w), f.z + w};
+          g.angle = angle;
+          g.look = look;
+          scene();
+          record(name);
+        };
+        viewAt(100, 16, -2.18f, .11f, "refuge.png");
+        viewAt(89.5f, 4, 0, .025f, "observatory.png");
+        for (int j = 0; j < 38; j++) {
+          walkAxis(Z * .1f);
+        }
+        if (!ridge::indoors(g.p) || ridge::cross(g.p) < 7.6f || outside(g.p))
+          return 468;
+        viewAt(82, 0, .85f, -.08f, "radio.png");
+        viewAt(138, 7, pi * .5f, .04f, "serac.png");
+        viewAt(311, 0, pi * .5f, .22f, "slide.png");
+        auto oldSlide = ridge::slide;
+        auto oldNotice = notice;
+        float oldHurt = hurt;
+        g.p = {ridge::station(0) + 257, 0, f.z};
+        g.p.y = ground(g.p);
+        int life = g.hp;
+        ridge::tick(.01f);
+        if (!ridge::warning() || g.hp != life)
+          return 465;
+        for (int j = 0; j < 515; j++)
+          ridge::tick(.01f);
+        scene();
+        record("avalanche.png");
+        for (int j = 0; j < 55; j++)
+          ridge::tick(.01f);
+        if (g.hp != life - 32)
+          return 466;
+        g.p = {ridge::fissure(0) + 2, 0, f.z};
+        g.p.y = ground(g.p);
+        ridge::tick(.01f);
+        if (!valid(g.p) || g.hp != life - 56 || g.p.x > ridge::start + 1)
+          return 467;
+        ridge::slide = oldSlide;
+        notice = oldNotice;
+        hurt = oldHurt;
+      }
       thirdPerson = true;
     }
     g = prior;

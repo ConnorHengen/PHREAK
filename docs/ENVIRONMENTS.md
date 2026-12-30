@@ -97,3 +97,43 @@ the native game.
 For playable climbs, approach the marked right wall at level/Z pairs
 1/13, 5/26, 6/51 and 3/90. Use interact and hold forward to ascend, strafe to
 traverse or back down to release. The exchange test exercises all four mantles.
+
+## South Ridge expeditions
+
+At a trailhead, mantle the frozen face and follow the raised truss east.
+The shelter at the far end is camp zero. Follow the striped poles uphill.
+The four approaches reuse the same south ridge data, each registered to the
+current district. They do not change the campaign's story gates.
+
+| District | Start elevation | Survey length from camp zero |
+|---|---:|---:|
+| Plaza Underpass | 5,670 m plus local relief | 10.24 km |
+| High Street | 6,100 m plus local relief | 8.64 km |
+| Echo Weather | 6,290 m plus local relief | 8.00 km |
+| Skyline Pirate TV | 6,710 m plus local relief | 7.04 km |
+
+Open the map on the mountain for a profile of the current 320 m leg.
+East leads to the summit. West leads back to the district. The two
+crossings reconnect on the far side of each crevasse. Use interact on the
+central ice wall, then climb and mantle, or traverse the outer snow ramp.
+When a slab breaks, leave the red band or wait below it until the slide passes.
+A fall into a crevasse costs 24 health and returns you to the previous camp.
+
+Walk through the lit doorway to thaw. Use the green radio to warm up, recover
+up to 30 health and save. At camp zero, every fifth camp and the summit, the
+side doorway leads to a separate instrument room below the radome.
+The summit radio sends a signal and returns you to the original ledge with
+one magazine of spare ammunition. The expedition is optional.
+
+### Implementation limits
+
+The playable corridor is 52 m wide. The source field provides the distant
+mountains, flanks and 26% of the normalized station elevation profile.
+The remainder grades the trail for traversal. Snow displacement is visual
+above the collision floor. Crossings, shelters and cliffs reuse parametric
+kits. Avalanches are timed hazards with a moving damage front, not fluid
+simulations. The districts remain separate local coordinate systems.
+
+The route logic lives in game/expedition.hpp, the visible structures in
+game/refuges.hpp and the interaction and hazard logic in actions.hpp.
+Run the exchange test for approach, axe, shelter, summit and hazard checks.

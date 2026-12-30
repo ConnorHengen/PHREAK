@@ -97,6 +97,12 @@ void arrivalDeck() {
   });
 }
 void world() {
+  if (!kits::baking && ridge::entry()) {
+    id = 0;
+    ridge::draw();
+    if (cam.x > 125)
+      return;
+  }
   id = 0;
   drawingCabin = true;
   passages();

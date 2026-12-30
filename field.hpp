@@ -120,37 +120,68 @@ void draw() {
             1.45f, n == ordinal() ? amber : cream);
     }
     int l = sector(district);
-    label(372, 95, "SURVEY   /   STREET TRACE", 1.5f, cyan);
-    auto point = [l](float t) {
-      if (!l)
-        return V{0, 0, t * 71 - 22};
-      int j = min(8, int(t * 9));
-      auto &p = missions[l - 1].path;
-      float f = t * 9 - j;
-      return V{p[j].x + (p[j + 1].x - p[j].x) * f,
-               p[j].y + (p[j + 1].y - p[j].y) * f, 0};
-    };
-    int seen = 0;
-    for (int i = 0; i < 216; i++) {
-      float t = i / 216.f;
-      bool known = g.survey[l] & (1u << (i / 8));
-      if (known)
-        ++seen;
-      if (!known)
-        continue;
-      V a = point(t);
-      rect(545 + int(a.x * 5), 323 - i * 9 / 10, 10, 4, a.y > 1 ? cream : cyan);
+    if (l == g.level && ridge::on(g.p)) {
+      int n = clamp(int((g.p.x - ridge::start) / ridge::interval), 0,
+                    ridge::legs() - 1);
+      label(372, 95, "EVEREST   /   SOUTH RIDGE", 1.6f, cyan);
+      label(372, 122,
+            "CAMP " + to_string(n) + "   >   " +
+                (n + 1 == ridge::legs() ? string("SUMMIT") : to_string(n + 1)),
+            1.65f, cream);
+      auto px = [&](float x) {
+        return 390 + int(clamp(x - ridge::station(n), 0.f, 320.f));
+      };
+      rect(390, 174, 320, 104, steel);
+      rect(px(ridge::fissure(n)), 174, 6, 104, dark);
+      for (float w : {8.f, -18.f})
+        rect(px(ridge::fissure(n)) - 2, 222 + int(w * 2 * ridge::side(n)), 10,
+             7, cyan);
+      rect(px(ridge::lip(n)), 196, 5, 60, cream);
+      rect(635, 174, 27, 104, 0xffa43a57);
+      for (int x : {390, 698})
+        rect(x, 216, 12, 20, cyan);
+      rect(px(g.p.x) - 4, 222 + int(ridge::cross(g.p) * 2), 8, 8, amber);
+      label(372, 292, "CYAN  /  REFUGE + BRIDGES", 1.4f, cyan);
+      label(372, 315, "WHITE  /  ICE FACE      RED  /  SLIDE", 1.4f, cream);
+      label(372, 340,
+            to_string(int(ridge::origin() + g.p.y)) + " M   /   " +
+                to_string(int(max(0.f, ridge::summit() - g.p.x))) + " M LEFT",
+            1.5f, amber);
+    } else {
+      label(372, 95, "SURVEY   /   STREET TRACE", 1.5f, cyan);
+      auto point = [l](float t) {
+        if (!l)
+          return V{0, 0, t * 71 - 22};
+        int j = min(8, int(t * 9));
+        auto &p = missions[l - 1].path;
+        float f = t * 9 - j;
+        return V{p[j].x + (p[j + 1].x - p[j].x) * f,
+                 p[j].y + (p[j + 1].y - p[j].y) * f, 0};
+      };
+      int seen = 0;
+      for (int i = 0; i < 216; i++) {
+        float t = i / 216.f;
+        bool known = g.survey[l] & (1u << (i / 8));
+        if (known)
+          ++seen;
+        if (!known)
+          continue;
+        V a = point(t);
+        rect(545 + int(a.x * 5), 323 - i * 9 / 10, 10, 4,
+             a.y > 1 ? cream : cyan);
+      }
+      if (l == g.level) {
+        int x = 550 + clamp(int(g.p.x * 5), -155, 155),
+            y = 324 - int(progress() * 194);
+        for (int i = 0; i < 17; i++)
+          rect(x + int(i * sin(g.angle)), y - int(i * cos(g.angle)), 3, 3,
+               amber);
+        rect(x - 4, y - 4, 9, 9, amber);
+      }
+      if (l == 5 && g.ruptured)
+        label(372, 314, "MAIN CLOSED / POOL EAST", 1.4f, amber);
+      label(372, 340, to_string(seen * 100 / 216) + "%   MAPPED", 1.5f, amber);
     }
-    if (l == g.level) {
-      int x = 550 + clamp(int(g.p.x * 5), -155, 155),
-          y = 324 - int(progress() * 194);
-      for (int i = 0; i < 17; i++)
-        rect(x + int(i * sin(g.angle)), y - int(i * cos(g.angle)), 3, 3, amber);
-      rect(x - 4, y - 4, 9, 9, amber);
-    }
-    if (l == 5 && g.ruptured)
-      label(372, 314, "MAIN CLOSED / POOL EAST", 1.4f, amber);
-    label(372, 340, to_string(seen * 100 / 216) + "%   MAPPED", 1.5f, amber);
   } else if (page == 1) {
     photo(35, 87, 280);
     for (int i = 0; i < 11; i++) {

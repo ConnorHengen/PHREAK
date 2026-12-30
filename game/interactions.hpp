@@ -30,6 +30,7 @@ float obstacleTop(V p) {
   return top;
 }
 float ground(V p) {
+  if(ridge::on(p))return ridge::floorAt(p);
   float shelf=khumbu::terrace(p);if(shelf>-900)return shelf;
   if (g.cave.active)
     return hollow::rise * hollow::shelf(p.z);
@@ -64,8 +65,17 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
-  float shelf=khumbu::terrace(p);if(shelf>-900)return p.y>=shelf-.21f;
-  if(khumbu::face(p.z)&&p.x>khumbu::anchor(p.z).x-.6f&&p.x<khumbu::anchor(p.z).x&&p.y>=section(p.z).y+2)return true;
+  if (ridge::on(p))
+    return ridge::validAt(p);
+  if (ridge::on(g.p) && p.x > 0 && p.x < ridge::start && abs(p.x - g.p.x) < 1 &&
+      abs(p.z - g.p.z) < 1 && p.x >= ridge::apron(p.z))
+    return false;
+  float shelf = khumbu::terrace(p);
+  if (shelf > -900)
+    return p.y >= shelf - .21f;
+  if (khumbu::face(p.z) && p.x > khumbu::anchor(p.z).x - .6f &&
+      p.x < khumbu::anchor(p.z).x && p.y >= section(p.z).y + 2)
+    return true;
   if (g.cave.active)
     return hollow::walk(p);
   if (slabBlocks(p))
@@ -152,6 +162,7 @@ string prompt() {
     return "";
   if (g.ride)
     return "";
+  if(ridge::on(g.p))return ridge::hint();
   Ladder ladder;
   if (hall::atRack())
     return string("E   /   TAKE ") + guns[hall::plan()->gun].name;
@@ -331,6 +342,12 @@ void followSlope(bool planted, bool wet) {
     g.p.y -= drop;
 }
 void walkAxis(V d) {
+  if (ridge::on(g.p)) {
+    V next = g.p + d;
+    if (valid(next))
+      g.p = next;
+    return;
+  }
   V q = g.p + d;
   if (inFreight() && d.dot(d) > 0 && bumpCargo(q, d))
     return;

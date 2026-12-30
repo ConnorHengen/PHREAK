@@ -154,7 +154,8 @@ void rasterBand(const BatchFace &face, int low, int high) {
       right = min(W - 1, int(max({p.x, b.p.x, c.p.x})));
   int top = max(0, int(min({p.y, b.p.y, c.p.y}))),
       bottom = min(H - 1, int(max({p.y, b.p.y, c.p.y})));
-  bool exterior = gpu::frame.constants.projection.w > .0004f;
+  const float fogDensity = gpu::frame.constants.projection.w;
+  bool exterior = fogDensity > .0004f || fogDensity == .00023f;
   for (int y = max(top, low); y <= min(bottom, high); y++) {
     int x0 = left, x1 = right;
     if (right - left > 16) {
@@ -485,7 +486,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
                                       upAxis * ((y - 225) / lens)),
                                      intensity);
       float fog = min(
-          .96f, z * z * (exterior ? .00062f * (min(g.level, 3) + 1) : .00038f));
+          .96f, z * z * fogDensity);
       U src = shade(color, intensity * (1 - fog), fog);
       if (t >= 116 && t <= 118)
         src = color;

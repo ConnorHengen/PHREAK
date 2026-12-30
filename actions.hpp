@@ -1,5 +1,82 @@
+namespace ridge {
+void interact() {
+  if (axes()) {
+    float x = lip(int((g.p.x - start) / interval)), z = g.p.z;
+    mountLadder({{x - .56f, height(x - .56f, z), z},
+                 {x + .92f, height(x + .92f, z), z}});
+    g.grip.normal = X;
+    g.grip.mode = 4;
+    g.angle = pi * .5f;
+  } else if (atConsole()) {
+    sound(660, .14f, .5f);
+    g.cold = 0;
+    g.hp = min(100, g.hp + 30);
+    if (summitRadio()) {
+      auto f = entry();
+      g.p = khumbu::anchor(f->z) + Y * f->rise + X * .92;
+      g.angle = -pi * .5f;
+      g.vy = 0;
+      g.reserve += guns[g.weapon].capacity;
+      saveGame();
+      announce("SUMMIT SIGNAL SENT   /   RETURNED TO TRAILHEAD");
+    } else
+      saveGame();
+  }
+}
+void tick(float dt) {
+  if (!on(g.p) || g.p.x < start) {
+    slide = {};
+    return;
+  }
+  int n = int((g.p.x - start) / interval);
+  float d = g.p.x - station(n);
+  if (slide.level != g.level || slide.leg != n)
+    slide = {g.level, n};
+  if (d > 226 && d < 279 && !slide.time) {
+    slide.time = .001f;
+    announce("SNOW SLAB BREAKING   /   CLEAR THE GULLY");
+    sound(68, 1, .9);
+  }
+  if (warning()) {
+    float last = slide.time;
+    slide.time += dt;
+    if (last < 3 && slide.time >= 3) {
+      sound(48, 2, 1);
+      pad.pulse(4);
+    }
+    if (!slide.hit && d >= 245 && d <= 272 &&
+        abs(cross(g.p) * side(n) - front()) < 3) {
+      slide.hit = true;
+      g.hp -= 32;
+      hurt = 1;
+      g.cold = min(1.f, g.cold + .35f);
+      pad.pulse(4);
+      sound(103, .45, .8);
+    }
+  }
+  if (g.p.y < height(g.p.x, g.p.z) - 5) {
+    g.p = {station(n) + .3f, height(station(n), axis()), axis()};
+    g.vy = 0;
+    g.grip = {};
+    g.hp -= 24;
+    hurt = 1;
+    announce("CREVASSE FALL   /   SAFETY LINE RECOVERED");
+  }
+  if (g.hp <= 0) {
+    session = false;
+    menu(4);
+  }
+}
+} // namespace ridge
 void action() {
-  if(khumbu::nearIce()){plantAxes();return;}
+  if (ridge::on(g.p)) {
+    ridge::interact();
+    return;
+  }
+  if (khumbu::nearIce()) {
+    plantAxes();
+    return;
+  }
   if (g.cave.active) {
     if (hollow::exitNear()) {
       g.p = g.cave.anchor;
@@ -284,8 +361,11 @@ void survival(float dt) {
     handTime = max(0.f, handTime - dt);
   float previousCold = g.cold;
   bool exposed = outside(g.p) || draft(g.p);
+  if (ridge::on(g.p))
+    exposed = !ridge::indoors(g.p);
   g.cold =
-      clamp(g.cold + dt * (exposed ? (g.level == 3 && used()
+      clamp(g.cold + dt * (exposed ? (ridge::on(g.p) ? .0065f
+                                      : g.level == 3 && used()
                                           ? .008f
                                           : .016f + .004f * min(3, g.level))
                                    : -.055f),

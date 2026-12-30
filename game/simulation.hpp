@@ -1,4 +1,5 @@
 void update(float dt) {
+  ridge::tick(dt);if(g.hp<=0)return;
   boomReach = min(1.f, boomReach + 4.8f * dt);
   hall::move(dt);
   alpine::tick(dt);

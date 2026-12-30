@@ -79,6 +79,10 @@ void gripTick(float push, float dt, float side = 0) {
     float prev = g.p.y;
     g.p.y = clamp(prev + push * dt * 1.27f, r.base.y, r.top.y - 1.45f);
     if(g.cave.active)g.p.x = clamp(g.p.x + side * dt, 95.2f, 104.8f);
+    else if(g.p.x>=ridge::start){
+      float z=clamp(g.p.z-side*dt,ridge::axis()-4.9f,ridge::axis()+4.9f);
+      g.p.z=r.base.z=r.top.z=z;
+    }
     else if(auto f=khumbu::face(g.p.z)){
       float z=clamp(g.p.z-side*dt,f->z-2.45f,f->z+2.45f);
       V a=khumbu::anchor(z);

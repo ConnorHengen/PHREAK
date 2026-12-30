@@ -103,7 +103,9 @@ V route(float z, float dx = 0) {
   return {a.x + dx, a.y, z};
 }
 bool flankValid(V);
+namespace ridge {bool on(V);bool indoors(V);}
 bool outside(V p) {
+  if (ridge::on(p)) return !ridge::indoors(p);
   if (g.cave.active)
     return false;
   if (g.level == 5 && flankValid(p))

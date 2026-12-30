@@ -1,3 +1,7 @@
+namespace ridge {
+float axis();
+float summit();
+} // namespace ridge
 // Terrain3D RF export, 1024 samples square. Local x east, z north.
 // The south approach is registered separately from the interior surveys.
 namespace khumbu {
@@ -19,9 +23,16 @@ void draw() {
   float cx = 516 + cam.x / metres,
         cy = 829 - (base[g.level] - 5520) * .072f - cam.z / metres;
   float eye = base[g.level] + cam.y;
+  float turn = .94f;
+  if (ridge::on(g.p)) {
+    float t = clamp((cam.x - 20) / 60, 0.f, 1.f);
+    turn += (-pi * .5f - turn) * t;
+    cx += (516 - (cam.z - ridge::axis()) / metres - cx) * t;
+    cy += (529 + (ridge::summit() - cam.x) / metres - cy) * t;
+  }
   float cp = cos(pitch), sp = sin(pitch);
   // Summit is west of the central line of travel.
-  V ahead = Z.yaw(yaw + .94f), right = X.yaw(yaw + .94f);
+  V ahead = Z.yaw(yaw + turn), right = X.yaw(yaw + turn);
   for (int y = 0; y < H; y++) {
     float h = clamp(.97f - ((225 - y) / lens + pitch) * 1.02f, 0.f, 1.f);
     fill_n(pixels + y * W, W, rgb(31 + 161 * h, 69 + 146 * h, 136 + 99 * h));

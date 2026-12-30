@@ -6,6 +6,7 @@ void surface(V a, V b, V c, V d, int mat, float l = 1) {
 #include "game/fabrication.hpp"
 #include "game/kits.hpp"
 #include "game/massif.hpp"
+#include "game/refuges.hpp"
 #include "game/atriums.hpp"
 #include "game/structures.hpp"
 #include "game/envelope.hpp"
