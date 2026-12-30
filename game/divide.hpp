@@ -89,93 +89,22 @@ struct Solid {
   int latch;
 };
 vector<Solid> model[3];
-void build() {
-  for (int i = 0; i < 3; i++) {
-    auto &parts = model[i];
+bool build() {
+  ifstream input("assets/divide/hulls.txt");
+  for (auto &parts : model)
     parts.clear();
-    auto add = [&](float x, float y, float z, float w, float h, float l,
-                   int tile, float gain = 1.15f, int latch = 0) {
-      V a = point(i, x, z) + Y * y;
-      parts.push_back({a, a + V{w, h, l}, tile, gain, latch});
-    };
-    int m = passes[i].wall;
-    // Buttressed entrance, inset clerestory, shelter canopy and insulated
-    // doors.
-    for (float s : {-1.f, 1.f}) {
-      for (int j = 0; j < 3; j++) {
-        float x = s * (3.6f + 3.3f * j);
-        add(x - .31, 0, -20.54, .62, 16, .65, 6);
-        add(x - .48, 0, -20.86, .96, 2, .91, 4);
-        add(x - .47, 2, -20.81, .94, .34, .86, 110);
-        add(x - 1.3, 6, -20.29, 2.6, 2.2, .15, 168);
-        add(x - 1.3, 8.2, -20.49, 2.6, .21, .32, 6);
-        add(x - 1.13, 3.25, -20.36, 2.26, .12, .32, 63, 2.3);
-      }
-      add(s * 3 - .14, 0, -23, .28, 4.8, .28, 6);
-      add(s * 3 - .18, .85, -23.08, .36, .4, .45, 110);
-      add(s * 8 - .22, 5, -6, .44, 12, .44, 4);
-      add(s * 9 - 1.22, 4.5, -6, 2.44, .23, .46, 63, 2.3);
-    }
-    add(-4, 4.65, -23.54, 8, .36, 3.6, 4);
-    add(-3.88, 4.5, -23.4, 7.76, .15, .2, 63, 2);
-    add(-12, 9, -20.65, 24, .7, .86, 4);
-    add(-12, 10, -20.35, 24, 1.2, .58, 110);
-    for (int j = -3; j <= 3; j++) {
-      add(j * 3 - .65, 0, -20.46, 1.3, 1.14, .42, 6);
-      if (!j)
-        parts.pop_back();
-    }
-    // Two staggered blast doors cut through a buried concrete powerhouse.
-    for (float x : {-12.f, 11.5f})
-      add(x, 0, -20, .5, 23, 40, m);
-    for (float z : {-20.f, 19.5f}) {
-      float y = z < 0 ? 0 : 12;
-      add(-12, y, z, 10, 23 - y, .5, m);
-      add(2, y, z, 10, 23 - y, .5, m);
-      add(-2, y + 4, z, 4, 19 - y, .5, m);
-      for (float x : {-2.2f, 2.f})
-        add(x, y, z - .18, .2, 4, .86, 110);
-      add(-2, y + 3.7, z - .24, 4, .2, 1, 63, 2);
-    }
-    add(-2, 12, 19.6, 4, 3.7, .32, 4, 1, 1 << i);
-    add(-12, 22.5, -20, 24, .5, 40, 50);
-    // Switchback baffles: turn left at the intake, right at the exchange.
-    float s = i == 1 ? -1.f : 1.f;
-    add(s > 0 ? -3 : -11.5, 0, -11, 14.5, 7, .6, m);
-    add(s > 0 ? -11.5 : -3, 0, 9, 14.5, 17, .6, m);
-    add(-1.56, 0, -11.2, 3.12, 3.8, 1, 110, 1, 8 << i);
-    parts[parts.size() - 3].b.x = passes[i].x - 1.55f;
-    parts[parts.size() - 3].a.x = passes[i].x + (s > 0 ? -3.f : -11.5f);
-    add(1.55, 0, -11, s > 0 ? 9.95 : 1.45, 7, .6, m);
-    // Terminal bays, cable runs, ribbed retaining walls and work lights.
-    add(-6, 12, 14, 3, 1, 1.5, 6);
-    add(-5.5, 13, 14.6, 2, 1.42, .8, 4);
-    add(-5.35, 13.14, 14.54, 1.7, 1.07, .06, 16 + i, 1.9);
-    for (int j = -3; j <= 3; j++) {
-      float z = j * 5.f;
-      for (float x : {-11.5f, 10.9f})
-        add(x, 0, z, .6, 22.6, .58, 6);
-      add(-11.4, 19, z, 22.8, .52, .48, 7);
-      add(-3, 18.8, z, 6, .2, .36, 63, 2);
-    }
-    if (i == 0) {
-      for (int j = 0; j < 3; j++) {
-        add(4 + j * 2, 0, -18, 1.6, 2.8, 5, 4);
-        add(4 + j * 2, 2.8, -18, 1.6, .28, 5, 110);
-      }
-    } else if (i == 1) {
-      for (int j = 0; j < 4; j++)
-        for (int k = 0; k <= j % 3; k++)
-          add(-10 + 1.65 * j, k * 1.5, -18, 1.5, 1.5, 2.6, 24);
-      add(-10, 6, -17, 20, .6, 1, 110);
-    } else {
-      for (float x : {4.f, 6.f, 8.f}) {
-        add(x, 12, 14, 1.8, 4, 4, 6);
-        for (int j = 0; j < 6; j++)
-          add(x + .12, 12.4 + .52 * j, 13.92, 1.5, .36, .08, j % 2 ? 17 : 16);
-      }
-    }
+  int i;
+  Solid b{};
+  while (input >> i) {
+    if (i < 0 || i >= 3 ||
+        !(input >> b.a.x >> b.a.y >> b.a.z >> b.b.x >> b.b.y >> b.b.z >>
+          b.tile >> b.gain >> b.latch))
+      return false;
+    V base = point(i, 0, 0);
+    model[i].push_back({base + b.a, base + b.b, b.tile, b.gain, b.latch});
   }
+  return input.eof() && !model[0].empty() && !model[1].empty() &&
+         !model[2].empty();
 }
 bool open(const Solid &b) { return b.latch && (g.ascent.flags & b.latch); }
 bool valid(V p) {

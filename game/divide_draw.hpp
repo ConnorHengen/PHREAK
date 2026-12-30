@@ -103,45 +103,102 @@ void stream() {
       }
   }
 }
+struct StationFace {
+  Point p[3];
+  int tile;
+  float light;
+};
+using Building = vector<StationFace>;
+Building readStation(int i) {
+  const char *paths[] = {"assets/divide/intake.glb",
+                         "assets/divide/exchange.glb",
+                         "assets/divide/array.glb"};
+  cgltf_options opts{};
+  cgltf_data *data = nullptr;
+  if (cgltf_parse_file(&opts, paths[i], &data))
+    return {};
+  unique_ptr<cgltf_data, decltype(&cgltf_free)> cleanup(data, cgltf_free);
+  if (cgltf_load_buffers(&opts, data, paths[i]) || cgltf_validate(data))
+    return {};
+  Building out;
+  for (size_t n = 0; n < data->nodes_count; n++) {
+    auto &node = data->nodes[n];
+    if (!node.mesh)
+      continue;
+    float m[16];
+    cgltf_node_transform_world(&node, m);
+    for (size_t j = 0; j < node.mesh->primitives_count; j++) {
+      auto &pr = node.mesh->primitives[j];
+      auto pos = cgltf_find_accessor(&pr, cgltf_attribute_type_position, 0);
+      auto uv = cgltf_find_accessor(&pr, cgltf_attribute_type_texcoord, 0);
+      int tile, gain;
+      if (!pr.indices || !pos || !uv || !pr.material || !pr.material->name ||
+          pr.type != cgltf_primitive_type_triangles || pr.indices->count % 3 ||
+          sscanf(pr.material->name, "atlas_%d_%d", &tile, &gain) != 2 ||
+          tile < 0 || tile > 255)
+        return {};
+      for (size_t k = 0; k < pr.indices->count; k += 3) {
+        StationFace f{};
+        f.tile = tile;
+        f.light = gain * .01f;
+        for (int c = 0; c < 3; c++) {
+          auto idx = cgltf_accessor_read_index(pr.indices, k + c);
+          float a[3], b[2];
+          if (!cgltf_accessor_read_float(pos, idx, a, 3) ||
+              !cgltf_accessor_read_float(uv, idx, b, 2))
+            return {};
+          auto coord = [&](int l) {
+            return m[l] * a[0] + m[l + 4] * a[1] + m[l + 8] * a[2] + m[l + 12];
+          };
+          f.p[c] = {{coord(0), coord(1), coord(2)}, b[0], b[1]};
+        }
+        out.push_back(f);
+      }
+    }
+  }
+  return out;
+}
+struct Station {
+  Building faces;
+  future<Building> job;
+  void submit(int i) {
+    V base = point(i, 0, 0);
+    float d = (cam - base).len();
+    if (d > 300) {
+      faces.clear();
+      return;
+    }
+    if (faces.empty()) {
+      if (!job.valid())
+        job = async(launch::async, readStation, i);
+      if (d > 150 && job.wait_for(chrono::seconds(0)) != future_status::ready)
+        return;
+      faces = job.get();
+      if (faces.empty())
+        throw runtime_error("Invalid station GLB " + to_string(i));
+    }
+    if (d > 150 || !fabrication::visible(base + Y * 14, 40))
+      return;
+    for (auto &f : faces) {
+      auto p = [&](int n) {
+        auto v = f.p[n];
+        v.p = v.p + base;
+        return v;
+      };
+      tri(p(0), p(1), p(2), f.tile, f.light);
+    }
+  }
+} stations[3];
 void draw() {
   id = 0;
   stream();
   for (int i = 0; i < 3; i++) {
-    if ((cam - point(i, 0, 0)).len() > 145)
+    stations[i].submit(i);
+    if ((cam - point(i, 0, 0)).len() > 150)
       continue;
-    for (auto b : model[i])
-      if (!open(b))
-        box(b.a, b.b - b.a, b.tile, b.gain, (b.b - b.a).len() > 5 ? 2.8f : 0);
-    auto p = [&](float x, float y, float z) { return point(i, x, z) + Y * y; };
-    // Paired mains, pipe saddles and hoists above the ramp.
-    for (int s : {-1, 1}) {
-      for (int k = 0; k < 3; k++)
-        pipe(p(10 * s, 15 + k, -19), p(10 * s, 15 + k, 19), .29, 4);
-      for (int k = -2; k <= 2; k++) {
-        pipe(p(10 * s, 15, k * 6), p(10 * s, 19, k * 6), .1, 6);
-        pipe(p(10 * s, 18, k * 6), p(6 * s, 19, k * 6), .15, 6);
-      }
-    }
-    if (i == 1) {
-      // A sequence of uneven rock vaults covers the approach to the station.
-      for (int j = 0; j < 8; j++)
-        for (int k = 0; k < 10; k++) {
-          auto vault = [&](int j, int k) {
-            float a = k * pi / 10;
-            return p((8 + .7f * sin(j)) * cos(a), -1 + (8 + cos(j)) * sin(a),
-                     -20 - j);
-          };
-          surface(vault(j, k), vault(j + 1, k), vault(j + 1, k + 1),
-                  vault(j, k + 1), k % 3 ? 50 : 253, .97);
-        }
-    }
-    if (i == 2)
-      for (int j = -1; j <= 1; j++) {
-        V mast = p(j * 6, 23, 2);
-        pipe(mast, mast + Y * (13 - j * j * 5), .21, 6);
-        for (int a = 0; a < 4; a++)
-          pipe(mast + Y * (7 - a) - X * 2, mast + Y * (7 - a) + X * 2, .09, 4);
-      }
+    for (auto &b : model[i])
+      if (b.latch && !open(b))
+        box(b.a, b.b - b.a, b.tile, b.gain, 0);
     Guard npc;
     npc.p = point(i, 6, -6);
     npc.p.y = floorAt(npc.p);
