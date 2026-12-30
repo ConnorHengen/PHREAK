@@ -37,3 +37,11 @@ Run `blender -b -t 4 --python-exit-code 1 -P art/divide/expedition.py` from the 
 | North Array | Connect power beside the antenna | Align the dish from the opposite side |
 
 Every action saves progress in ascent flags 9–14. Earlier saves with completed relays will direct the player to any outstanding field operations. The end broadcast requires all six. The antenna and shelter use static props. Interacting with them changes objectives and game state without moving their meshes.
+
+## Rescue camps
+
+Run `blender -b -t 4 --python-exit-code 1 -P art/divide/bivouac.py` from the project root to export Bivouac.blend and bivouac.glb. Three locations share this two-tent kit. Approach the space between the tents, then interact to radio for extraction. Red field-map marks turn cyan after contact. Each call records two climbers, gives two rations, unlocks a pack and saves. These rescues are optional. The climbers disappear when extracted without a helicopter animation.
+
+## Terrain continuity
+
+Fine edge vertices interpolate between the adjacent coarse patch's shared samples, including snow displacement. A four-metre elevation cache uses the same terrain function to connect the streamed patches with the distant survey backdrop. The cache is built after loading station grades. It does not supply collision. Test the icefall and refuge on both GPU backends after changes to the streaming radius or backdrop projection.

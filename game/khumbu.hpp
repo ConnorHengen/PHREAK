@@ -1,3 +1,6 @@
+namespace divide {
+float farHeight(float, float);
+}
 namespace ridge {
 float axis();
 float summit();
@@ -36,7 +39,12 @@ void draw() {
     cx += (516 - (cam.z - ridge::axis()) / metres - cx) * t;
     cy += (529 + (ridge::summit() - cam.x) / metres - cy) * t;
   }
-  if(divide::active()){cx=516+(cam.x-2048)/metres;cy=529-(cam.z-2048)/metres;eye=7000+cam.y;turn=0;}
+  if (divide::active()) {
+    cx = 516 + (cam.x - 2048) / metres;
+    cy = 529 - (cam.z - 2048) / metres;
+    eye = 7000 + cam.y;
+    turn = 0;
+  }
   float cp = cos(pitch), sp = sin(pitch);
   // Summit is west of the central line of travel.
   V ahead = Z.yaw(yaw + turn), right = X.yaw(yaw + turn);
@@ -48,7 +56,12 @@ void draw() {
     float screen = (x - 400) / lens;
     V ray = ahead + right * screen;
     int bottom = H;
-    for (float d = 22; d < 1170 && bottom > 0; d += max(.68f, d * .003f)) {
+    U previous = 0;
+    float lastDepth = -100;
+    bool mountain = divide::active();
+    for (float d = mountain ? 1.5f : 22; d < 1170 && bottom > 0;
+         d +=
+         mountain ? clamp(d * .027f, .095f, 1.25f) : max(.68f, d * .003f)) {
       float u = cx + d * ray.x, v = cy - d * ray.z;
       if (u < 2 || v < 2 || u >= size - 3 || v >= size - 3)
         break;
@@ -57,6 +70,12 @@ void draw() {
       float a = at(i, j), b = at(i + 1, j), c = at(i, j + 1),
             e = at(i + 1, j + 1);
       float h = (a + (b - a) * s) * (1 - t) + (c + (e - c) * s) * t;
+      if (mountain && d < 24) {
+        float px = cam.x + d * metres * ray.x, pz = cam.z + d * metres * ray.z;
+        float mix = clamp((24 - d) / 10, 0.f, 1.f);
+        float local = divide::farHeight(px, pz);
+        h += (local - h) * mix;
+      }
       float slope = (h - eye) / (d * metres), depth = cp + slope * sp;
       if (depth <= .01f)
         continue;
@@ -66,15 +85,44 @@ void draw() {
       V n = V{(a - b) * (1 - t) + (c - e) * t, metres,
               (c - a) * (1 - s) + (e - b) * s}
                 .unit();
+      if (mountain) {
+        // Centre the lighting stencil across both sides of a survey cell.
+        auto normalAt = [&](int x, int z) {
+          return V{at(x - 1, z) - at(x + 1, z), 2 * metres,
+                   at(x, z + 1) - at(x, z - 1)};
+        };
+        V nearRow = normalAt(i, j) * (1 - s) + normalAt(i + 1, j) * s;
+        V farRow = normalAt(i, j + 1) * (1 - s) + normalAt(i + 1, j + 1) * s;
+        n = (nearRow * (1 - t) + farRow * t).unit();
+        if (d < 24) {
+          float px = cam.x + d * metres * ray.x,
+                pz = cam.z + d * metres * ray.z;
+          float mix = clamp((24 - d) / 10, 0.f, 1.f);
+          V detail{
+              divide::farHeight(px - 6, pz) - divide::farHeight(px + 6, pz), 12,
+              divide::farHeight(px, pz - 6) - divide::farHeight(px, pz + 6)};
+          n = (n * (1 - mix) + detail.unit() * mix).unit();
+        }
+      }
       float sun = clamp(n.dot({-.81, .52, -.28}), 0.f, 1.f);
       float snow = clamp((n.y - .64f) * 4 + (h - 6750) * .00038f, 0.f, 1.f);
-      float haze = clamp(d * .00067f, .05f, .57f);
+      float haze = mountain ? clamp(.12f + d * .008f, .12f, .8f)
+                            : clamp(d * .00067f, .05f, .57f);
       float r = 34 + 64 * sun + snow * (65 + 108 * sun);
       float g = 48 + 60 * sun + snow * (78 + 72 * sun);
       float b2 = 79 + 40 * sun + snow * (88 + 50 * sun);
       U col = composite(rgb(r, g, b2), rgb(138, 179, 226), haze);
-      while (bottom > y)
-        pixels[(--bottom) * W + x] = col;
+      int span = bottom - y;
+      bool continuous =
+          mountain && span > 1 && d - lastDepth < max(.2f, d * .04f);
+      while (bottom > y) {
+        --bottom;
+        pixels[bottom * W + x] =
+            continuous ? composite(col, previous, float(bottom - y) / span)
+                       : col;
+      }
+      previous = col;
+      lastDepth = d;
     }
   }
 }

@@ -130,6 +130,8 @@ void draw() {
       for (int i = 0; i < 3; i++)
         marker(divide::point(i, 0, 0), 4,
                g.ascent.flags & (1 << i) ? cyan : cream);
+      for(int i=0;i<3;i++)marker(divide::camps[i],3,g.ascent.flags&divide::rescued(i)?cyan:0xffff4747);
+      label(70,289,"SOS / "+to_string(divide::survivors())+" OF 6 LOCATED",1.25,cream);
       for(auto p:divide::sites)marker(p,3,steel);
       marker(divide::destination(),5,cyan);
       marker(divide::beacon, 4, cream);

@@ -43,6 +43,27 @@ V site(int i) {
   p.y = dem(p.x, p.z);
   return p;
 }
+// Two stranded climbers per emergency beacon. Save independently of relays.
+constexpr V camps[] = {{2076, 0, 721}, {2180, 0, 1245}, {1918, 0, 1735}};
+constexpr unsigned rescued(int i) { return 1u << (15 + i); }
+V camp(int i) {
+  V p = camps[i];
+  p.y = dem(p.x, p.z);
+  return p;
+}
+int partyNear() {
+  for (int i = 0; i < 3; i++)
+    if (!(g.ascent.flags & rescued(i)) && (g.p - camp(i)).len() < 2.6f)
+      return i;
+  return -1;
+}
+int survivors() {
+  int n = 0;
+  for (int i = 0; i < 3; i++)
+    if (g.ascent.flags & rescued(i))
+      n += 2;
+  return n;
+}
 constexpr unsigned bit(int n) { return 1u << (9 + n); }
 int operation() {
   for (int i = 0; i < 3; i++) {
@@ -118,6 +139,11 @@ float raw(float x, float z) {
       shelf -= 8 * blend((5 - dz) / 2) * blend((17 - dx) / 5);
     h += (shelf - h) * blend((43 - max(dx, dz)) / 26);
   }
+  for (int i = 0; i < 3; i++) {
+    float r = hypot(x - camps[i].x, z - camps[i].z);
+    if (r < 26)
+      h += (camp(i).y - h) * blend((26 - r) / 18);
+  }
   return h;
 }
 // The fine mesh and collision queries share the same two triangles per cell.
@@ -161,6 +187,18 @@ int room(V p) {
   }
   return -1;
 }
+// Four metre backdrop samples bridge the streamed mesh and the DEM skyline.
+float horizon[705][513];
+float farHeight(float x, float z) {
+  float u = (x - 1024) * .25f, v = z * .25f;
+  if (u < 0 || v < 0 || u >= 512 || v >= 704)
+    return dem(x, z) + datum;
+  int i = int(u), j = int(v);
+  auto row = [&](int k) {
+    return horizon[k][i] + (u - i) * (horizon[k][i + 1] - horizon[k][i]);
+  };
+  return row(j) + (v - j) * (row(j + 1) - row(j));
+}
 bool build() {
   ifstream heights("assets/divide/floors.txt");
   for (auto &site : profile)
@@ -168,6 +206,9 @@ bool build() {
       for (float &v : row)
         if (!(heights >> v) || !isfinite(v))
           return false;
+  for (int j = 0; j <= 704; j++)
+    for (int i = 0; i <= 512; i++)
+      horizon[j][i] = raw(1024 + i * 4, j * 4) + datum;
   ifstream input("assets/divide/hulls.txt");
   for (auto &parts : model)
     parts.clear();
@@ -186,6 +227,13 @@ bool build() {
 }
 bool open(const Solid &b) { return b.latch && (g.ascent.flags & b.latch); }
 bool valid(V p) {
+  for (auto c : camps) {
+    float x = p.x - c.x, z = p.z - c.z;
+    if (abs(x) < 6 && abs(z) < 6 &&
+        ((abs(x) > 2 && abs(x) < 5.6f && abs(z - 1) < 2.6f) ||
+         (abs(x) < .48f && abs(z - 3.8f) < .48f)))
+      return false;
+  }
   for (int i = 0; i < 3; i++) {
     if (abs(p.x - sites[i].x) > 18 || abs(p.z - sites[i].z) > 18)
       continue;
@@ -223,6 +271,9 @@ int next() {
   return 3;
 }
 V destination() {
+  for (int i = 0; i < 3; i++)
+    if (!(g.ascent.flags & rescued(i)) && (g.p - camp(i)).len() < 55)
+      return camp(i);
   int n = operation();
   if (n >= 0)
     return target(n);
@@ -295,6 +346,9 @@ const char *task(int i) {
   return jobs[i];
 }
 string objective() {
+  for (int i = 0; i < 3; i++)
+    if (!(g.ascent.flags & rescued(i)) && (g.p - camp(i)).len() < 55)
+      return "SOS / FIND THE RED BEACON";
   int n = operation();
   if (n >= 0)
     return calls[n];
@@ -321,6 +375,8 @@ bool ladderNear(int i) {
 bool cacheNear(int i) { return i >= 0 && (g.p - cache(i)).len() < 1.7f; }
 bool atPeak() { return hypot(g.p.x - summit, g.p.z - summit) < 3; }
 string promptText() {
+  if (partyNear() >= 0)
+    return "E / RADIO FOR EXTRACTION";
   int n = operation();
   if (reach(n))
     return string("E / ") + calls[n];

@@ -233,6 +233,11 @@ int campaignTest() {
         if (n == 2 && !divide::sheltered(g.p))
           return 629;
       }
+      shoot(divide::camp(i)-Z*10,0,.06f,i==0?"sos.png":i==1?"sos2.png":"sos3.png");
+      g.p=divide::camp(i);
+      if(!valid(g.p)||divide::partyNear()!=i)return 631;
+      g.ascent.flags|=divide::rescued(i);
+      if(divide::partyNear()!=-1||divide::survivors()!=2*i+2)return 632;
       if (divide::operation() != -1)
         return 630;
       if (!valid(at(0, 19.6f)) || !valid(at(0, -10.8f)))

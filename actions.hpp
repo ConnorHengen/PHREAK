@@ -191,6 +191,17 @@ void tick(float dt) {
 } // namespace ridge
 namespace divide {
 void use() {
+  int party=partyNear();
+  if(party>=0){
+    g.ascent.flags|=rescued(party);
+    g.cold=0;
+    g.bag[0]+=2;
+    g.outfit.owned[4]|=1u<<(6+party);
+    sound(690,.24,.42);
+    saveGame();
+    announce(to_string(survivors())+" OF 6 LOCATED / PACK RECOVERED");
+    return;
+  }
   int n=operation();
   if(reach(n)){
     g.ascent.flags|=bit(n);

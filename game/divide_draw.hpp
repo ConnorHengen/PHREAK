@@ -51,6 +51,13 @@ void stream() {
       return b;
     });
   }
+  auto spacing = [&](int x, int z) {
+    for (const auto &pass : passes)
+      if (abs(x + 8 - pass.x) < 22 && abs(z + 8 - pass.z) < 30)
+        return 1;
+    int ring = dist({x / 16, z / 16});
+    return ring <= 1 ? 1 : ring <= 3 ? 2 : ring <= 5 ? 4 : 8;
+  };
   for (auto &[key, tile] : tiles) {
     int d = dist(key);
     if (d > 8)
@@ -60,31 +67,50 @@ void stream() {
                      {float(x + 8), (tile.low + tile.high) * .5f, float(z + 8)},
                      13 + (tile.high - tile.low) * .5f))
       continue;
-    int step = d <= 1 ? 1 : d <= 3 ? 2 : d <= 5 ? 4 : 8;
-    for (int i = 0; i < 3; i++)
-      if (abs(x + 8 - passes[i].x) < 22 && abs(z + 8 - passes[i].z) < 30)
-        step = 1;
+    int step = spacing(x, z);
+    // Both patches must sample the same edge even when one is coarser.
+    int west = spacing(x - 16, z), east = spacing(x + 16, z);
+    int south = spacing(x, z - 16), north = spacing(x, z + 16);
+    auto height = [&](int i, int j) {
+      float h = tile.grid[j][i];
+      V p{float(x + i), h, float(z + j)};
+      float fade = clamp((42.f - max(abs(cam.x - p.x), abs(cam.z - p.z))) / 12,
+                         0.f, 1.f);
+      if (fade > 0 && room(p) < 0 && !onDeck(p))
+        h += fade * .16f * powder::depthAt(p) * (1 - powder::sink(p.x, p.z));
+      return h;
+    };
     auto vertex = [&](int i, int j) {
-      V p{float(x + i), tile.grid[j][i], float(z + j)};
-      if (d < 3 && room(p) < 0)
-        p.y += .16f * powder::depthAt(p) * (1 - powder::sink(p.x, p.z));
-      return p;
+      int sx = j == 0 ? south : j == 16 ? north : step;
+      int sz = i == 0 ? west : i == 16 ? east : step;
+      float h = height(i, j);
+      if (i % sx) {
+        int a = i - i % sx;
+        h = height(a, j) +
+            (height(a + sx, j) - height(a, j)) * (float(i - a) / sx);
+      } else if (j % sz) {
+        int a = j - j % sz;
+        h = height(i, a) +
+            (height(i, a + sz) - height(i, a)) * (float(j - a) / sz);
+      }
+      return V{float(x + i), h, float(z + j)};
     };
     auto face = [](V a, V b, V c) {
       V n = (b - a).cross(c - a).unit();
       bool inside = room((a + b + c) * (1.f / 3)) >= 0;
       if (inside)
         return;
-      int mat = inside           ? ((int(floor(a.x)) % 8 == 0) ? 6 : 5)
-                : abs(n.y) < .51 ? 50
-                : abs(n.y) < .83 ? 253
-                                 : 48;
+      int mat = abs(n.y) < .53f ? 50 : abs(n.y) < .8f ? 253 : 48;
       auto uv = [&](V p) {
-        return Point{p, (abs(n.x) > .67f ? p.z : p.x) * .44f,
-                     (abs(n.y) > .51f ? p.z : p.y) * .44f};
+        // Drop the normal's dominant axis so cliff triangles retain UV area.
+        bool top = abs(n.y) >= max(abs(n.x), abs(n.z));
+        float u = top || abs(n.z) > abs(n.x) ? p.x : p.z;
+        float v = top ? p.z : p.y;
+        float scale = mat == 48 ? .32f : .105f;
+        return Point{p, u * scale, v * scale};
       };
-      tri(uv(a), uv(b), uv(c), mat,
-          inside ? 1.15f : .88f + .37f * abs(n.y) + .29f * n.x);
+      float shade = .8f + .45f * abs(n.y) + .22f * n.x;
+      tri(uv(a), uv(b), uv(c), mat, shade);
     };
     for (int j = 0; j < 16; j += step)
       for (int i = 0; i < 16; i += step) {
@@ -92,19 +118,6 @@ void stream() {
           c = vertex(i + step, j + step), e = vertex(i, j + step);
         face(a, b, c);
         face(a, c, e);
-        if (d > 0 && d <= 6) {
-          auto skirt = [](V l, V r) {
-            surface(l, r, r - Y * 4, l - Y * 4, 50, .8);
-          };
-          if (!i)
-            skirt(a, e);
-          if (!j)
-            skirt(a, b);
-          if (i + step == 16)
-            skirt(b, c);
-          if (j + step == 16)
-            skirt(e, c);
-        }
       }
   }
 }
@@ -119,7 +132,7 @@ Building readStation(int i) {
       "assets/divide/intake.glb", "assets/divide/exchange.glb",
       "assets/divide/array.glb",  "assets/divide/icefall.glb",
       "assets/divide/refuge.glb", "assets/divide/col.glb",
-      "assets/divide/span.glb"};
+      "assets/divide/span.glb",   "assets/divide/bivouac.glb"};
   cgltf_options opts{};
   cgltf_data *data = nullptr;
   if (cgltf_parse_file(&opts, paths[i], &data))
@@ -169,7 +182,7 @@ struct Station {
   Building faces;
   future<Building> job;
   void submit(int i) {
-    V base = i < 3 ? point(i, 0, 0) : site((i - 3) % 3);
+    V base = i >= 7 ? camp(i - 7) : i < 3 ? point(i, 0, 0) : site((i - 3) % 3);
     float d = (cam - base).len();
     if (d > 300) {
       faces.clear();
@@ -177,7 +190,7 @@ struct Station {
     }
     if (faces.empty()) {
       if (!job.valid())
-        job = async(launch::async, readStation, i);
+        job = async(launch::async, readStation, min(i, 7));
       if (d > 150 && job.wait_for(chrono::seconds(0)) != future_status::ready)
         return;
       faces = job.get();
@@ -195,10 +208,22 @@ struct Station {
       tri(p(0), p(1), p(2), f.tile, f.light);
     }
   }
-} stations[7];
+} stations[10];
 void draw() {
   id = 0;
   stream();
+  for (int i = 0; i < 3; i++) {
+    stations[i + 7].submit(i + 7);
+    if ((g.ascent.flags & rescued(i)) || (cam - camp(i)).len() > 100)
+      continue;
+    for (int j : {-1, 1}) {
+      Guard survivor;
+      survivor.p = camp(i) + X * (j * 1.3f) + Z;
+      guard(survivor, 0, i + 1, -j * pi * .5f);
+    }
+    V light = camp(i) + Y * 6 + Z * 3.8f;
+    quad(light - rightAxis * .33f, rightAxis * .66f, upAxis * .45f, 110, 2.5f);
+  }
   for (int i = 3; i < 6; i++)
     stations[i].submit(i);
   if (g.ascent.flags & bit(0))
