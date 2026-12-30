@@ -38,7 +38,15 @@ float lip(int i, float x, float z, float radius) {
   float mix = blend((max(abs(x - p.x), abs(z - p.z)) - 40) / 104);
   return (z - p.z) * (1 - mix) + (d + irregular) * mix;
 }
-float ramp(float z) { return clamp((z + 12) * .5f, 0.f, 12.f); }
+// Integer metre samples exported with the station floors. Match GLB diagonals.
+float profile[3][41][25];
+float floorSample(int i, float x, float z) {
+  if (z <= -20)
+    return 0;
+  if (z >= 20)
+    return 12;
+  return profile[i][int(z + 20)][int(x + 12)];
+}
 float raw(float x, float z) {
   float r = hypot(x - summit, z - summit);
   float h = dem(x, z);
@@ -53,7 +61,7 @@ float raw(float x, float z) {
     float d = lip(i, x, z, r);
     float scarp = d >= 0 ? 23 * (1 - blend(d / 84)) : 0;
     h += scarp;
-    float cut = abs(u) <= 12 ? ramp(v) : (v >= 0 ? 23.f : 0.f);
+    float cut = abs(u) <= 12 ? floorSample(i, u, v) : (v >= 0 ? 23.f : 0.f);
     h += (pad(i) + cut - h) * flat;
   }
   // Blue ice tongue, transverse fissures and a saddle beyond the exchange.
@@ -64,15 +72,35 @@ float raw(float x, float z) {
   return h;
 }
 // The fine mesh and collision queries share the same two triangles per cell.
-float floorAt(V p) {
+float terrainAt(V p) {
   float x = floor(p.x), z = floor(p.z), a = p.x - x, b = p.z - z;
   float h = raw(x, z), k = raw(x + 1, z + 1);
   return a > b ? h * (1 - a) + raw(x + 1, z) * (a - b) + k * b
                : h * (1 - b) + raw(x, z + 1) * (b - a) + k * a;
 }
+struct Solid {
+  V a, b;
+  int tile;
+  float gain;
+  int latch;
+};
+vector<Solid> model[3];
+// The suspended decks and the incline occupy the same horizontal coordinates.
+float floorAt(V p) {
+  float h = terrainAt(p);
+  for (int i = 0; i < 3; i++) {
+    if (abs(p.x - passes[i].x) > 12 || abs(p.z - passes[i].z) > 20)
+      continue;
+    for (auto &b : model[i])
+      if (b.tile == 5 && p.y >= b.b.y - .32f && p.x >= b.a.x && p.x <= b.b.x &&
+          p.z >= b.a.z && p.z <= b.b.z)
+        h = max(h, b.b.y);
+  }
+  return h;
+}
 V gradient(V p) {
-  return {(floorAt(p + X * .12f) - floorAt(p - X * .12f)) / .24f, 0,
-          (floorAt(p + Z * .12f) - floorAt(p - Z * .12f)) / .24f};
+  return {(terrainAt(p + X * .12f) - terrainAt(p - X * .12f)) / .24f, 0,
+          (terrainAt(p + Z * .12f) - terrainAt(p - Z * .12f)) / .24f};
 }
 int room(V p) {
   for (int i = 0; i < 3; i++) {
@@ -82,14 +110,13 @@ int room(V p) {
   }
   return -1;
 }
-struct Solid {
-  V a, b;
-  int tile;
-  float gain;
-  int latch;
-};
-vector<Solid> model[3];
 bool build() {
+  ifstream heights("assets/divide/floors.txt");
+  for (auto &site : profile)
+    for (auto &row : site)
+      for (float &v : row)
+        if (!(heights >> v) || !isfinite(v))
+          return false;
   ifstream input("assets/divide/hulls.txt");
   for (auto &parts : model)
     parts.clear();
@@ -147,6 +174,8 @@ void move(V d) {
   }
   V q = g.p + d;
   float y = floorAt(q), diff = y - floor;
+  if (feet && floor > terrainAt(g.p) + .4f && diff < -.35f)
+    feet = false;
   if (feet && abs(diff) > d.len() * 11.431f + .001f)
     return;
   if (feet)
@@ -189,8 +218,16 @@ void start() {
     g.guards[k].p = p;
   }
 }
+const char *task(int i) {
+  constexpr const char *jobs[] = {"CLIMB LEFT / RECOVER PUMP FUSE",
+                                  "CLIMB RIGHT / RELEASE TRAM BRAKE",
+                                  "CLIMB LEFT / RECOVER UPLINK KEY"};
+  return jobs[i];
+}
 string objective() {
   int i = next();
+  if (i < 3 && room(g.p) == i && !(g.ascent.flags & (64u << i)))
+    return task(i);
   return i == 3 ? "TRANSMIT FROM THE SUMMIT"
                 : string(passes[i].title) + "  /  RESTORE RELAY";
 }
@@ -200,9 +237,30 @@ int consoleNear() {
     return -1;
   return (local(g.p, i) - V{-4.5, 12, 14}).len() < 2.55 ? i : -1;
 }
+constexpr float ladderX[] = {-5, 5, -6};
+constexpr float lockerX[] = {5, -5, 5};
+V lower(int i) { return point(i, ladderX[i], -14.55f); }
+V upper(int i) { return point(i, ladderX[i], -13.35f) + Y * 11.5f; }
+V cache(int i) { return point(i, lockerX[i], 4) + Y * 11.5f; }
+bool ladderNear(int i) {
+  return i >= 0 && min((g.p - lower(i)).len(), (g.p - upper(i)).len()) < 1.15f;
+}
+bool cacheNear(int i) { return i >= 0 && (g.p - cache(i)).len() < 1.7f; }
 bool atPeak() { return hypot(g.p.x - summit, g.p.z - summit) < 3; }
 string promptText() {
+  int r = room(g.p);
+  if (g.grip.mode)
+    return "MOVE TO CLIMB   /   E RELEASE";
+  if (ladderNear(r))
+    return "E   /   CLIMB SERVICE LADDER";
+  if (cacheNear(r))
+    return g.ascent.flags & (64u << r) ? "RESCUE LOCKER EMPTY"
+           : r == 0                    ? "E   /   TAKE PUMP FUSE"
+           : r == 1                    ? "E   /   RELEASE BRAKE"
+                                       : "E   /   TAKE UPLINK KEY";
   int i = consoleNear();
+  if (i >= 0 && !(g.ascent.flags & ((64u << i) | (1u << i))))
+    return task(i);
   if (i >= 0)
     return (g.ascent.flags & (1 << i)) ? "E   /   REST AND SAVE"
                                        : "E   /   RESTORE RELAY";
@@ -212,7 +270,8 @@ string promptText() {
     return "E   /   TAKE WEAPON";
   if (room(g.p) >= 0) {
     int k = room(g.p);
-    if ((local(g.p, k) - V{6, 3, -6}).len() < 2.6f)
+    if ((local(g.p, k) - V{6, terrainAt(point(k, 6, -6)) - pad(k), -6}).len() <
+        2.6f)
       return "E   /   SPEAK TO CLIMBER";
   }
   return "";

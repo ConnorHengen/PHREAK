@@ -191,8 +191,27 @@ void tick(float dt) {
 } // namespace ridge
 namespace divide {
 void use() {
+  int r=room(g.p);
+  if(g.grip.mode){releaseGrip();return;}
+  if(ladderNear(r)){
+    mountLadder({lower(r),upper(r)});
+    announce("RESCUE CACHE   /   JUMP THE BROKEN SPAN");
+    return;
+  }
+  if(cacheNear(r)){
+    if(!(g.ascent.flags&(64u<<r))){
+      g.ascent.flags|=64u<<r;
+      for(int slot=0;slot<5;slot++)g.outfit.owned[slot]|=1u<<(9+r);
+      g.bag[0]++;
+      sound(780,.19,.45);
+      announce(r==0?"PUMP FUSE AND GEAR RECOVERED":r==1?"BRAKE RELEASED / GEAR RECOVERED":"UPLINK KEY AND GEAR RECOVERED");
+      saveGame();
+    }
+    return;
+  }
   int i = consoleNear();
   if (i >= 0) {
+    if(!(g.ascent.flags&((64u<<i)|(1u<<i)))){announce(task(i));return;}
     bool fresh = !(g.ascent.flags & (1 << i));
     g.ascent.flags |= (1 << i) | (8 << i);
     g.cold = 0;

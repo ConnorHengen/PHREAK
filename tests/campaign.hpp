@@ -146,17 +146,64 @@ int campaignTest() {
         p.y = ground(p);
         return p;
       };
+      g.p = divide::lower(i);
+      if (!valid(g.p) || !divide::ladderNear(i))
+        return 620;
+      mountLadder({divide::lower(i), divide::upper(i)});
+      for (int n = 0; n < 350 && g.grip.mode; n++)
+        gripTick(1, 1.f / 60, 0);
+      if (g.grip.mode || !valid(g.p) || abs(ground(g.p) - g.p.y) > .01f)
+        return 621;
+      V below = at(divide::ladderX[i], -13.35f);
+      if (!valid(below) || ground(below) > g.p.y - 10)
+        return 622;
+      shoot(g.p, 0, -.15f,
+            i == 0   ? "service-intake.png"
+            : i == 1 ? "service-exchange.png"
+                     : "service-array.png");
       if (valid(at(0, 19.6f)) || valid(at(0, -10.8f)))
         return 611;
       float side = i == 1 ? 1 : -1;
+      // Jump from the takeoff mark to the opposite landing using the
+      // movement controller and gravity, then check the objective console.
+      V launch = divide::point(i, i == 2 ? -.5f : -5.f,
+                               i == 0   ? -5.5f
+                               : i == 1 ? -6.5f
+                                        : -1.5f) +
+                 Y * 11.5f;
+      g.p = launch;
+      if (!valid(g.p) || abs(ground(g.p) - g.p.y) > .01f)
+        return 623;
+      g.vy = 6.85f;
+      for (int tick = 0; tick < 48; tick++) {
+        divide::move(Z * (4.f / 60));
+        g.vy -= 18.f / 60;
+        g.p.y += g.vy / 60;
+        if (g.vy <= 0 && g.p.y <= ground(g.p)) {
+          g.p.y = ground(g.p);
+          g.vy = 0;
+          break;
+        }
+      }
+      if (g.vy || abs(launch.y - g.p.y) > .02f || g.p.z - launch.z < 2.5f)
+        return 624;
+      g.p = divide::cache(i) - Z * .7f;
+      if (!valid(g.p) || !divide::cacheNear(i) ||
+          abs(ground(g.p) - g.p.y) > .02f)
+        return 625;
       g.p = at(0, -23);
       for (V dest : {at(0, -15), at(5 * side, -15), at(5 * side, -5),
                      at(-5 * side, 4), at(-5 * side, 12.8), at(-4.4, 12.8)}) {
         V d = dest - g.p;
         d.y = 0;
-        int steps = max(1, int(d.len() * 15));
-        for (int k = 0; k < steps; k++)
-          divide::move(d * (1.f / steps));
+        // The controller slows on a scramble. Steer until arrival with a
+        // bounded time allowance rather than assuming a flat walking speed.
+        int steps = int(d.len() * 60) + 10;
+        while (steps-- > 0 && d.len() > .02f) {
+          divide::move(d.unit() * min(.065f, d.len()));
+          d = dest - g.p;
+          d.y = 0;
+        }
         if ((g.p - dest).len() > .12f)
           return 612 + i;
       }

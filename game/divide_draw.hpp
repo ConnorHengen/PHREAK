@@ -61,6 +61,9 @@ void stream() {
                      13 + (tile.high - tile.low) * .5f))
       continue;
     int step = d <= 1 ? 1 : d <= 3 ? 2 : d <= 5 ? 4 : 8;
+    for (int i = 0; i < 3; i++)
+      if (abs(x + 8 - passes[i].x) < 22 && abs(z + 8 - passes[i].z) < 30)
+        step = 1;
     auto vertex = [&](int i, int j) {
       V p{float(x + i), tile.grid[j][i], float(z + j)};
       if (d < 3 && room(p) < 0)
@@ -70,6 +73,8 @@ void stream() {
     auto face = [](V a, V b, V c) {
       V n = (b - a).cross(c - a).unit();
       bool inside = room((a + b + c) * (1.f / 3)) >= 0;
+      if (inside)
+        return;
       int mat = inside           ? ((int(floor(a.x)) % 8 == 0) ? 6 : 5)
                 : abs(n.y) < .51 ? 50
                 : abs(n.y) < .83 ? 253
