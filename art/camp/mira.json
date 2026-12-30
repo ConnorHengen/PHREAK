@@ -1,0 +1,1314 @@
+{
+ "accessors": [],
+ "asset": {
+  "version": "2.0"
+ },
+ "bufferViews": [],
+ "buffers": [
+  {
+   "byteLength": 2940588
+  }
+ ],
+ "images": [
+  {
+   "uri": "alpine.png"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    }
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Mira"
+  },
+  {
+   "name": "Head_0"
+  },
+  {
+   "name": "Head_1"
+  },
+  {
+   "name": "Head_2"
+  },
+  {
+   "name": "Head_3"
+  },
+  {
+   "name": "Head_4"
+  },
+  {
+   "name": "Head_5"
+  },
+  {
+   "name": "Head_6"
+  },
+  {
+   "name": "Head_7"
+  },
+  {
+   "name": "Head_8"
+  },
+  {
+   "name": "Head_9"
+  },
+  {
+   "name": "Head_10"
+  },
+  {
+   "name": "Head_11"
+  },
+  {
+   "name": "Jacket_0"
+  },
+  {
+   "name": "Jacket_1"
+  },
+  {
+   "name": "Jacket_2"
+  },
+  {
+   "name": "Jacket_3"
+  },
+  {
+   "name": "Jacket_4"
+  },
+  {
+   "name": "Jacket_5"
+  },
+  {
+   "name": "Jacket_6"
+  },
+  {
+   "name": "Jacket_7"
+  },
+  {
+   "name": "Jacket_8"
+  },
+  {
+   "name": "Jacket_9"
+  },
+  {
+   "name": "Jacket_10"
+  },
+  {
+   "name": "Jacket_11"
+  },
+  {
+   "name": "Trousers_0"
+  },
+  {
+   "name": "Trousers_1"
+  },
+  {
+   "name": "Trousers_2"
+  },
+  {
+   "name": "Trousers_3"
+  },
+  {
+   "name": "Trousers_4"
+  },
+  {
+   "name": "Trousers_5"
+  },
+  {
+   "name": "Trousers_6"
+  },
+  {
+   "name": "Trousers_7"
+  },
+  {
+   "name": "Trousers_8"
+  },
+  {
+   "name": "Trousers_9"
+  },
+  {
+   "name": "Trousers_10"
+  },
+  {
+   "name": "Trousers_11"
+  },
+  {
+   "name": "Boots_0"
+  },
+  {
+   "name": "Boots_1"
+  },
+  {
+   "name": "Boots_2"
+  },
+  {
+   "name": "Boots_3"
+  },
+  {
+   "name": "Boots_4"
+  },
+  {
+   "name": "Boots_5"
+  },
+  {
+   "name": "Boots_6"
+  },
+  {
+   "name": "Boots_7"
+  },
+  {
+   "name": "Boots_8"
+  },
+  {
+   "name": "Boots_9"
+  },
+  {
+   "name": "Boots_10"
+  },
+  {
+   "name": "Boots_11"
+  },
+  {
+   "name": "Pack_0"
+  },
+  {
+   "name": "Pack_1"
+  },
+  {
+   "name": "Pack_2"
+  },
+  {
+   "name": "Pack_3"
+  },
+  {
+   "name": "Pack_4"
+  },
+  {
+   "name": "Pack_5"
+  },
+  {
+   "name": "Pack_6"
+  },
+  {
+   "name": "Pack_7"
+  },
+  {
+   "name": "Pack_8"
+  },
+  {
+   "name": "Pack_9"
+  },
+  {
+   "name": "Pack_10"
+  },
+  {
+   "name": "Pack_11"
+  },
+  {
+   "name": "Thermal crew"
+  },
+  {
+   "name": "Thermal tights"
+  },
+  {
+   "name": "Thermal socks"
+  },
+  {
+   "name": "Rope_team_0"
+  },
+  {
+   "name": "Rope_team_1"
+  },
+  {
+   "name": "Rope_team_2"
+  },
+  {
+   "name": "Rope_team_3"
+  },
+  {
+   "name": "Rope_team_4"
+  },
+  {
+   "name": "Medic"
+  },
+  {
+   "name": "Surveyor"
+  },
+  {
+   "name": "Operator"
+  },
+  {
+   "name": "Porter"
+  },
+  {
+   "name": "Guide"
+  },
+  {
+   "name": "Scout"
+  },
+  {
+   "name": "Hunter"
+  }
+ ],
+ "nodes": [
+  {
+   "children": [
+    1,
+    10,
+    18
+   ],
+   "name": "mixamorig:Hips",
+   "translation": [
+    0.0,
+    0.9300000071525574,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    2
+   ],
+   "name": "mixamorig:Spine",
+   "translation": [
+    0.0,
+    0.10999995470046997,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    3
+   ],
+   "name": "mixamorig:Spine1",
+   "translation": [
+    0.0,
+    0.13999998569488525,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    4,
+    6,
+    14
+   ],
+   "name": "mixamorig:Spine2",
+   "translation": [
+    0.0,
+    0.15000009536743164,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    5
+   ],
+   "name": "mixamorig:Neck",
+   "translation": [
+    0.0,
+    0.1499999761581421,
+    0.0
+   ]
+  },
+  {
+   "name": "mixamorig:Head",
+   "translation": [
+    0.0,
+    0.06999993324279785,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    7
+   ],
+   "name": "mixamorig:RightShoulder",
+   "translation": [
+    -0.09000000357627869,
+    0.06999993324279785,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    8
+   ],
+   "name": "mixamorig:RightArm",
+   "translation": [
+    -0.11499999463558197,
+    0.004999995231628418,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    9
+   ],
+   "name": "mixamorig:RightForeArm",
+   "translation": [
+    -0.29500001668930054,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "mixamorig:RightHand",
+   "translation": [
+    -0.25,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    11
+   ],
+   "name": "mixamorig:RightUpLeg",
+   "translation": [
+    -0.09399999678134918,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    12
+   ],
+   "name": "mixamorig:RightLeg",
+   "translation": [
+    0.0,
+    -0.4300000071525574,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    13
+   ],
+   "name": "mixamorig:RightFoot",
+   "translation": [
+    0.0,
+    -0.4000000059604645,
+    0.0
+   ]
+  },
+  {
+   "name": "mixamorig:RightToeBase",
+   "translation": [
+    0.0,
+    -0.06000000238418579,
+    0.15600000321865082
+   ]
+  },
+  {
+   "children": [
+    15
+   ],
+   "name": "mixamorig:LeftShoulder",
+   "translation": [
+    0.09000000357627869,
+    0.06999993324279785,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    16
+   ],
+   "name": "mixamorig:LeftArm",
+   "translation": [
+    0.11499999463558197,
+    0.004999995231628418,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    17
+   ],
+   "name": "mixamorig:LeftForeArm",
+   "translation": [
+    0.29500001668930054,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "mixamorig:LeftHand",
+   "translation": [
+    0.25,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    19
+   ],
+   "name": "mixamorig:LeftUpLeg",
+   "translation": [
+    0.09399999678134918,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    20
+   ],
+   "name": "mixamorig:LeftLeg",
+   "translation": [
+    0.0,
+    -0.4300000071525574,
+    0.0
+   ]
+  },
+  {
+   "children": [
+    21
+   ],
+   "name": "mixamorig:LeftFoot",
+   "translation": [
+    0.0,
+    -0.4000000059604645,
+    0.0
+   ]
+  },
+  {
+   "name": "mixamorig:LeftToeBase",
+   "translation": [
+    0.0,
+    -0.06000000238418579,
+    0.15600000321865082
+   ]
+  },
+  {
+   "mesh": 0,
+   "name": "Mira",
+   "skin": 0
+  },
+  {
+   "mesh": 1,
+   "name": "Head_0",
+   "skin": 0
+  },
+  {
+   "mesh": 2,
+   "name": "Head_1",
+   "skin": 0
+  },
+  {
+   "mesh": 3,
+   "name": "Head_2",
+   "skin": 0
+  },
+  {
+   "mesh": 4,
+   "name": "Head_3",
+   "skin": 0
+  },
+  {
+   "mesh": 5,
+   "name": "Head_4",
+   "skin": 0
+  },
+  {
+   "mesh": 6,
+   "name": "Head_5",
+   "skin": 0
+  },
+  {
+   "mesh": 7,
+   "name": "Head_6",
+   "skin": 0
+  },
+  {
+   "mesh": 8,
+   "name": "Head_7",
+   "skin": 0
+  },
+  {
+   "mesh": 9,
+   "name": "Head_8",
+   "skin": 0
+  },
+  {
+   "mesh": 10,
+   "name": "Head_9",
+   "skin": 0
+  },
+  {
+   "mesh": 11,
+   "name": "Head_10",
+   "skin": 0
+  },
+  {
+   "mesh": 12,
+   "name": "Head_11",
+   "skin": 0
+  },
+  {
+   "mesh": 13,
+   "name": "Jacket_0",
+   "skin": 0
+  },
+  {
+   "mesh": 14,
+   "name": "Jacket_1",
+   "skin": 0
+  },
+  {
+   "mesh": 15,
+   "name": "Jacket_2",
+   "skin": 0
+  },
+  {
+   "mesh": 16,
+   "name": "Jacket_3",
+   "skin": 0
+  },
+  {
+   "mesh": 17,
+   "name": "Jacket_4",
+   "skin": 0
+  },
+  {
+   "mesh": 18,
+   "name": "Jacket_5",
+   "skin": 0
+  },
+  {
+   "mesh": 19,
+   "name": "Jacket_6",
+   "skin": 0
+  },
+  {
+   "mesh": 20,
+   "name": "Jacket_7",
+   "skin": 0
+  },
+  {
+   "mesh": 21,
+   "name": "Jacket_8",
+   "skin": 0
+  },
+  {
+   "mesh": 22,
+   "name": "Jacket_9",
+   "skin": 0
+  },
+  {
+   "mesh": 23,
+   "name": "Jacket_10",
+   "skin": 0
+  },
+  {
+   "mesh": 24,
+   "name": "Jacket_11",
+   "skin": 0
+  },
+  {
+   "mesh": 25,
+   "name": "Trousers_0",
+   "skin": 0
+  },
+  {
+   "mesh": 26,
+   "name": "Trousers_1",
+   "skin": 0
+  },
+  {
+   "mesh": 27,
+   "name": "Trousers_2",
+   "skin": 0
+  },
+  {
+   "mesh": 28,
+   "name": "Trousers_3",
+   "skin": 0
+  },
+  {
+   "mesh": 29,
+   "name": "Trousers_4",
+   "skin": 0
+  },
+  {
+   "mesh": 30,
+   "name": "Trousers_5",
+   "skin": 0
+  },
+  {
+   "mesh": 31,
+   "name": "Trousers_6",
+   "skin": 0
+  },
+  {
+   "mesh": 32,
+   "name": "Trousers_7",
+   "skin": 0
+  },
+  {
+   "mesh": 33,
+   "name": "Trousers_8",
+   "skin": 0
+  },
+  {
+   "mesh": 34,
+   "name": "Trousers_9",
+   "skin": 0
+  },
+  {
+   "mesh": 35,
+   "name": "Trousers_10",
+   "skin": 0
+  },
+  {
+   "mesh": 36,
+   "name": "Trousers_11",
+   "skin": 0
+  },
+  {
+   "mesh": 37,
+   "name": "Boots_0",
+   "skin": 0
+  },
+  {
+   "mesh": 38,
+   "name": "Boots_1",
+   "skin": 0
+  },
+  {
+   "mesh": 39,
+   "name": "Boots_2",
+   "skin": 0
+  },
+  {
+   "mesh": 40,
+   "name": "Boots_3",
+   "skin": 0
+  },
+  {
+   "mesh": 41,
+   "name": "Boots_4",
+   "skin": 0
+  },
+  {
+   "mesh": 42,
+   "name": "Boots_5",
+   "skin": 0
+  },
+  {
+   "mesh": 43,
+   "name": "Boots_6",
+   "skin": 0
+  },
+  {
+   "mesh": 44,
+   "name": "Boots_7",
+   "skin": 0
+  },
+  {
+   "mesh": 45,
+   "name": "Boots_8",
+   "skin": 0
+  },
+  {
+   "mesh": 46,
+   "name": "Boots_9",
+   "skin": 0
+  },
+  {
+   "mesh": 47,
+   "name": "Boots_10",
+   "skin": 0
+  },
+  {
+   "mesh": 48,
+   "name": "Boots_11",
+   "skin": 0
+  },
+  {
+   "mesh": 49,
+   "name": "Pack_0",
+   "skin": 0
+  },
+  {
+   "mesh": 50,
+   "name": "Pack_1",
+   "skin": 0
+  },
+  {
+   "mesh": 51,
+   "name": "Pack_2",
+   "skin": 0
+  },
+  {
+   "mesh": 52,
+   "name": "Pack_3",
+   "skin": 0
+  },
+  {
+   "mesh": 53,
+   "name": "Pack_4",
+   "skin": 0
+  },
+  {
+   "mesh": 54,
+   "name": "Pack_5",
+   "skin": 0
+  },
+  {
+   "mesh": 55,
+   "name": "Pack_6",
+   "skin": 0
+  },
+  {
+   "mesh": 56,
+   "name": "Pack_7",
+   "skin": 0
+  },
+  {
+   "mesh": 57,
+   "name": "Pack_8",
+   "skin": 0
+  },
+  {
+   "mesh": 58,
+   "name": "Pack_9",
+   "skin": 0
+  },
+  {
+   "mesh": 59,
+   "name": "Pack_10",
+   "skin": 0
+  },
+  {
+   "mesh": 60,
+   "name": "Pack_11",
+   "skin": 0
+  },
+  {
+   "mesh": 61,
+   "name": "Thermal crew",
+   "skin": 0
+  },
+  {
+   "mesh": 62,
+   "name": "Thermal tights",
+   "skin": 0
+  },
+  {
+   "mesh": 63,
+   "name": "Thermal socks",
+   "skin": 0
+  },
+  {
+   "mesh": 64,
+   "name": "Rope_team_0",
+   "skin": 0
+  },
+  {
+   "mesh": 65,
+   "name": "Rope_team_1",
+   "skin": 0
+  },
+  {
+   "mesh": 66,
+   "name": "Rope_team_2",
+   "skin": 0
+  },
+  {
+   "mesh": 67,
+   "name": "Rope_team_3",
+   "skin": 0
+  },
+  {
+   "mesh": 68,
+   "name": "Rope_team_4",
+   "skin": 0
+  },
+  {
+   "name": "Medic",
+   "mesh": 69,
+   "skin": 0
+  },
+  {
+   "name": "Surveyor",
+   "mesh": 70,
+   "skin": 0
+  },
+  {
+   "name": "Operator",
+   "mesh": 71,
+   "skin": 0
+  },
+  {
+   "name": "Porter",
+   "mesh": 72,
+   "skin": 0
+  },
+  {
+   "name": "Guide",
+   "mesh": 73,
+   "skin": 0
+  },
+  {
+   "name": "Scout",
+   "mesh": 74,
+   "skin": 0
+  },
+  {
+   "name": "Hunter",
+   "mesh": 75,
+   "skin": 0
+  }
+ ],
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0,
+    22,
+    83,
+    84,
+    85
+   ]
+  }
+ ],
+ "skins": [
+  {
+   "inverseBindMatrices": 0,
+   "joints": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  }
+ ],
+ "bind": [
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.0,
+   -0.9300000071525574,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.0,
+   -1.0399999618530273,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.0,
+   -1.1799999475479126,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.0,
+   -1.3300000429153442,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.0,
+   -1.4800000190734863,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.0,
+   -1.5499999523162842,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.09000000357627869,
+   -1.399999976158142,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.20499999821186066,
+   -1.4049999713897705,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.5,
+   -1.4049999713897705,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.75,
+   -1.4049999713897705,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.09399999678134918,
+   -0.9300000071525574,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.09399999678134918,
+   -0.5,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.09399999678134918,
+   -0.10000000149011612,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.09399999678134918,
+   -0.03999999910593033,
+   -0.15600000321865082,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.09000000357627869,
+   -1.399999976158142,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.20499999821186066,
+   -1.4049999713897705,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.5,
+   -1.4049999713897705,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.75,
+   -1.4049999713897705,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.09399999678134918,
+   -0.9300000071525574,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.09399999678134918,
+   -0.5,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.09399999678134918,
+   -0.10000000149011612,
+   -0.0,
+   1.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   -0.09399999678134918,
+   -0.03999999910593033,
+   -0.15600000321865082,
+   1.0
+  ]
+ ]
+}

@@ -1,0 +1,20 @@
+# South Anchorage art sources
+
+Start from the three Blender 4.3 scenes below. Run from the repository root. These exports only read the saved meshes. They do not rebuild the buildings from a script.
+
+```sh
+blender -b art/camp/Expedition.blend --python-exit-code 1 -P art/camp/export.py
+blender -b art/divide/Anchorage.blend --python-exit-code 1 -P art/camp/stations.py
+blender -b art/divide/Stations.blend --python-exit-code 1 -P art/camp/stations.py
+cmake --build build --target refresh_assets
+```
+
+The character scene shows the thermal base, operator and warden. Reveal the other meshes in the Outliner. Hide overlapping layers while editing. The offset between the three figures is for inspection. Character exports use mesh-local bind positions, so apply mesh edits in Edit Mode. Preserve the object names, atlas UV islands, 22 named joints and rest transforms. Apply geometry modifiers before publishing and keep the armature modifier. Normalize weights to one or two influences per vertex. The selected weight with greatest influence drives hit regions. Mixed triangles are skinned on the CPU before submission. The JSON files define the slot order and bind transforms. The exporter checks every mesh against the 1,500 triangle ceiling.
+
+The 1,479–1,480 triangle expedition figures include their outfits. Independent handheld props, dynamic hair and game effects are outside these mesh counts. The first migration welded and reduced the earlier bind meshes in Blender and assigned transition weights. The saved scenes are the source for subsequent edits. Older C++ mesh compilers generate an incompatible layout.
+
+The station exporter publishes the Lower basin, Rescue shutter, Upper drive, Carrier and intake collections. Edit matching collision bounds in assets/divide/anchorage.txt, apron.txt and hulls.txt when moving solid structures. The freight file uses centre X, centre Z, width, depth, height and material in upper terminal space. Fine details such as lamps have no separate collision.
+
+Run `python3 art/camp/materials.py` with NumPy and Pillow to bake the 512-square field sheets and 128-square thermal swatch. Tile 254 uses the top strip for clinic enamel. Tile 255 uses the bottom strip for rock. Height slopes supply normal detail and a multiscale horizon sample supplies local occlusion. The ORM channels store occlusion, roughness and metalness. These maps describe the surface, not indirect light between buildings. The thermal swatch replaces fabric slot 15 at load.
+
+For review start a new game, enter Medical 01, cross the yard to Hoist 02, reach the operator and ride the carrier. Approach the freight from both sides and watch the guard pass the open intake door. The automated capture places the camera at landmarks and cannot substitute for a manual traversal or frame-time measurement.

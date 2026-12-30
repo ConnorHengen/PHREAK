@@ -88,9 +88,19 @@ float anchorageHeight(float x, float z, float h) {
   if (z < 220 || z > 552 || abs(x - 2016) > 95)
     return h;
   float dx = abs(x - 2016);
-  if (z <= 344)
-    return h +
-           (village().y - h) * blend((72 - max(dx, abs(z - 300) - 16)) / 38);
+  if (z <= 344) {
+    float base = h + (village().y - h) * blend((72 - max(dx, abs(z - 300) - 16)) / 38);
+    // Buttresses flank the camp. Fade before the cable crossing and DEM seam.
+    float u=x-2016, v=z-300;
+    auto spur = [&](float cx,float cz,float skew,float radius,float length,float rise){
+      float across = abs(u-cx-skew*(v-cz))/radius;
+      float along = abs(v-cz)/length;
+      float edge = max(across,along*.74f+across*.45f);
+      return rise*blend(1-edge)*(.84f+.16f*sin(.74f*u+.19f*v));
+    };
+    return base + (spur(-43,-7,.18f,17,34,24)+spur(46,3,-.21f,18,27,32)
+                   +spur(-29,28,-.32f,16,12,12))*blend((344-z)/10);
+  }
   float t = clamp((z - 344) / 184, 0.f, 1.f);
   float bed = (z >= 524 ? dock(true).y : z <= 348 ? village().y : cable(t).y) - (43 + 7 * sin(.09f * z)) * blend((z - 352) / 37) *
                                blend((519 - z) / 46);

@@ -199,7 +199,11 @@ void rasterBand(const BatchFace &face, int low, int high) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 156 && t <= 159) {
+      if (t==254 || t==255) {
+        int offset=optics::fieldOffset(t,u,v);
+        auto c=fieldMaps[0]+offset;
+        color=rgb(c[0],c[1],c[2]);
+      } else if (t >= 156 && t <= 159) {
         int tx = int(512 * (u - floor(u))), ty = int(128 * (v - floor(v)));
         color = trimSheet[((t - 156) * 128 + ty) * 512 + tx];
       } else if (t >= 250 && t <= 253) {

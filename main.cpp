@@ -148,13 +148,30 @@ V tankAt(int i) { return g.level == 2 ? V{2, 0, 20} : vats[i]; }
 
 #include "evidence.hpp"
 U trimSheet[512*512];
+unsigned char fieldMaps[3][512*512*3];
 unsigned char surfaceMaps[512 * 512 * 3];
 #include "engine/renderer/raster.hpp"
 struct Vertex {
   V p;
   float u, v;
   int joint;
+  int other = 0;
+  float blend = 0;
+  V pose(const Basis *rig) const {
+    V a = rig[joint].point(p);
+    return blend ? a + (rig[other].point(p) - a) * blend : a;
+  }
 };
+bool skinWeights(Vertex &v, const cgltf_accessor *weights, size_t k, float *j) {
+  float w[4];
+  if (!weights || !cgltf_accessor_read_float(weights,k,w,4) ||
+      !(j[0]>=0 && j[0]<22 && j[1]>=0 && j[1]<22 &&
+        w[0]>=0 && w[1]>=0 && abs(w[0]+w[1]-1)<.001f)) return false;
+  v.joint=int(j[0]);
+  v.other=int(j[1]);
+  v.blend=w[1];
+  return true;
+}
 vector<Vertex> mesh;
 V pivot[22];
 
@@ -163,6 +180,13 @@ bool immersed(V);
 #include "engine/animation/gloves.hpp"
 bool load() {
   int w, h, n;
+  int layer=0;
+  for(auto path:{"assets/divide/field.png","assets/divide/field-normal.png","assets/divide/field-orm.png"}){
+    auto map=stbi_load(path,&w,&h,&n,3);
+    if(!map || w!=512 || h!=512){stbi_image_free(map);return false;}
+    memcpy(fieldMaps[layer++],map,sizeof(fieldMaps[0]));
+    stbi_image_free(map);
+  }
   auto trim = stbi_load("assets/trim.png", &w, &h, &n, 3);
   if (!trim || w != 512 || h != 512) {
     stbi_image_free(trim);
@@ -347,7 +371,7 @@ bool load() {
   };
   auto p = attr(cgltf_attribute_type_position),
        uv = attr(cgltf_attribute_type_texcoord),
-       j = attr(cgltf_attribute_type_joints);
+       j = attr(cgltf_attribute_type_joints), weights = attr(cgltf_attribute_type_weights);
   if (!p || !uv || !j)
     return false;
   for (size_t i = 0; i < (pr.indices ? pr.indices->count : p->count); i++) {
@@ -356,7 +380,9 @@ bool load() {
     cgltf_accessor_read_float(p, k, a, 4);
     cgltf_accessor_read_float(uv, k, b, 4);
     cgltf_accessor_read_float(j, k, c, 4);
-    mesh.push_back({{a[0], a[1], a[2]}, b[0], b[1], int(c[0])});
+    Vertex v{{a[0],a[1],a[2]},b[0],b[1],0};
+    if (!skinWeights(v,weights,k,c)) { cgltf_free(m); return false; }
+    mesh.push_back(v);
   }
   cgltf_free(m);
   return true;

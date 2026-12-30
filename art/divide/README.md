@@ -1,5 +1,7 @@
 # Mountain station kit
 
+For the current clinic, carrier and Talus intake use [the saved Blender scenes](../camp/README.md). The legacy generation commands below overwrite the edited scenes and omit the signs and extraction assembly.
+
 Open Stations.blend in Blender 4.3 and enable one station collection at a time in the Outliner. All three use the same local origin on the lower landing. Blender +Z is up and -Y points uphill. Units are metres.
 
 For manual revisions select all mesh objects in one station collection and export selected objects as GLB with +Y up, UVs and materials. Keep the material names `atlas_<tile>_<brightness percent>`. Blender colours are workbench previews. The game resolves those names against its existing texture atlas. Keep moving gates out of the static export.

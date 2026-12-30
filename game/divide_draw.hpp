@@ -101,13 +101,14 @@ void stream() {
       bool inside = room((a + b + c) * (1.f / 3)) >= 0;
       if (inside)
         return;
-      int mat = abs(n.y) < .53f ? 50 : abs(n.y) < .8f ? 253 : 48;
+      int mat = abs(n.y) < .53f ? (a.z<630 ? 255 : 50) : abs(n.y) < .8f ? 253 : 48;
       auto uv = [&](V p) {
         // Drop the normal's dominant axis so cliff triangles retain UV area.
         bool top = abs(n.y) >= max(abs(n.x), abs(n.z));
         float u = top || abs(n.z) > abs(n.x) ? p.x : p.z;
         float v = top ? p.z : p.y;
         float scale = mat == 48 ? .32f : .105f;
+        if(mat==255) return Point{p,u*.12f,v*.24f};
         return Point{p, u * scale, v * scale};
       };
       float shade = .8f + .45f * abs(n.y) + .22f * n.x;

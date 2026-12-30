@@ -188,7 +188,7 @@ struct Block {
   float x, z, w, d, h;
   int tile;
 };
-vector<Block> summitBlocks, stores[3];
+vector<Block> summitBlocks, stores[3], freight;
 float coverTop(V p) {
   float top = -1e6f;
   auto scan = [&](V origin, const vector<Block> &blocks) {
@@ -198,6 +198,7 @@ float coverTop(V p) {
           abs(q.z - b.z) < b.d * .5f + .22f)
         top = max(top, origin.y + b.h);
   };
+  if (abs(p.z - 552) < 8) scan(dock(true), freight);
   if (abs(p.z - summit) < 25)
     scan(crown(), summitBlocks);
   for (int i : {0, 2})
@@ -312,6 +313,11 @@ bool build() {
     villageHulls.push_back(hut);
   if (!campPlan.eof() || villageHulls.empty())
     return false;
+  ifstream apron("assets/divide/apron.txt");
+  freight.clear();
+  while (apron >> hut.x >> hut.z >> hut.w >> hut.d >> hut.h >> hut.tile)
+    freight.push_back(hut);
+  if (!apron.eof() || freight.size()!=3) return false;
   ifstream cover("assets/divide/cover.txt");
   for (auto &list : stores)
     list.clear();
@@ -503,8 +509,15 @@ void start() {
   slopePose = 0;
   for (int k = 0; k < 4; k++) {
     V p = k == 3 ? point(2, -5, 25) : point(k, k == 1 ? 6 : -6, -6);
+    if(k==0)p=point(0,-7,-17);
     p.y = floorAt(p);
     g.guards[k].p = p;
+    if(k==0){
+      auto &watch=g.minds[k];
+      watch.home=p;
+      watch.end=p+X*8.f;
+      watch.ready=true;
+    }
   }
 }
 const char *task(int i) {

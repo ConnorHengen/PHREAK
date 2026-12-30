@@ -13,7 +13,7 @@ def finish(name):
     group(name)
     b.ops.export_scene.gltf(filepath=str(out/(name+'.glb')),use_selection=True,export_yup=True)
     collection.hide_viewport=True
-def wall(x,z,w,d,h,t=120):
+def wall(x,z,w,d,h,t=254):
     blocks.append((x,z,w,d,h,t))
     casing(x-w/2,-.4,z-d/2,x+w/2,h,z+d/2,t,1.3)
 def roof(x,z,w,d,h):
@@ -57,12 +57,12 @@ def vault(x,z,r,depth,spring,rise):
     for j in range(18):
         a=pi*j/18
         c=pi*(j+1)/18
-        panel([arc(a,-depth),arc(a,depth),arc(c,depth),arc(c,-depth)],48,1.35,2)
+        panel([arc(a,-depth),arc(a,depth),arc(c,depth),arc(c,-depth)],7,1.12,2)
         if j%2==0:
             rail(arc(a,-depth),arc(a,depth),.073,7)
         for d in [-depth,depth]:
             p,q=arc(a,d),arc(c,d)
-            panel([p,q,(q[0],spring,q[2]),(p[0],spring,p[2])],120)
+            panel([p,q,(q[0],spring,q[2]),(p[0],spring,p[2])],254)
         for d in [-depth,-depth*.5,0,depth*.5,depth]:
             rail(arc(a,d,.09),arc(c,d,.09),.125,4)
             if abs(d)==depth:
@@ -110,6 +110,43 @@ for z in [1,5,9]:
 for x in [-13,-12.4,-11.8]:
     rail((x,0,12),(x,1.62,12),.28,7)
     rail((x,1.62,12),(x,1.85,12),.1,110)
+# Isolation bays share a wet-services spine, with separate ceiling drops.
+for z in (3,7):
+    wall(-20.19,z,3.16,.14,1.53,254)
+    rail((-21.8,1.55,z),(-18.61,1.55,z),.05,7)
+    rail((-18.64,.04,z),(-18.64,2.47,z),.065,4)
+    rail((-21.8,2.43,z),(-18.64,2.43,z),.05,7)
+    for k in range(8):
+        x=-21.78+k*.19
+        for a,d in [(0,.095),(.095,.19)]:
+            def fold(u,h):
+                return (x+u,h,z+(.057 if u==.095 else -.057))
+            panel([fold(a,1.56),fold(d,1.56),fold(d,2.41),fold(a,2.41)],254,1.15)
+# Recessed sterilisation counter, extraction hood and twin return ducts.
+wall(-11.03,5.75,1.49,8.45,1.03,254)
+casing(-11.87,1.03,1.47,-10.18,1.12,10.04,7,1.35)
+for z in [2.6,5.1,7.6]:
+    casing(-11.45,1.13,z-.55,-10.39,1.26,z+.55,4,1.12)
+    rail((-10.61,1.2,z),(-10.61,1.72,z),.041,7)
+    rail((-10.61,1.72,z),(-10.95,1.72,z),.041,7)
+    casing(-11.45,2.18,z-.88,-10.24,3.21,z+.88,254,1.34)
+    casing(-11.47,2.17,z-.71,-11.31,2.21,z+.71,63,1.75)
+for z in (1,5,9):
+    for x in (-19.5,-14.4):
+        rail((x,4.5,z),(x,6.2,z),.032,7)
+    casing(-19.74,4.34,z-.27,-14.21,4.55,z+.27,4,1.21)
+    casing(-19.61,4.29,z-.19,-14.34,4.34,z+.19,63,1.75)
+for x in (-11.8,-12.6):
+    rail((x,4.65,-2.7),(x,4.65,12.64),.231,7,12)
+    for z in (-2,2,6,10,12):
+        rail((x,4.65,z),(x,4.65,z+.13),.258,4,12)
+# Tapered canopy projecting over the ambulance stop.
+for side in (-1,1):
+    x=-16+side*3.3
+    rail((x,2.5,-3.3),(x,4.17,-6.6),.105,4)
+    rail((x,4.17,-6.6),(x,4.92,-3.27),.13,7)
+    panel([(x,4.17,-6.6),(-16,4.43,-6.6),(-16,5.18,-3.27),(x,4.92,-3.27)],4,1.23)
+    rail((x,4.17,-6.6),(-16,4.43,-6.6),.082,63)
 group('Mountain clinic')
 # Rescue hoist above a stalled freight cradle.
 for x in [10.4,20.6]:
@@ -177,6 +214,16 @@ casing(-1,2.94,-1.51,1,3.06,1.51,5,1.3)
 finish('carrier')
 section('Upper drive')
 terminal(0)
+# Freight sorted by outgoing line. The centre gap leads to the maintenance ladder.
+freight=[(-5,21,3.6,1.68,1.16,254),(1.8,23.5,3.9,1.8,1.36,254),(6.7,26,2.2,1.9,1.08,254)]
+for x,z,w,d,h,t in freight:
+    casing(x-w/2,-.34,z-d/2,x+w/2,h-.09,z+d/2,t,1.34)
+    casing(x-w/2,h-.09,z-d/2,x+w/2,h,z+d/2,7,1.3)
+    for s in [-1,1]:
+        a=x+s*w*.34
+        casing(a-.054,-.1,z-d/2-.04,a+.054,h+.018,z+d/2+.04,4,1.45)
+        casing(a-.11,h*.63,z-d/2-.069,a+.11,h*.83,z-d/2-.046,110,1.36)
+(out/'apron.txt').write_text(''.join(' '.join(map(str,row))+'\n' for row in freight))
 finish('terminal')
 section('Rescue shutter')
 for z in [-3,0,3,6,9]:

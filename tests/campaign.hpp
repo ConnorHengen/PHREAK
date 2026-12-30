@@ -175,6 +175,17 @@ int campaignTest() {
       }
       if(divide::riding()||divide::introduction()||!valid(g.p)||abs(ground(g.p)-g.p.y)>.1){fprintf(stderr,"Dock %d elevation %f ground %f valid %d\n",trip,g.p.y,ground(g.p),valid(g.p));return 656;}
     }
+    if(mesh.size()>4500 || mesh.size()<3600)return 660;
+    for(auto &piece:alpine::pieces)
+      if(piece.empty() || piece.size()>4500)return 661;
+    for(auto &b:divide::freight){
+      auto p=divide::dock(true)+V{b.x,0,b.z};
+      if(valid(p)||abs(divide::coverTop(p)-p.y-b.h)>.01f)return 662;
+    }
+    // Inspect the patrol from just inside the entrance, looking across the ladder.
+    thirdPerson=false;
+    shoot(divide::point(0,0,-17.8f),-1.4f,-.06f,"talus-watch.png");
+    thirdPerson=true;
     shoot(divide::point(1, 0, -31), 0, .18, "divide-vault.png");
     shoot(divide::point(0, -6, -5), .68, .16, "divide-intake.png");
     shoot(divide::point(2, -1, 4), -.48, .27, "divide-array.png");

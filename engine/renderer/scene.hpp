@@ -87,7 +87,8 @@ void skeleton(const Basis *rig) {
     palette(rig[j]);
 }
 template <class T> void skinTriangle(const T *vertices) {
-  if (!capture || !skinBase)
+  // Mixed-weight triangles already have world positions from the hit pass.
+  if (!capture || !skinBase || vertices[0].blend || vertices[1].blend || vertices[2].blend)
     return;
   for (int j = 0; j < 3; j++)
     bind[j] = {vertices[j].p, vertices[j].joint};

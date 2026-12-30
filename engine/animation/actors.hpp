@@ -286,27 +286,10 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   if (scientist || alien) {
     bool guide = local && outfit == 4;
     int variant = local ? outfit : g.level % 4;
-    int kit[] = {guide   ? 11
-                 : alien ? 10
-                         : (2 + variant),
-                 guide   ? 8
-                 : alien ? (elite ? 10 : 7)
-                         : variant + 1,
-                 guide   ? 9
-                 : alien ? 10
-                         : variant + 4,
-                 guide   ? 8
-                 : alien ? 4
-                         : variant,
-                 guide   ? 5
-                 : alien ? 2
-                         : variant + 1};
     alpine::actorIndex = index;
     id = local ? 710 : 100 + index * 32;
-    for (int j = 0; j < 5; j++)
-      alpine::piece(1 + j * 12 + kit[j], rig, !local);
-    region(5);
-    alpine::piece(64+(guide?4:alien?3:variant%4),rig,!local);
+    int model = guide ? 4 : alien ? (elite ? 6 : 5) : variant % 4;
+    alpine::piece(69 + model,rig,!local);
     for (int hand : {9, 17}) {
       region(hand);
       V a = rig[hand].point(pivot[hand]);
@@ -328,7 +311,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     for (int k = 0; k < 3; k++) {
       auto v = mesh[i + k];
       tile = int(v.u * 4) + 4 * int(v.v * 4);
-      points[k] = {rig[v.joint].point(v.p), v.u * 4, v.v * 4};
+      points[k] = {v.pose(rig), v.u * 4, v.v * 4};
     }
     region(b);
     int material=tile;

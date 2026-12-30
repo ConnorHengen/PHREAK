@@ -1,5 +1,5 @@
 namespace alpine {
-vector<Vertex> pieces[69];
+vector<Vertex> pieces[76];
 // Override the procedural rig without changing simulation timings.
 struct Tuning {
   float stroke = 4.6f, flutter = 7, rung = 9, kickAngle = .044f,
@@ -30,6 +30,17 @@ bool load() {
   for (int i = 0; i < 512*512; i++)
     fabric[i] = rgb(data[3 * i], data[3 * i + 1], data[3 * i + 2]);
   stbi_image_free(data);
+  auto knit=stbi_load("assets/divide/thermal.png",&w,&h,&n,3);
+  if (!knit || w!=128 || h!=128) {
+    stbi_image_free(knit);
+    return false;
+  }
+  for(int y=0;y<128;++y)
+    for(int x=0;x<128;++x){
+      auto c=knit+3*(y*128+x);
+      fabric[(384+y)*512+384+x]=rgb(c[0],c[1],c[2]);
+    }
+  stbi_image_free(knit);
   cgltf_data *m = nullptr;
   cgltf_options opt{};
   if (cgltf_parse_file(&opt, "assets/mira.glb", &m))
@@ -37,19 +48,20 @@ bool load() {
   unique_ptr<cgltf_data, decltype(&cgltf_free)> owner(m, cgltf_free);
   if (m->skins_count != 1 || m->skins[0].joints_count != 22 ||
       cgltf_load_buffers(&opt, m, "assets/mira.glb") || cgltf_validate(m) ||
-      m->meshes_count != 69)
+      m->meshes_count != 76)
     return false;
-  for (int i = 0; i < 69; i++) {
+  for (int i = 0; i < 76; i++) {
     if (m->meshes[i].primitives_count != 1)
       return false;
     auto &pr = m->meshes[i].primitives[0];
     auto pos = cgltf_find_accessor(&pr, cgltf_attribute_type_position, 0),
          uv = cgltf_find_accessor(&pr, cgltf_attribute_type_texcoord, 0),
+         weights = cgltf_find_accessor(&pr,cgltf_attribute_type_weights,0),
          j = cgltf_find_accessor(&pr, cgltf_attribute_type_joints, 0);
     if (!pos || !uv || !j)
       return false;
     size_t count = pr.indices ? pr.indices->count : pos->count;
-    if (!count || count % 3 || pr.type != cgltf_primitive_type_triangles)
+    if (!count || count > 4500 || count % 3 || pr.type != cgltf_primitive_type_triangles)
       return false;
     for (size_t index = 0; index < count; index++) {
       size_t k =
@@ -63,7 +75,9 @@ bool load() {
       if (!(c[0] >= 0 && c[0] < 22 && b[0] >= 0 && b[0] < 1 && b[1] >= 0 &&
             b[1] < 1))
         return false;
-      pieces[i].push_back({{a[0], a[1], a[2]}, b[0], b[1], int(c[0])});
+      Vertex vertex{{a[0],a[1],a[2]},b[0],b[1],0};
+      if (!skinWeights(vertex,weights,k,c)) return false;
+      pieces[i].push_back(vertex);
     }
   }
 
@@ -139,7 +153,7 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
       auto v = part[k + j];
       if (knit)
         v.p.y = min(v.p.y, 1.681f);
-      p[j] = {rig[v.joint].point(v.p), v.u * 4, v.v * 4};
+      p[j] = {v.pose(rig), v.u * 4, v.v * 4};
       if (actor)
         id = 100 + actorIndex * 32 + v.joint;
     }

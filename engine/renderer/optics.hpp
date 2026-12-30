@@ -95,6 +95,9 @@ void reflectedTriangle(Point a, Point b, Point c, int t, float gain) {
 }
 // GGX distribution, Schlick Fresnel and Smith visibility. Return the scalar
 // radiance multiplier also consumed by the Metal and D3D11 visibility passes.
+int fieldOffset(int t,float u,float v){
+  return 3*((256*(t-254)+int((v-floor(v))*256))*512+int((u-floor(u))*512));
+}
 float response(int t, float u, float v, int k, U color, V n, V view,
                float gain) {
   if (unsigned(t) >= 256)
@@ -102,6 +105,18 @@ float response(int t, float u, float v, int k, U color, V n, V view,
   int i = t % 16 * 32 + min(31, int((u - floor(u)) * 32)),
       j = t / 16 * 32 + min(31, int((v - floor(v)) * 32));
   auto m = surfaceMaps + 3 * (j * 512 + i);
+  unsigned char properties[3];
+  if(t==254 || t==255){
+    int offset=fieldOffset(t,u,v);
+    auto packed=fieldMaps[2]+offset;
+    auto normal=fieldMaps[1]+offset;
+    properties[0]=packed[1]; properties[1]=packed[2]; properties[2]=0;
+    m=properties;
+    V axis=abs(n.y)>.95f ? Z : Y;
+    V tangent=axis.cross(n).unit();
+    n=(tangent*(normal[0]-127.5f)+n.cross(tangent)*(normal[1]-127.5f)+n*(normal[2]-127.5f)).unit();
+    gain*=packed[0]/255.f*(.81f+.29f*abs(n.dot(V{.36f,.87f,-.32f})));
+  }
   int lum = max({(color >> 16) & 255, (color >> 8) & 255, color & 255});
   emission[k] = (m[2] * lum) / 255;
   if (m[2])

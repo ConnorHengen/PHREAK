@@ -432,7 +432,8 @@ void update(float dt) {
         continue;
       }
       V d = g.p - e.p;
-      if(divide::active()&&g.localTeam)
+      bool intakeWatch=divide::active() && !g.localTeam && slot==0 && g.minds[slot].ready;
+      if(divide::active()&&(g.localTeam || intakeWatch))
         g.minds[slot].scan=max(0.f,g.minds[slot].scan-dt*2.5f);
       if (hiddenFrom(e.p))
         continue;
@@ -440,7 +441,7 @@ void update(float dt) {
         if (!aware(slot, dt))
           continue;
       } else {
-        bool field=divide::active()&&g.localTeam;
+        bool field=divide::active()&&(g.localTeam || intakeWatch);
         float sight=field && slot==2?21.f:14.f;
         if(field && crouch && g.alarm<=0)sight*=.55f;
         if(abs(d.y)>1.8f || d.len()>(g.alarm>0?22:sight)||!lineClear(e.p,g.p)){
