@@ -91,7 +91,7 @@ void mall() {
   boxOffice();
   // Clerestory, suspended brass lights and tile-faced piers.
   for (float z : {72.f, 80.f, 88.f, 96.f, 104.f, 112.f}) {
-    // Keep the old light rails out of the upper stair and eye line.
+    // Keep the old light rails out of the upper ramp and eye line.
     if (z < 95)
       box({-14, 22.54f, z}, {28, .45f, .25f}, 196, 1, 2);
     else
@@ -111,7 +111,7 @@ void mall() {
   box({-12.1, 15, 73.25}, {.75, .1, 3.5}, 196);
   for (int s : {-1, 1}) {
     // Side galleries look across the fountain court.
-    box({s < 0 ? -13.f : 9.7f, 17.68f, 79}, {3.3f, .32f, 8}, 4, 1.5, 2);
+    fabrication::span({s < 0 ? -13.f : 9.7f, 18, 79}, X * 3.3, Z * 8, 196, 1.3);
     V edge{9.7f * s, 18, 79};
     pipe(edge + Y, edge + Y + Z * .65f, .057f, 4);
     pipe(edge + Y + Z * 2.65f, edge + Y + Z * 8, .057f, 4);
@@ -121,13 +121,14 @@ void mall() {
       pipe(edge + Z * k, edge + Z * k + Y, .035f, 4);
     fountain({3.55f * s, 14, 83});
     V start{7.f * s, 14, 78};
+    fabrication::span(start - X * 1.17, X * 2.34, V{0, 4, 9}, 5, 1.25);
+    // Flush brass bands travel on the same incline as the character.
     for (int j = 0; j < 24; j++) {
       float t = (j + fmod(clockTime * 4, 1.f)) / 24;
       if (s < 0)
         t = 1 - t;
-      V p = start + V{-1.17f, t * 4 - .21f, t * 9};
-      box(p, {2.34f, .22f, .38f}, 4, 1.2);
-      box(p + Y * .22f, {2.34f, .012f, .044f}, 6, 1.9);
+      V p = start - X * 1.17 + V{0, 4, 9} * t + Y * .008f;
+      quad(p, X * 2.34, V{0, 4, 9} * min(.006f, 1.f - t), 6, 1.84, .53);
     }
     for (int edge : {-1, 1}) {
       V a = start + X * (edge * 1.2f), rise{0, 4, 9};
@@ -156,7 +157,7 @@ void mall() {
     box({x - .22f, 14, 92.9f}, {.44f, 3.7f, .44f}, 196, 1.05f, 1);
     box({x - .34f, 14, 92.78f}, {.68f, .65f, .68f}, 203, 1.2f);
   }
-  box({-13.9, 17.68, 87}, {27.8, .32, 7}, 4, 1.35, 2);
+  fabrication::span({-13.9, 18, 87}, X * 27.8, Z * 7, 196, 1.3);
   quad({-13.9, 17.68, 86.98}, X * 27.8f, Y * .32f, 203, 1.3, 2);
   for (auto range : {pair<float, float>{-9.7, -8.2}, {-5.8, 5.8}, {8.2, 9.7}}) {
     V a{range.first, 18, 87};

@@ -1,3 +1,4 @@
+#include "game/navigation.hpp"
 void unitTick(float dt) {
   for (auto &e : encounters) {
     if (e.level != g.level)
@@ -28,6 +29,18 @@ void unitTick(float dt) {
     if (e.speed > 0) {
       V toward = Z.yaw(s.yaw);
       V path = home + X * (2 * sin(s.phase * .8f)) - s.base;
+      if (!sees && g.alarm > 0 && !airborne(k) && !aquatic(k) &&
+          distance < 11) {
+        static V course[10][6]{};
+        auto &dir = course[g.level][e.slot];
+        if (s.phase <= dt || int(s.phase * 4) != int((s.phase - dt) * 4) ||
+            (dir.dot(dir) == 0 && int(s.phase * 4) == 0))
+          dir = navigation::steer(s.base, g.p);
+        if (dir.dot(dir) > 0) {
+          path = dir;
+          s.yaw = atan2(dir.x, dir.z);
+        }
+      }
       if (sees) {
         path = distance > e.range * .63f ? toward
                                          : X.yaw(s.yaw) * sin(s.phase * 2);

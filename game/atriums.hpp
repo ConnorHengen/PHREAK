@@ -140,7 +140,7 @@ float deck(V a) {
   if (onLift(p))
     return y + g.hallLift;
   if (p.x >= 13 && p.x <= 15.4f && p.z >= -4.5f && p.z < 4.5f)
-    return y + .18f * clamp(int((p.z + 4.5f) / .45f) + 1, 1, 20);
+    return y + rise * (p.z + 4.5f) / 9.f;
   if ((p.x >= 3 && p.x <= 15.4f && p.z >= 4.5f && p.z <= 6.5f) ||
       (p.x >= 3 && p.x <= 12.7f && p.z <= -4.5f && p.z >= -6.5f) ||
       (p.x >= 3 && p.x <= 5 && abs(p.z) < 4.5f))
@@ -335,14 +335,13 @@ void draw(const Plan &p, V l, V r, float ceiling) {
   }
   auto slab = [&](float x, float z, float w, float d, float y, int mat) {
     V start = at(x, y, z), end = start + u * w;
-    box((p.side > 0 ? start : end) - Y * .29f, {w, .29f, d}, mat, 1.1, 1.8);
+    fabrication::span(start, u * w, Z * d, mat, 1.1);
     pipe(start - Y * .2f, end - Y * .2f, .045, 6);
   };
   slab(3, 4.5, 12.4, 2, rise, p.deck);
   slab(3, -6.5, 9.7, 2, rise, p.deck);
   slab(3, -4.5, 2, 9, rise, p.deck);
-  for (int j = 0; j < 20; j++)
-    slab(13, -4.5f + j * .45f, 2.4, .45, (j + 1) * .18f, 5);
+  fabrication::span(at(13, 0, -4.5), u * 2.4, Z * 9 + Y * rise, 5, 1.26);
   for (float x : {13.f, 15.4f})
     pipe(at(x, .9, -4.5), at(x, 4.5, 4.5), .048, 6);
   for (float x : {7.55f, 8.45f})

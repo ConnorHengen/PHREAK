@@ -2,6 +2,7 @@ void renderScene() {
   for (int y = 0; y < H; y++)
     fill_n(pixels + y * W, W, rgb(90 + y * .45, 125 + y * .32, 145 + y * .21));
   fill_n(depth, N, 0);
+  fill_n(optics::emission, N, 0);
   fill_n(ids, N, 0);
   lens = 415 + zoom * (g.weapon == 5 ? 495 : 168);
   cam = g.p + Y * ((g.ride          ? .8f
@@ -36,6 +37,7 @@ void renderScene() {
   }
   lighting::illuminate();
   drawShards();
+  optics::reflect();
   resolvingWater = true;
   id = 0;
   stable_sort(waterFaces.begin(), waterFaces.end(),
@@ -47,6 +49,8 @@ void renderScene() {
   id = 0;
   resolvingWater = false;
   waterFaces.clear();
+  optics::burst();
+  optics::bloom();
   targeting.observe();
   if (!g.cave.active)
     snowfall();

@@ -1,6 +1,7 @@
 # Future Everest
 
 [Replacement specifications and production checklist](docs/REPLACEMENTS.md)
+[Geometry, terrain, rendering and third-party components](docs/ENVIRONMENTS.md)
 
 Return Line is optional. Recover a Car Six tape and take it to the handset at the district entrance. Use Left and Right to tune by one step or Up and Down for five. Confirm at full signal to earn two dollars and a district reply. Check the journal for each transmission and the map for cyan marks. The final report tracks all ten.
 
@@ -8,7 +9,7 @@ A ten-chapter C++ third-person and first-person shooter prototype set at Mega Pl
 
 [Encounter roster and locations](ENCOUNTERS.md)
 
-The east doors beside the loading dock lead into Customs. Take the stairs up to the inspection bridge or follow the belt below. Brew 9 has a raised filler inspection deck and the Nursery has a crossover above the registry hall. Pickups, hacking, food and drinks keep the selected shoulder view.
+The east doors beside the loading dock lead into Customs. Take the ramp up to the inspection bridge or follow the belt below. Brew 9 has a raised filler inspection deck and the Nursery has a crossover above the registry hall. Pickups, hacking, food and drinks keep the selected shoulder view.
 
 ## Car Six
 
@@ -106,13 +107,13 @@ Hold Left Shift or click and hold the left stick to run while firing. Terminal s
 
 ### High Street overlook
 
-Ride the ascending escalator and face the broadcast screen. Each cyan lintel beside the screen marks a stair to the third floor. Both flights lead to the same curved observation deck. Look down at the steam main from the glass rail. After the collapse, the stairs remain open and the route around the debris still runs through the side wings.
+Ride the ascending escalator and face the broadcast screen. Each cyan lintel beside the screen marks a ramp to the third floor. Both flights lead to the same curved observation deck. Look down at the steam main from the glass rail. After the collapse, the ramps remain open and the route around the debris still runs through the side wings.
 
 The test build captures the approaches in `stairways.png` and `promenade.png`. It walks both directions of the loop before and after the collapse, then checks the centre aisle in each auditorium. The loading crane and surgical lights are environmental animation and scenery. They have no player controls.
 
 ### Upper galleries
 
-Look for the following side entrances while travelling forward. Take the stairs, climb the ladder or call the platform from either landing. Check the upper gallery for the weapon pickup.
+Look for the following side entrances while travelling forward. Take the ramp, climb the ladder or call the platform from either landing. Check the upper gallery for the weapon pickup.
 
 | Area | Side | Key | Weapon |
 | --- | --- | --- | --- |

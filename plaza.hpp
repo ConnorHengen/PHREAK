@@ -1,7 +1,9 @@
 // The concession and public address receiver share a steel plinth.
 V kiosk() {
-  return g.level ? route(5, mission().path[1].x > 0 ? -2.15f : 2.15f)
-                 : V{2.45f, 0, -14.7f};
+  if (!g.level)
+    return {4.98f, 0, -14.7f};
+  auto a = section(5);
+  return route(5, (a.r - 1.13f) * (mission().path[1].x > 0 ? -1 : 1));
 }
 // The service handset has a private return line independent of the TV.
 constexpr unsigned callLogged = 1u << 30;
@@ -121,7 +123,21 @@ void dockStreet() {
 }
 void plazaWorld() {
   V a = kiosk() - X * .71f;
-  box(a, {1.42f, 2.15f, .8f}, 4);
+  // Recess the receiver and machine behind a shared curved kick plate.
+  for (float x : {.015f, 1.405f}) {
+    V post = a + X * x;
+    pipe(post, post + Y * 3.34, .056, 4);
+    pipe(post + Y * .12, post + Y * 2.08, .022, 224, 1.45);
+  }
+  for (int j = 0; j < 8; j++) {
+    float r = j * pi / 8, b = (j + 1) * pi / 8;
+    V c = a + V{.71, 3.35, .37};
+    V p = c + X * (.81 * cos(r)) + Y * (.24 * sin(r)),
+      q = c + X * (.81 * cos(b)) + Y * (.24 * sin(b));
+    quad(p - Z * .55, q - p, Z * 1.14, 232, 1.06);
+    pipe(p - Z * .55, q - Z * .55, .035, medical() ? 127 : 123);
+  }
+  fabrication::casework(a, {1.42f, 2.15f, .8f}, 4, 1.12, 1.45);
   quad(a + V{.04f, .08f, -.02f}, X * 1.34f, Y * 2,
        g.level == 4 ? 168
        : medical()  ? 169
@@ -133,7 +149,8 @@ void plazaWorld() {
   box(a + V{-.04f, 1.48f, -.11f}, {.13f, .035f, .04f},
       g.survey[g.level] & callLogged ? 4 : 15, 2);
   id = 0;
-  box(a + V{-.12f, 2.15f, .04f}, {1.66f, 1.22f, .65f}, 4);
+  fabrication::casework(a + V{-.12f, 2.15f, .04f}, {1.66f, 1.22f, .65f}, 4,
+                        1.17, 1.1);
   drawPanel(0);
   if (!g.level) {
     dockStreet();

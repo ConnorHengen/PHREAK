@@ -7,14 +7,12 @@ struct Span {
   bool contains(V p) const {
     return p.x >= x && p.x <= x + w && p.z >= z && p.z <= z + d;
   }
-  int steps() const { return max(1, int(ceil(abs(high - low) / .18f))); }
   float at(V p) const {
-    int n = steps();
-    return low + (high - low) * clamp(int((p.z - z) * n / d) + 1, 1, n) / n;
+    return low + (high - low) * clamp((p.z - z) / d, 0.f, 1.f);
   }
 };
 constexpr Span landings[] = {
-    // Customs: split stairs and a bridge above the outbound belt.
+    // Customs: split ramps and a bridge above the outbound belt.
     {0, 8.8, -19, 2.6, 7, 0, 3.24, 5},
     {0, 8.8, -12, 14.7, 2.8, 3.24, 3.24, 5},
     {0, 20.5, -20.5, 3, 8.5, 3.24, 3.24, 131},
@@ -24,7 +22,7 @@ constexpr Span landings[] = {
     {4, -19.4, 86, 2.1, 7, -10, -6.76, 5},
     {4, -22.45, 93, 5.15, 2.4, -6.76, -6.76, 7},
     {4, -19.4, 95.4, 2.1, 7, -6.76, -10, 5},
-    // High Street return stairs to the upper promenade.
+    // High Street return ramps to the upper promenade.
     {5, -4.22, 94, 2.44, 6.6, 18, 21.24, 133},
     {5, 4.78, 94, 2.44, 6.6, 18, 21.24, 133},
     {5, -8, 100.6, 16, 1.8, 21.24, 21.24, 196},
@@ -70,25 +68,17 @@ void galleryWorld() {
   for (auto &s : landings) {
     if (s.level != g.level || abs(cam.z - s.z) > 44)
       continue;
-    int n = s.steps();
-    float step = s.d / n;
-    for (int i = 0; i < n; i++) {
-      float top = s.low + (s.high - s.low) * (i + 1) / n;
-      V a{s.x, top - .29f, s.z + i * step};
-      box(a, {s.w, .29f, step + .002f}, s.mat, .96, 1.7);
-      if (n > 1) {
-        quad(a + Y * .294f, X * s.w, Z * .055, 6, 1.6, 1);
-      }
-    }
+    fabrication::span({s.x, s.low, s.z}, X * s.w, {0, s.high - s.low, s.d},
+                      s.mat, 1.1);
     for (int side : {0, 1}) {
       V a{s.x + side * s.w, s.low, s.z}, b{a.x, s.high, s.z + s.d};
-      if (n == 1) {
+      if (s.low == s.high) {
         a = {s.x, s.low, s.z + side * s.d};
         b = a + X * s.w;
       }
       pipe(a - Y * .24f, b - Y * .24f, .083, 9);
       pipe(a - Y * .32f, b - Y * .32f, .026, 94, 1.52);
-      if (n > 1) {
+      if (s.low != s.high) {
         for (int j = 0; j <= 4; j++) {
           V p = a + (b - a) * (j * .25f);
           pipe(p - Y * .14f, p + Y * .91f, .046, 4);

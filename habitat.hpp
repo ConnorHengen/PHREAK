@@ -3,8 +3,11 @@ void surface(V a, V b, V c, V d, int mat, float l = 1) {
   tri({a, 0, v}, {b, u, v}, {c, u, 0}, mat, l);
   tri({a, 0, v}, {c, u, 0}, {d, 0, 0}, mat, l);
 }
+#include "game/fabrication.hpp"
+#include "game/massif.hpp"
 #include "game/atriums.hpp"
 #include "game/structures.hpp"
+#include "game/envelope.hpp"
 #include "architecture.hpp"
 #include "annex.hpp"
 #include "district.hpp"
@@ -108,20 +111,11 @@ void habitat() {
       // sides, so higher spans have a solid silhouette from below.
       surface(p, q, q - Y * 30, p - Y * 30, 50, .68);
       if (!a.h) {
-        V peak = p + Y * (5 + 3 * sin(i * 5.f + side)) + X * (side * 4.f);
-        V end = q + Y * (5 + 3 * sin((i + 1) * 5.f + side)) + X * (side * 4.f);
-        surface(p, q, end, peak, g.level == 1 ? 49 : 50);
+        mountain(a, b, side);
         pipe(p, p + Y * 2.8f, .07f, 6);
         pipe(p + Y * 2.8f, p + Y * 3, .14f, 63, 2);
       } else {
-        V w = Y * (a.h * .63f), inset = X * (-side * 1.2f);
-        surface(p, q, q + w, p + w, cladding(i));
-        surface(p + w, q + w, q + Y * a.h + inset, p + Y * a.h + inset,
-                plan().ceiling, .86);
-        pipe(p, p + w, .15f, 4);
-        pipe(p + w, p + Y * a.h + inset, .16f, 4);
-        for (float h : {.3f, .6f})
-          pipe(p + w - Y * h, q + w - Y * h, .086f, 4);
+        envelope::bay(p, q, side, a.h, cladding(i));
         if ((g.level == 2 || g.level == 6 || g.level == 3 || g.level == 9 ||
              (g.level == 7 && i == 1)) &&
             a.h <= 6 && (side > 0 || i % 2))
@@ -159,6 +153,8 @@ void habitat() {
         box(base + V{-.12, 0, -.19}, {.24, height, .38}, 9, 1.3, .86);
         quad(base + V{-.094, .7, -.2}, X * .188, Y * .96, 6, 1.4, .65);
       }
+      if (!a.h || !m.path[i - 1].h)
+        envelope::facade(mid, gate.r, high, height, a.h ? -1.f : 1.f, a.r);
       V top = mid + V{-gate.r, height, 0};
       box(top - Z * .16f, {2 * gate.r, high - height, .32f}, plan().ceiling,
           1.1, 2);

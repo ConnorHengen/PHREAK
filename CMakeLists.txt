@@ -67,3 +67,10 @@ target_link_libraries(phreak PRIVATE story_video)
 add_custom_target(refresh_assets
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:phreak>/assets"
   DEPENDS phreak VERBATIM)
+
+# Recast's compact heightfield is the walk graph for local steering.
+file(GLOB RECAST_SRC CONFIGURE_DEPENDS vendor/Recast/Source/*.cpp)
+add_library(everest_navigation STATIC ${RECAST_SRC})
+target_include_directories(everest_navigation PUBLIC vendor/Recast/Include)
+target_link_libraries(phreak PRIVATE everest_navigation)
+target_sources(phreak PRIVATE engine/renderer/turbulence.cpp)

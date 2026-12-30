@@ -121,6 +121,13 @@ int campaignTest() {
     stbi_write_png(path, W, H, 4, out.data(), W * 4);
   };
   record("live.png");
+  if (navigation::steer({0, 0, -18}, {0, 0, -15}).z <= 0)
+    return 301;
+  for (auto &r : landings) {
+    float halfway = r.at({r.x, 0, r.z + r.d * .5f});
+    if (abs(halfway - (r.low + r.high) * .5f) > .001f)
+      return 302;
+  }
   {
     auto old = g;
     bool before = playing;
@@ -933,6 +940,24 @@ int campaignTest() {
       g.look = .16f;
       scene();
       record("waterpark.png");
+      if (!optics::wet || count_if(begin(optics::mirror), end(optics::mirror),
+                                   [](U p) { return p != 0; }) < 50)
+        return 303;
+      g.p = {27, 14, 93.6f};
+      g.look = -.32f;
+      scene();
+      record("pool-reflection.png");
+      {
+        auto stored = g;
+        g.p = {0, 14, 98};
+        g.angle = 0;
+        g.look = .15f;
+        g.ruptured = true;
+        g.blast = 1.41f;
+        scene();
+        record("steam-burst.png");
+        g = stored;
+      }
       for (int i = 0; i < 3; i++) {
         g.p = {17, 14, 98};
         for (int j = 0; j < 575; j++) {

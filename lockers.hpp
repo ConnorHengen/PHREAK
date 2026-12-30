@@ -40,6 +40,14 @@ void cabinets() {
       continue;
     float s = j ? -1.f : 1.f;
     V front = Z * s;
+    // Continuous recessed jambs and hinge barrels, fixed to the cabinet.
+    for (float side : {-1.f, 1.f}) {
+      V post = o + X * (side * .47f) + front * .31f;
+      pipe(post, post + Y * 2.06, .034, 4);
+      if (side < 0)
+        for (float h : {.18f, 1.64f})
+          pipe(post + Y * h, post + Y * (h + .19f), .053, 6);
+    }
     box(o - V{.46, 0, .15}, {.92, 2.05, .3}, 9);
     for (float y : {.1f, .74f, 1.42f, 2.01f})
       box(o + Y * y + front * .18f - V{.45, 0, .14}, {.9, .045, .28}, 4);
@@ -57,6 +65,12 @@ void cabinets() {
     quad(hinge, span, Y * 2, 100, 1.24);
     quad(hinge + normal * .052f, span, Y * 2, 100, 1.28);
     quad(hinge + span, normal * .052f, Y * 2, 4);
+    for (float h : {0.f, 2.f})
+      quad(hinge + Y * h, span, normal * .052, 232);
+    for (int vent = 0; vent < 4; vent++) {
+      V start = hinge + span * .16 + normal * .058 + Y * (.19f + .064f * vent);
+      quad(start, span * .68, Y * .035 + normal * .028, 126, .81);
+    }
     V handle = hinge + span * .86f + normal * .09f;
     pipe(handle + Y * .8f, handle + Y * 1.23f, .033, 6);
     V lamp = hinge + span * .24f + normal * .07f + Y * 1.62f;

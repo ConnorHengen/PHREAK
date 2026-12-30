@@ -1,14 +1,14 @@
 namespace lighting {
-// Half-metre irradiance probes. Bake by sampling the authored floor plan from
+// Irradiance probes. Bake by sampling the authored floor plan from
 // eight directions. Red is direct illumination, green is ambient visibility.
-constexpr int nx = 320, nz = 576;
+constexpr int nx = 320, nz = 512;
 struct Map {
   int level = -1;
   vector<U> texels;
   float sample(float x, float z) const {
     if (texels.empty())
       return 1;
-    float u = 2 * x + 128, v = 2 * z + 56;
+    float u = 2 * x + 128, v = (z + 28) * 16 / 9;
     if (!(u >= 0 && v >= 0 && u < nx - 1 && v < nz - 1))
       return 1;
     int i = int(v) * nx + int(u);
@@ -43,7 +43,7 @@ bool bake() {
     vector<V> lights;
     for (int j = 0; j < nz; j++)
       for (int i = 0; i < nx; i++) {
-        V p{(i - 128) * .5f, 0, (j - 56) * .5f};
+        V p{(i - 128) * .5f, 0, j * .5625f - 28};
         p.y = ground(p);
         solid[j * nx + i] = !valid(p);
       }
@@ -75,7 +75,7 @@ bool bake() {
                 }
               }
         float pool = 0;
-        V pos{(i - 128) * .5f, 0, (j - 56) * .5f};
+        V pos{(i - 128) * .5f, 0, j * .5625f - 28};
         for (auto light : lights) {
           V d = light - pos;
           pool = max(pool, 1.f / (1 + .12f * d.dot(d)));
@@ -127,7 +127,7 @@ void illuminate() {
       if (dist >= 49)
         continue;
       float gain = energy * (1 - dist / 49) / (1 + .25f * dist);
-      bool shadow = false;
+      float shadow = 0;
       for (int i = 1; i <= 9; i++) {
         V a = p + d * (i * .095f);
         if (a.z < .15f)
@@ -137,11 +137,20 @@ void illuminate() {
           break;
         float w = depth[v * W + u];
         if (w > 0 && a.z - 1 / w > .085f && a.z - 1 / w < .68f) {
-          shadow = true;
+          // A depth-tested penumbra grows with distance from the receiver.
+          int radius = 1 + i / 3;
+          for (int off : {-radius, 0, radius})
+            for (int dy : {-radius, 0, radius}) {
+              float sample =
+                  depth[clamp(v + dy, 0, H - 1) * W + clamp(u + off, 0, W - 1)];
+              if (sample > 0 && a.z - 1 / sample > .065f &&
+                  a.z - 1 / sample < .78f)
+                shadow += 1.f / 9;
+            }
           break;
         }
       }
-      float factor = 1 + gain * (shadow ? -.31f : 1.f);
+      float factor = 1 + gain * (1.f - 1.31f * shadow);
       pixels[k] = shade(pixels[k], factor);
       if (gpu::capture && gpu::frame.visible[k].tag) {
         gpu::previous[k] = pixels[k];

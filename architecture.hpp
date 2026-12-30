@@ -7,8 +7,8 @@ void furnishings() {
                        : c.y;
       V corner{c.x - b.x, base - .04f, c.z - b.zhalf};
       float h = c.y + b.height - corner.y;
-      box(corner, {2 * b.x, h, 2 * b.zhalf}, b.tile, 1.14f,
-          b.tile == 24 ? 1.36f : 1.8f);
+      fabrication::casework(corner, {2 * b.x, h, 2 * b.zhalf}, b.tile, 1.14f,
+                            b.tile == 24 ? 1.36f : 1.8f);
       box(corner + V{-.045f, h - .07f, -.045f},
           {2 * b.x + .09f, .11f, 2 * b.zhalf + .09f}, 9, 1.2, 1);
       if (b.height >= 2.3f) {
@@ -54,11 +54,12 @@ void furnishings() {
     return;
   V p = workbench();
   V console = p + V{-.34f, .95f, -.26f};
-  box(console, {.68, .55, .44}, 9);
+  fabrication::casework(console, {.68, .55, .44}, 9, 1.15, .86);
   quad(console + V{.025, .036, -.009}, X * .63, Y * .47, 16, 1.3);
   quad(p + V{-.34, .958, -.51}, X * .68, Z * .26, 17, 1.24);
   box(p + V{-.34, .91, -.52}, {.68, .04, .3}, 9);
-  box(p + V{-.94, -.17, -.31}, {1.88, 1.05, .62}, plan().service, 1.1, 1.6);
+  fabrication::casework(p + V{-.94, -.17, -.31}, {1.88, 1.05, .62},
+                        plan().service, 1.1, 1.6);
   box(p + V{-.99, .88, -.34}, {1.98, .07, .68}, 9);
   box(p + V{-.91, .95, -.24}, {.52, .51, .44}, 4);
   quad(p + V{-.9, .96, -.25}, X * .5, Y * .49, plan().bench, 1.6);

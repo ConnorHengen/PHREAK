@@ -21,6 +21,7 @@ float ground(V);
 bool valid(V);
 #include "engine/renderer/lighting.hpp"
 #include "jobs.hpp"
+#include "optics.hpp"
 struct BatchFace {
   Point a, b, c;
   int t, id;
@@ -202,6 +203,15 @@ void rasterBand(const BatchFace &face, int low, int high) {
         color = rgb(8 + foam + pass * (under >> 16 & 255),
                     99 + foam + pass * (under >> 8 & 255),
                     136 + foam + pass * (under & 255));
+        if (optics::wet && abs(point.y - 13.93f) < .018f &&
+            abs(norm.y) > .98f) {
+          U refl =
+              optics::mirror[clamp(y / 4 + int(wave * 2), 0, optics::sh - 1) *
+                                 optics::sw +
+                             x / 4];
+          if (refl)
+            color = composite(color, refl, .21f + .52f * grazing * grazing);
+        }
         intensity = 1;
       } else if (t == 152) {
         unsigned noise = (unsigned(index) * 2654435761u) ^
@@ -389,6 +399,13 @@ void rasterBand(const BatchFace &face, int low, int high) {
         if (wz > 87 && wz < 94 && abs(wx) < 14)
           intensity *= .74f;
       }
+      if (!viewmodel && t != 64 && t != 65)
+        intensity = optics::response(t, u, v, index, color, norm,
+                                     (cameraAxis * (-1) +
+                                      rightAxis * ((400 - x) / lens) +
+                                      upAxis * ((y - 225) / lens))
+                                         .unit(),
+                                     intensity);
       float fog = min(
           .96f, z * z * (exterior ? .00062f * (min(g.level, 3) + 1) : .00038f));
       U src = shade(color, intensity * (1 - fog), fog);

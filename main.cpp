@@ -144,6 +144,7 @@ V tankAt(int i) { return g.level == 2 ? V{2, 0, 20} : vats[i]; }
 #include "flank.hpp"
 
 #include "evidence.hpp"
+unsigned char surfaceMaps[512 * 512 * 3];
 #include "engine/renderer/raster.hpp"
 struct Vertex {
   V p;
@@ -158,6 +159,13 @@ bool immersed(V);
 #include "engine/animation/gloves.hpp"
 bool load() {
   int w, h, n;
+  auto mapData = stbi_load("assets/surfaces.png", &w, &h, &n, 3);
+  if (!mapData || w != 512 || h != 512) {
+    stbi_image_free(mapData);
+    return false;
+  }
+  memcpy(surfaceMaps, mapData, sizeof(surfaceMaps));
+  stbi_image_free(mapData);
   auto art = stbi_load("assets/deck.png", &w, &h, &n, 4);
   if (!art || w != 256 || h != 64) {
     stbi_image_free(art);
@@ -538,7 +546,7 @@ int main(int argc, char **argv) {
     filesystem::current_path(base);
     SDL_free(base);
   }
-  if (!load() || !score.load()) {
+  if (!load() || !score.load() || !relief::load()) {
     fprintf(stderr, "Error reading game assets\n");
     return 1;
   }
