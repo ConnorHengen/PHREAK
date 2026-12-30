@@ -43,6 +43,8 @@ void span(V origin, V width, V run, int material, float light = 1) {
   }
 }
 bool visible(V c, float radius) {
+  if (kits::baking || optics::wet)
+    return true;
   V d = c - cam;
   float z = d.dot(cameraAxis);
   return z + radius > .045f &&

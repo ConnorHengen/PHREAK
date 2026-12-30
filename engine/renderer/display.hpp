@@ -75,13 +75,13 @@ void present(SDL_Window *w, SDL_Texture *tex, float dt, Uint64 begin) {
   if (elapsed >= .5) {
     if (gpu::diagnostics) {
       char title[256];
-      SDL_snprintf(title, sizeof title,
-                   "FUTURE EVEREST | %s | %.1f FPS | CPU draw %.2f ms | %u triangles / "
-                   "%u culled | GPU %u / skin %u",
-                   backend(), frames / elapsed, renderMS / frames,
-                   gpu::frame.count, gpu::frame.culled,
-                   unsigned(gpu::frame.vertices.size() / 3),
-                   gpu::frame.skinned);
+      SDL_snprintf(
+          title, sizeof title,
+          "FUTURE EVEREST | %s | %.1f FPS | CPU draw %.2f ms | %u triangles / "
+          "%u culled | GPU %u / skin %u",
+          backend(), frames / elapsed, renderMS / frames, gpu::frame.count,
+          gpu::frame.culled, unsigned(gpu::frame.vertices.size() / 3),
+          gpu::frame.skinned);
       SDL_SetWindowTitle(w, title);
     }
     elapsed = renderMS = frames = 0;
@@ -105,5 +105,33 @@ void present(SDL_Window *w, SDL_Texture *tex, float dt, Uint64 begin) {
     }
   }
   SDL_RenderPresent(renderer);
+  // Opt-in, end-to-end gameplay cadence including simulation and present.
+  static const bool profile = SDL_getenv("EVEREST_PROFILE30") != nullptr;
+  if (profile) {
+    static Uint64 last = 0;
+    static int area = -1;
+    static vector<double> samples;
+    auto now = SDL_GetPerformanceCounter();
+    int next = g.cave.active ? 10 : g.level;
+    if (!playing || area != next) {
+      samples.clear();
+      area = next;
+      last = 0;
+    }
+    if (playing && last) {
+      samples.push_back(1000. * (now - last) / SDL_GetPerformanceFrequency());
+      if (samples.size() == 300) {
+        sort(samples.begin(), samples.end());
+        SDL_Log("%s area %d frame ms p50 %.2f p95 %.2f p99 %.2f worst %.2f "
+                "over 33.33ms %d/300",
+                backend(), area, samples[149], samples[284], samples[296],
+                samples.back(),
+                int(samples.end() -
+                    upper_bound(samples.begin(), samples.end(), 1000. / 30)));
+        samples.clear();
+      }
+    }
+    last = playing ? now : 0;
+  }
 }
 } // namespace video

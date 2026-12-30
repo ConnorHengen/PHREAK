@@ -41,6 +41,13 @@ void materials() {
   pack(96, 16, evidenceAtlas, 256, 4, 64, 1);
   pack(112, 4, tubing, 128, 2, 64, 1);
   pack(120, 16, finishes, 256, 4, 64, 1);
+  for (int row = 0; row < 4; row++) {
+    enabled[156 + row] = true;
+    for (int y = 0; y < 128; y++)
+      for (int x = 0; x < 128; x++)
+        tiles[(9 * 128 + y) * atlasSide + (12 + row) * 128 + x] =
+            trimSheet[(row * 128 + y) * 512 + x * 4];
+  }
   pack(136, 16, cityAtlas, 512, 4, 128, 1);
   for (int i = 0; i < 4; i++)
     pack(160 + i * 16, 16, retail[i], 512, 4, 128, 2);

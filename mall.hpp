@@ -85,40 +85,46 @@ void fountain(V o) {
 void mall() {
   if (g.level != 5 || cam.z < 45 || cam.z > 132)
     return;
-  structure::promenade();
+  kits::draw("promenade", structure::promenade);
   wing();
   highCrossing();
   boxOffice();
-  // Clerestory, suspended brass lights and tile-faced piers.
-  for (float z : {72.f, 80.f, 88.f, 96.f, 104.f, 112.f}) {
-    // Keep the old light rails out of the upper ramp and eye line.
-    if (z < 95)
-      box({-14, 22.54f, z}, {28, .45f, .25f}, 196, 1, 2);
-    else
-      for (float side : {-1.f, 1.f})
-        hall::girder({side * 14, 22.75, z}, {side * 9.6f, 22.75, z}, .15, 196);
-    for (float side : {-1.f, 1.f}) {
-      V top{side * 9.8f, 22.5f, z};
-      pipe(top, top - Y * 1.25f, .034f, 4);
-      pipe(top - Y * 1.25f, top - Y * 1.51f, .48f, 6, 1.78f);
-      pipe(top - Y * 1.51f, top - Y * 1.56f, .43f, 94, 1.9f);
-      pipe({12.8f * side, 19, z}, top, .135f, 4);
+  kits::draw("clerestory", [] {
+    // Clerestory, suspended brass lights and tile-faced piers.
+    for (float z : {72.f, 80.f, 88.f, 96.f, 104.f, 112.f}) {
+      // Keep the old light rails out of the upper ramp and eye line.
+      if (z < 95)
+        box({-14, 22.54f, z}, {28, .45f, .25f}, 196, 1, 2);
+      else
+        for (float side : {-1.f, 1.f})
+          hall::girder({side * 14, 22.75, z}, {side * 9.6f, 22.75, z}, .15,
+                       196);
+      for (float side : {-1.f, 1.f}) {
+        V top{side * 9.8f, 22.5f, z};
+        pipe(top, top - Y * 1.25f, .034f, 4);
+        pipe(top - Y * 1.25f, top - Y * 1.51f, .48f, 6, 1.78f);
+        pipe(top - Y * 1.51f, top - Y * 1.56f, .43f, 94, 1.9f);
+        pipe({12.8f * side, 19, z}, top, .135f, 4);
+      }
     }
-  }
-  for (float x : {-6.f, 0.f, 6.f})
-    box({x, 22.7, 71}, {.16, .26, 23}, 196, 1, 2);
+    for (float x : {-6.f, 0.f, 6.f})
+      box({x, 22.7, 71}, {.16, .26, 23}, 196, 1, 2);
+  });
   box({-12, 14, 73.3}, {.55, 1, 3.4}, 199, 1.15);
   box({-12.1, 15, 73.25}, {.75, .1, 3.5}, 196);
   for (int s : {-1, 1}) {
-    // Side galleries look across the fountain court.
-    fabrication::span({s < 0 ? -13.f : 9.7f, 18, 79}, X * 3.3, Z * 8, 196, 1.3);
-    V edge{9.7f * s, 18, 79};
-    pipe(edge + Y, edge + Y + Z * .65f, .057f, 4);
-    pipe(edge + Y + Z * 2.65f, edge + Y + Z * 8, .057f, 4);
-    pipe(edge + Y + X * (s < 0 ? -1.8f : 0.f), edge + Y + X * (3.3f * s), .057f,
-         4);
-    for (int k : {0, 3, 4, 5, 6, 7, 8})
-      pipe(edge + Z * k, edge + Z * k + Y, .035f, 4);
+    kits::draw(s < 0 ? "west-gallery" : "east-gallery", [&] {
+      // Side galleries look across the fountain court.
+      fabrication::span({s < 0 ? -13.f : 9.7f, 18, 79}, X * 3.3, Z * 8, 196,
+                        1.3);
+      V edge{9.7f * s, 18, 79};
+      pipe(edge + Y, edge + Y + Z * .65f, .057f, 4);
+      pipe(edge + Y + Z * 2.65f, edge + Y + Z * 8, .057f, 4);
+      pipe(edge + Y + X * (s < 0 ? -1.8f : 0.f), edge + Y + X * (3.3f * s),
+           .057f, 4);
+      for (int k : {0, 3, 4, 5, 6, 7, 8})
+        pipe(edge + Z * k, edge + Z * k + Y, .035f, 4);
+    });
     fountain({3.55f * s, 14, 83});
     V start{7.f * s, 14, 78};
     fabrication::span(start - X * 1.17, X * 2.34, V{0, 4, 9}, 5, 1.25);
@@ -135,23 +141,49 @@ void mall() {
       quad(a, rise, Y * .9f, 120, 1.65, 1);
       pipe(a + Y * .94f, a + Y * .94f + rise, .085f, 9);
     }
-    for (int j = 0; j < 3; j++) {
-      float z = 72 + j * 8;
-      V p{13.10f * s, 14, s < 0 ? z : z + 7.7f}, w = Z * (-7.7f * s);
-      box({s < 0 ? -13.17f : 12.83f, 14, z}, {.34f, 7, .38f}, 196, 1, 1.7);
-      box({s < 0 ? -13.2f : 11.7f, 17.72f, z}, {1.5f, .24f, 7.9f}, 203, 1.3, 2);
-      box({s < 0 ? -11.85f : 11.75f, 17.68f, z}, {.13f, .09f, 7.9f}, 94, 1.45f);
-      quad(p, w, Y * 4, 192 + (j + (s > 0 ? 2 : 0)) % 4, 1.16);
-      if (s < 0 && j == 2) {
-        quad(p + Y * 4, Z * .72f, Y * 3.8f, 199, 1.1, 2);
-        quad(p + Y * 4 + Z * 3.92f, Z * 3.79f, Y * 3.8f, 199, 1.1, 2);
-        quad(p + Y * 7.05f + Z * .72f, Z * 3.2f, Y * .92f, 167, 1.7);
-        for (float z : {88.72f, 91.92f})
-          pipe({-13, 18, z}, {-13, 21.1f, z}, .079, 6);
-      } else
-        quad(p + Y * 4, w, Y * 3.8f, 199, 1.12, 2.6);
-      box({s < 0 ? -13.35f : 12.95f, 14, z}, {.4f, 8, .25f}, 4, 1.5, 1);
-    }
+    kits::draw(s < 0 ? "west-shops" : "east-shops", [&] {
+      for (int j = 0; j < 3; j++) {
+        float z = 72 + j * 8;
+        V p{13.10f * s, 14, s < 0 ? z : z + 7.7f}, w = Z * (-7.7f * s);
+        box({s < 0 ? -13.17f : 12.83f, 14, z}, {.34f, 7, .38f}, 196, 1, 1.7);
+        box({s < 0 ? -13.2f : 11.7f, 17.72f, z}, {1.5f, .24f, 7.9f}, 203, 1.3,
+            2);
+        box({s < 0 ? -11.85f : 11.75f, 17.68f, z}, {.13f, .09f, 7.9f}, 94,
+            1.45f);
+        // Recessed displays around a paired centre entrance with a fluted
+        // canopy.
+        V inward = X * (-.30f * s), along = w.unit();
+        for (float station : {.28f, 2.58f, 3.83f, 5.08f, 7.43f}) {
+          V foot = p + along * station + inward;
+          hall::girder(foot, foot + Y * 3.45, .045, 232);
+          if (station == 2.58f || station == 5.08f)
+            hall::girder(foot + Y * .88 + inward * .22,
+                         foot + Y * 1.58 + inward * .22, .027, 6);
+        }
+        for (float a : {.28f, 5.08f}) {
+          V c = p + along * a + inward;
+          quad(c, along * 2.31, Y * .34, 159, 1.18);
+          quad(c + Y * .34, along * 2.31, inward * (-1), 196, 1.2, .75);
+        }
+        for (int panel = 0; panel < 4; panel++)
+          quad(p + inward * 2 + Y * 2.82 + w * (panel * .25f), w * .25, Y * .41,
+               156, 1.26);
+        for (int k = 0; k < 5; k++) {
+          V c = p + Y * (3.23f + .09f * k) + inward * (1.f + .35f * k);
+          hall::girder(c, c + w, .041, k == 0 ? 224 : 203, 1.25);
+        }
+        quad(p, w, Y * 4, 192 + (j + (s > 0 ? 2 : 0)) % 4, 1.16);
+        if (s < 0 && j == 2) {
+          quad(p + Y * 4, Z * .72f, Y * 3.8f, 199, 1.1, 2);
+          quad(p + Y * 4 + Z * 3.92f, Z * 3.79f, Y * 3.8f, 199, 1.1, 2);
+          quad(p + Y * 7.05f + Z * .72f, Z * 3.2f, Y * .92f, 167, 1.7);
+          for (float z : {88.72f, 91.92f})
+            pipe({-13, 18, z}, {-13, 21.1f, z}, .079, 6);
+        } else
+          quad(p + Y * 4, w, Y * 3.8f, 199, 1.12, 2.6);
+        box({s < 0 ? -13.35f : 12.95f, 14, z}, {.4f, 8, .25f}, 4, 1.5, 1);
+      }
+    });
   }
   for (float x : {-8.6f, -2.5f, 2.5f, 8.6f}) {
     box({x - .22f, 14, 92.9f}, {.44f, 3.7f, .44f}, 196, 1.05f, 1);

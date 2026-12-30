@@ -1,3 +1,4 @@
+#include "game/kits.hpp"
 void surface(V a, V b, V c, V d, int mat, float l = 1) {
   float u = (b - a).len() / 2.6f, v = (d - a).len() / 2.6f;
   tri({a, 0, v}, {b, u, v}, {c, u, 0}, mat, l);
@@ -48,9 +49,10 @@ void snowBank(V l, V r, V L, V R) {
   captureCover = was;
 }
 void habitat() {
-  landmarks();
+  if (!kits::baking)
+    landmarks();
   if (g.level == 7)
-    structure::clinic();
+    kits::draw("clinic", structure::clinic);
   if (g.level == 3)
     structure::rescue();
   const auto &m = mission();
@@ -67,12 +69,18 @@ void habitat() {
       deck = 198;
     if (g.level == 5 && (i == 3 || i == 4))
       deck = 196;
-    if (!a.h && powder::deep())
+    if (a.h)
+      kits::draw("span" + to_string(i), [&] {
+        surface(l, r, R, L, deck, deck == 196 ? .80f : 1.17f);
+        structure::roof(a, b, i);
+        if (!(g.level == 5 && (i == 3 || i == 4)))
+          trusses(a, b, i);
+      });
+    else if (powder::deep())
       snowBank(l, r, L, R);
     else
       surface(l, r, R, L, deck, deck == 196 ? .80f : a.h ? 1.17f : 1.25f);
-    if (a.h && !(g.level == 5 && (i == 3 || i == 4)))
-      trusses(a, b, i);
+
     for (int side : {-1, 1}) {
       if (g.level == 5 && i == 3 && side < 0) {
         quad(l, Z * 24, Y * 4, 199, 1, 2);
@@ -115,7 +123,8 @@ void habitat() {
         pipe(p, p + Y * 2.8f, .07f, 6);
         pipe(p + Y * 2.8f, p + Y * 3, .14f, 63, 2);
       } else {
-        envelope::bay(p, q, side, a.h, cladding(i));
+        kits::draw("wall" + to_string(2 * i + (side > 0)),
+                   [&] { envelope::bay(p, q, side, a.h, cladding(i)); });
         if ((g.level == 2 || g.level == 6 || g.level == 3 || g.level == 9 ||
              (g.level == 7 && i == 1)) &&
             a.h <= 6 && (side > 0 || i % 2))
@@ -132,37 +141,41 @@ void habitat() {
       quad(edge - Y * 30, X * (2 * width), Y * 30, 50, .63, 3);
     }
     if (a.h) {
-      structure::roof(a, b, i);
+
       float tie = a.h + (g.level == 5 && i == 4 ? 2.7f : 0.f);
       float inset = tie > a.h ? 2.f : 0.f;
       pipe(l + Y * tie + X * inset, r + Y * tie - X * inset, .18f, 4);
       lamp(54 + i, route(a.z) + V{-1, tie - .38f, 0}, {2, .18, .35});
     }
     if (bulkhead(i)) {
-      float high = max(a.h, m.path[i - 1].h);
-      auto gate = portal(i);
-      V mid{gate.x, a.y, a.z};
-      float height = min(high - .16f, g.level == 7   ? 2.55f
-                                      : g.level == 4 ? 3.76f
-                                                     : 3.12f);
-      for (float side : {-1.f, 1.f}) {
-        V base = mid + X * (side * gate.r);
-        float end = a.x + side * a.r;
-        box({min(base.x, end), base.y, base.z - .16f},
-            {abs(end - base.x), high, .32f}, cladding(i), 1.14, 2);
-        box(base + V{-.12, 0, -.19}, {.24, height, .38}, 9, 1.3, .86);
-        quad(base + V{-.094, .7, -.2}, X * .188, Y * .96, 6, 1.4, .65);
-      }
-      if (!a.h || !m.path[i - 1].h)
-        envelope::facade(mid, gate.r, high, height, a.h ? -1.f : 1.f, a.r);
-      V top = mid + V{-gate.r, height, 0};
-      box(top - Z * .16f, {2 * gate.r, high - height, .32f}, plan().ceiling,
-          1.1, 2);
-      box(top + V{-.12, -.1, -.2}, {2 * gate.r + .24f, .23, .4}, 4, 1.2, 1);
-      box(mid + V{-.72f, height - .09f, -.23f}, {1.44, .086, .46},
-          i < 5 ? 94 : 110, 2.25);
+      kits::draw("gate" + to_string(i), [&] {
+        float high = max(a.h, m.path[i - 1].h);
+        auto gate = portal(i);
+        V mid{gate.x, a.y, a.z};
+        float height = min(high - .16f, g.level == 7   ? 2.55f
+                                        : g.level == 4 ? 3.76f
+                                                       : 3.12f);
+        for (float side : {-1.f, 1.f}) {
+          V base = mid + X * (side * gate.r);
+          float end = a.x + side * a.r;
+          box({min(base.x, end), base.y, base.z - .16f},
+              {abs(end - base.x), high, .32f}, cladding(i), 1.14, 2);
+          box(base + V{-.12, 0, -.19}, {.24, height, .38}, 9, 1.3, .86);
+          quad(base + V{-.094, .7, -.2}, X * .188, Y * .96, 6, 1.4, .65);
+        }
+        if (!a.h || !m.path[i - 1].h)
+          envelope::facade(mid, gate.r, high, height, a.h ? -1.f : 1.f, a.r);
+        V top = mid + V{-gate.r, height, 0};
+        box(top - Z * .16f, {2 * gate.r, high - height, .32f}, plan().ceiling,
+            1.1, 2);
+        box(top + V{-.12, -.1, -.2}, {2 * gate.r + .24f, .23, .4}, 4, 1.2, 1);
+        box(mid + V{-.72f, height - .09f, -.23f}, {1.44, .086, .46},
+            i < 5 ? 94 : 110, 2.25);
+      });
     }
   }
+  if (kits::baking)
+    return;
   for (auto o : m.props) {
     V p{o.x, section(o.z).y, o.z};
     if (g.level == 4) {

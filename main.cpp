@@ -20,6 +20,9 @@ uint32_t equipment[65536];
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <sstream>
+#include <set>
 #include <future>
 #include <chrono>
 #include <string>
@@ -144,6 +147,7 @@ V tankAt(int i) { return g.level == 2 ? V{2, 0, 20} : vats[i]; }
 #include "flank.hpp"
 
 #include "evidence.hpp"
+U trimSheet[512*512];
 unsigned char surfaceMaps[512 * 512 * 3];
 #include "engine/renderer/raster.hpp"
 struct Vertex {
@@ -159,6 +163,14 @@ bool immersed(V);
 #include "engine/animation/gloves.hpp"
 bool load() {
   int w, h, n;
+  auto trim = stbi_load("assets/trim.png", &w, &h, &n, 3);
+  if (!trim || w != 512 || h != 512) {
+    stbi_image_free(trim);
+    return false;
+  }
+  for (int k = 0; k < 512 * 512; k++)
+    trimSheet[k] = rgb(trim[k * 3], trim[k * 3 + 1], trim[k * 3 + 2]);
+  stbi_image_free(trim);
   auto mapData = stbi_load("assets/surfaces.png", &w, &h, &n, 3);
   if (!mapData || w != 512 || h != 512) {
     stbi_image_free(mapData);
@@ -549,6 +561,29 @@ int main(int argc, char **argv) {
   if (!load() || !score.load() || !relief::load()) {
     fprintf(stderr, "Error reading game assets\n");
     return 1;
+  }
+  if (argc > 1 && string(argv[1]) == "--bake-kits") {
+    filesystem::create_directories("assets/kits");
+    kits::baking = true;
+    g.level = 0;
+    arrivalDeck();
+    freightHall();
+    for (int level = 1; level <= 9; level++) {
+      g.level = level;
+      cam = route(82);
+      habitat();
+      if (level == 8)
+        hollow::draw();
+      if (level == 4)
+        bottling();
+      if (level == 5) {
+        mall();
+        aquaticHall();
+        cam = {-20, 18, 82};
+        westCinema();
+      }
+    }
+    return 0;
   }
   if (argc > 1 && string(argv[1]) == "--icons") {
     alpine::bake();

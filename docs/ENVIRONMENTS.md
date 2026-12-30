@@ -6,7 +6,20 @@ The campaign still uses the survey in `polar.hpp` and `sectors.inc` for the rout
 
 `game/fabrication.hpp` builds closed decks, sloping ramps and bevelled equipment cases. The ramp surface varies linearly along the span. Use the same endpoints for the render mesh and the walking surface. The narrow bands on ramps and escalators are visual only. The cinema seating tiers are raised banks beside level aisles.
 
-The game still generates these meshes in C++ at runtime. The campaign is not a set of imported building GLBs. Custom annexes, furniture and character assets retain parts of their earlier geometry. Collision uses the gameplay footprint, so decorative bevels and exterior trim do not require extra collision bodies.
+### Architectural kits
+
+The runtime reads static architectural groups from `assets/kits/<level>-<part>.glb` on first use. The receiving deck and freight bay use ID 0. IDs 1 through 9 follow the survey. The ice cave uses 8-cascade. The five side atriums use their own surveyed perimeter and a separate gallery mesh. High Street splits the two shop rows, clerestory, promenade, side galleries, cinema, east ring, pump room and natatorium. Moving equipment, water, actors and interactive props still draw through their area modules. Some rooms, outdoor terrain and props remain procedural.
+
+Each file uses one triangle primitive in campaign metres, Y up. Apply transforms before export. Supply POSITION, TEXCOORD_0 and the custom float3 attribute _SURFACE (material tile ID, light gain, occlusion multiplier). Keep these three values constant per triangle. UVs repeat inside a tile. Textures are resolved by the engine, so generic GLB viewers show bare geometry. The loader accepts indexed and unindexed triangles. Missing or incompatible files fall back to the C++ builder and print the path to stderr.
+
+Edit the C++ survey or the relevant area builder to change a footprint. Movement, door, lift and AI collision come from the area's gameplay code. The renderer uses the loaded triangles for third-person obstruction. An externally changed wall does not update the movement map automatically. Keep the gameplay and visual endpoints in sync. The pool's continuous incline rises four metres over eight metres and shares the deck height endpoints. Both rendering and collision read the same column stations.
+
+To regenerate the default kits, run the following after building. The bake samples triangle surfaces on a 25 cm occupancy grid, estimates local occlusion within each group, writes the mesh and reads it back with cgltf. It replaces files in the build directory. Preserve custom edits before copying regenerated files into the repository.
+
+```sh
+./build/phreak --bake-kits
+cp -R build/assets/kits/. assets/kits/
+```
 
 ## Runtime dependencies
 
@@ -22,7 +35,14 @@ Licences for the integrated components are in `vendor/`.
 * `assets/everest.r16` is a 512 by 512 unsigned little-endian height field at one metre per sample. Height is the unsigned value divided by 1024 in metres. In `game/massif.hpp`, each district has a row origin. Heights blend outward from the walkable boundary so the artist can change the peaks without moving gameplay.
 * `assets/surfaces.png` is a 512 by 512 linear data atlas. Each of 256 material IDs occupies a 32 by 32 cell in row-major order. Red controls roughness, green metallic response and blue emission. The lightweight GGX approximation computes scalar illumination for the existing albedo path. Bloom runs before the HUD. The renderer packs source tiles into a larger internal GPU atlas. Cinematics, fonts and menu art have separate size budgets.
 * `assets/light/*.png` are 320 by 512 irradiance maps. Rebuild with `./build/phreak --bake-lighting` after changing collision. The tool writes next to the executable in `build/assets/light/`.
-* Reflections reproject visible opaque depth across the main pool plane at 13.93 m. Hidden and off-camera surfaces cannot appear. Soft shadow edges use depth taps toward the active light. Both techniques depend on the visible scene.
+* `assets/trim.png` is a 512 by 512 sheet. Four horizontal strips map to IDs 156 through 159 in order of brass, mosaic, ventilation grille and enamel. The CPU uses the original rows. The native atlas samples each row into one 128 by 128 cell.
+* The pool pass clips opaque triangles to the 13.93 m plane, mirrors world coordinates and rasterizes into a separate 200 by 113 depth and colour buffer before main frustum rejection. It uses the shared texture atlas, simplified lighting and a fallback colour for unpacked materials. It skips glass and water. Reflections apply to horizontal water at this elevation in the aquatic area. Objects omitted by area streaming cannot reflect. The surface shader adds ripple displacement and increases reflection at grazing angles.
+
+## Measuring the 30 FPS target
+
+Set `EVEREST_PROFILE30=1` before launching. On macOS use `EVEREST_PROFILE30=1 ./build/phreak`. In Windows PowerShell use `$env:EVEREST_PROFILE30='1'` then launch the built executable. Verify the active backend with F3. The SDL log reports median, p95, p99, worst frame interval and the count over 33.33 ms for each 300 consecutive gameplay frames. It resets when switching areas or leaving gameplay. This measures present-to-present cadence, including simulation and synchronization. Use Metal System Trace or PIX to isolate GPU costs.
+
+Profile the same save, resolution and sync mode for at least three windows each at the plaza escalator overlooking the fountain, the deep pool facing the slides and the High Street rupture. Record hardware and driver versions. Headless render packet tests cannot establish native frame rate.
 
 The following commands regenerate the **default** surface and terrain data from the repository root. They overwrite any custom files at those paths.
 

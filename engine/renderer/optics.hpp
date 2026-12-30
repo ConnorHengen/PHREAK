@@ -4,38 +4,94 @@ unsigned char emission[N];
 constexpr int sw = W / 4, sh = (H + 3) / 4;
 U mirror[sw * sh];
 bool wet = false;
-// Reproject the opaque depth field through the pool plane. Resolve frontmost
-// mirrored samples first and leave off-screen rays as ordinary water.
-void reflect() {
-  wet =
-      g.level == 5 && cam.y > 13.93f && cam.x > 7 && cam.z > 56 && cam.z < 129;
+// Independent planar pass. Clip at the waterline and the reflected near
+// plane before dividing. Submit before the main camera's frustum test.
+float inverseDepth[sw * sh];
+constexpr float plane = 13.93f;
+void beginMirror() {
+  wet = g.level == 5 && !g.cave.active && cam.y > plane && cam.x > 7 &&
+        cam.z > 56 && cam.z < 129;
   if (!wet)
     return;
+  if (gpu::tiles.empty())
+    gpu::materials();
   fill_n(mirror, sw * sh, 0);
-  static float nearest[sw * sh];
-  fill_n(nearest, sw * sh, 0.f);
-  for (int y = 0; y < H; y += 2)
-    for (int x = 0; x < W; x += 2) {
-      int k = y * W + x;
-      if (depth[k] <= 0)
-        continue;
-      float z = 1 / depth[k], v = (225 - y) * z / lens;
-      float dy = cam.y - 13.93f + cameraAxis.y * z + upAxis.y * v;
-      if (dy < .015f)
-        continue;
-      float d = z - 2 * dy * cameraAxis.y;
-      if (d <= .1f)
-        continue;
-      int i = int((400 + (x - 400) * z / d) * .25f),
-          j = int((225 - lens * (v - 2 * dy * upAxis.y) / d) * .25f);
-      if (i < 0 || i >= sw || j < 0 || j >= sh)
-        continue;
-      int m = j * sw + i;
-      if (nearest[m] == 0 || d < nearest[m]) {
-        nearest[m] = d;
-        mirror[m] = pixels[k];
+  fill_n(inverseDepth, sw * sh, 0.f);
+}
+void reflectedTriangle(Point a, Point b, Point c, int t, float gain) {
+  if (unsigned(t) >= 256 || t == 153 || (t >= 116 && t <= 118))
+    return;
+  if (max({a.p.y, b.p.y, c.p.y}) <= plane)
+    return;
+  Point q[6] = {a, b, c}, out[6];
+  int count = 3;
+  auto clip = [&](auto distance) {
+    int n = 0;
+    for (int i = 0; i < count; i++) {
+      Point l = q[i], r = q[(i + 1) % count];
+      float x = distance(l.p), y = distance(r.p);
+      if (x >= 0)
+        out[n++] = l;
+      if ((x >= 0) != (y >= 0)) {
+        float h = x / (x - y);
+        out[n++] = {l.p + (r.p - l.p) * h, l.u + h * (r.u - l.u),
+                    l.v + h * (r.v - l.v)};
       }
     }
+    count = n;
+    copy_n(out, n, q);
+  };
+  clip([](V p) { return p.y - plane; });
+  for (int i = 0; i < count; i++) {
+    V d = q[i].p - cam;
+    d.y = 2 * plane - q[i].p.y - cam.y;
+    q[i].p = {d.dot(rightAxis), d.dot(upAxis), d.dot(cameraAxis)};
+  }
+  clip([](V p) { return p.z - .045f; });
+  for (int i = 0; i < count; i++) {
+    V &p = q[i].p;
+    p = {100 + .25f * lens * p.x / p.z, 56.25f - .25f * lens * p.y / p.z,
+         1 / p.z};
+    q[i].u *= p.z;
+    q[i].v *= p.z;
+  }
+  for (int i = 2; i < count; i++) {
+    Point l = q[0], m = q[i - 1], r = q[i];
+    V o = l.p, d = m.p - o, e = r.p - o;
+    int x0 = max(0, int(min({o.x, m.p.x, r.p.x}))),
+        x1 = min(sw - 1, int(max({o.x, m.p.x, r.p.x})));
+    int y0 = max(0, int(min({o.y, m.p.y, r.p.y}))),
+        y1 = min(sh - 1, int(max({o.y, m.p.y, r.p.y})));
+    float det = d.x * e.y - d.y * e.x;
+    if (x0 > x1 || y0 > y1 || abs(det) < .001f)
+      continue;
+    for (int y = y0; y <= y1; y++)
+      for (int x = x0; x <= x1; x++) {
+        float dx = x + .5f - o.x, dy = y + .5f - o.y;
+        float v = (dx * e.y - dy * e.x) / det, w = (dy * d.x - dx * d.y) / det,
+              u = 1 - v - w;
+        if (min({u, v, w}) < 0)
+          continue;
+        int k = y * sw + x;
+        float z = o.z + v * d.z + w * e.z;
+        if (z <= inverseDepth[k])
+          continue;
+        auto tex = [&](float f) {
+          float t = f / z;
+          return int((t - floor(t)) * 128);
+        };
+        int tx = tex(l.u * u + m.u * v + r.u * w),
+            ty = tex(l.v * u + m.v * v + r.v * w);
+        U color = gpu::tiles[(128 * (t / 16) + ty) * gpu::atlasSide +
+                             128 * (t % 16) + tx];
+        if ((t == 200 || t == 201) && ((color >> 8) & 255) < 42)
+          continue;
+        if (!color)
+          color = t == 224 ? 0xff94faff : 0xff70899b;
+        inverseDepth[k] = z;
+        mirror[k] = shade(color, gain * .85f);
+      }
+  }
 }
 // GGX distribution, Schlick Fresnel and Smith visibility. Return the scalar
 // radiance multiplier also consumed by the Metal and D3D11 visibility passes.

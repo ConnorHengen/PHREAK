@@ -23,7 +23,12 @@ float deckHeight(V p) {
     return 14 + (84 - p.z) * .5f;
   return 14;
 }
+constexpr float columnZ[] = {72.f, 78.f, 84.f, 90.f, 94.f};
 bool bathValid(V p) {
+  if (min(abs(p.x - 15.f), abs(p.x - 40.f)) < .52f)
+    for (float z : columnZ)
+      if (hypot(min(abs(p.x - 15.f), abs(p.x - 40.f)), p.z - z) < .52f)
+        return false;
   if (p.x < 14.45f || p.x > 64.55f || p.z < 71.45f)
     return false;
   if (abs(p.x - 41) < .36f && (p.z < 85.3f || p.z > 90.7f))
@@ -71,36 +76,73 @@ void poolSurface(float x, float z, float w, float d) {
 void aquaticHall() {
   if (g.level != 5 || cam.z < 53 || cam.z > 122)
     return;
-  auto floor = [](float x, float z, float w, float d) {
-    quad({x, 14, z}, X * w, Z * d, 196, .88, 3);
-  };
-  floor(14, 71, 27, 11);
-  floor(14, 82, 6, 10);
-  floor(38, 82, 3, 10);
-  floor(14, 92, 27, 3);
   poolSurface(20, 82, 18, 10);
-  structure::lantern(27.5,24,71,13.5,24,3.85,6,129);
-  quad({14, 14, 71}, Z * 24, Y * 10, 198, .82, 3);
-  quad({41, 14, 71}, Z * 14, Y * 10, 198, .82, 3);
-  quad({41, 14, 91}, Z * 4, Y * 10, 198, .82, 3);
-  quad({41, 18, 85}, Z * 6, Y * 6, 198, .82, 3);
-  quad({40.96, 18.1, 91}, Z * -6, Y * 3, 204, 1.3);
-  conservatory();
-  quad({14, 14, 71}, X * 27, Y * 10, 199, 1, 3);
-  quad({14, 22, 95}, X * 27, Y * 2, 199, 1, 3);
-  quad({32, 18.6, 71.06}, X * (-7), Y * 4.6, 204, 1.22);
-  for (float z : {72.f, 78.f, 84.f, 90.f, 94.f}) {
-    pipe({14, 23.45f, z}, {41, 23.45f, z}, .16, 4);
-    for (float x : {15.f, 40.f}) {
-      pipe({x, 14, z}, {x, 23.45f, z}, .22, 203);
-      pipe({x, 21, z}, {x + (x < 20 ? 3 : -3), 23.45f, z}, .12, 4);
+  kits::draw("natatorium", [] {
+    auto floor = [](float x, float z, float w, float d) {
+      quad({x, 14, z}, X * w, Z * d, 196, .88, 3);
+    };
+    for (int j = 0; j < 9; j++)
+      for (float z : {81.76f, 92.24f})
+        quad({20.f + 2 * j, 14.012f, z - .24f}, X * 2, Z * .48, 157, 1.48);
+    for (int j = 0; j < 5; j++)
+      for (float x : {19.76f, 38.24f})
+        quad({x - .24f, 14.012f, 82.f + 2 * j}, Z * 2, X * .48, 157, 1.48);
+    floor(14, 71, 27, 11);
+    floor(14, 82, 6, 10);
+    floor(38, 82, 3, 10);
+    floor(14, 92, 27, 3);
+    structure::lantern(27.5, 24, 71, 13.5, 24, 3.85, 6, 129);
+    quad({14, 14, 71}, Z * 24, Y * 10, 198, .82, 3);
+    quad({41, 14, 71}, Z * 14, Y * 10, 198, .82, 3);
+    quad({41, 14, 91}, Z * 4, Y * 10, 198, .82, 3);
+    quad({41, 18, 85}, Z * 6, Y * 6, 198, .82, 3);
+    quad({40.96, 18.1, 91}, Z * -6, Y * 3, 204, 1.3);
+
+    quad({14, 14, 71}, X * 27, Y * 10, 199, 1, 3);
+    quad({14, 22, 95}, X * 27, Y * 2, 199, 1, 3);
+    quad({32, 18.6, 71.06}, X * (-7), Y * 4.6, 204, 1.22);
+    for (float z : columnZ) {
+      pipe({14, 23.45f, z}, {41, 23.45f, z}, .16, 4);
+      for (float x : {15.f, 40.f}) {
+        pipe({x, 14, z}, {x, 23.45f, z}, .22, 203);
+        pipe({x, 21, z}, {x + (x < 20 ? 3 : -3), 23.45f, z}, .12, 4);
+      }
     }
+    box({14, 14, 71}, {23, 4, 5}, 198, 1.16, 2);
+    fabrication::span({14, 14, 84}, X * 5, {0, 4, -8}, 196);
+    for (int j = 1; j < 24; j++)
+      quad(V{14, 14.006f, 84} + V{0, 4, -8} * (j / 24.f), X * 5,
+           V{0, 4, -8} * .005, 203, 1.22, 1);
+    // Curved extraction cowls, recessed louvres and the perimeter air manifold.
+    for (float z : {74.f, 80.f, 93.f}) {
+      quad({40.98, 17.32f, z - 1.44f}, Z * 2.88, Y * .72, 158, 1.33);
+      V hub{40.94f, 20, z};
+      for (int k = 0; k < 16; k++) {
+        V a = Y.pitch(k * pi / 8), b = Y.pitch((k + 1) * pi / 8);
+        surface(hub + a * 1.42, hub + b * 1.42, hub + b * 1.19 - X * .48,
+                hub + a * 1.19 - X * .48, 203);
+        quad(hub + a * 1.19 - X * .48, (b - a) * 1.19, X * .46, 126, .66, 1);
+      }
+      for (int k = -5; k <= 5; k++) {
+        float w = sqrt(1.4f - .04f * k * k);
+        quad(hub + Y * (.20f * k) - Z * w - X * .12, Z * (2 * w),
+             Y * .12 - X * .12, 232, .91, 1);
+      }
+    }
+    pipe({40.4, 22, 71}, {40.4, 22, 95}, .24, 7);
+  });
+  // Ventilation rotors stay live behind the protective slats.
+  for (float z : {74.f, 80.f, 93.f}) {
+    V hub{40.89f, 20, z};
+    for (int blade = 0; blade < 6; blade++) {
+      float phase = clockTime * (z == 80 ? -1.64f : 2.25f) + blade * pi / 3;
+      V a = Y.pitch(phase), b = Z.pitch(phase);
+      surface(hub + a * .14, hub + a * 1.15 + b * .12, hub + a * .98 + b * .52,
+              hub + b * .15, 232, 1.34);
+    }
+    pipe(hub, hub - X * .14, .23, 4);
   }
-  box({14, 14, 71}, {23, 4, 5}, 198, 1.16, 2);
-  for (int j = 0; j < 24; j++) {
-    float h = (j + 1) / 6.f;
-    box({14, 14, 84 - (j + 1) / 3.f}, {5, h, .336f}, 196, 1, 1.7);
-  }
+  conservatory();
   for (float x : {14.5f, 18.9f})
     pipe({x, 15, 84}, {x, 19, 76}, .064, 4);
   for (float x : {19.f, 27.f, 36.f}) {

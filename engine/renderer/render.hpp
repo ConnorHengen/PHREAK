@@ -24,6 +24,7 @@ void renderScene() {
     powder::indexTiles();
   shotFaces.clear();
   captureCover = chasing;
+  optics::beginMirror();
   collect = true;
   if (g.cave.active)
     hollow::draw();
@@ -37,7 +38,6 @@ void renderScene() {
   }
   lighting::illuminate();
   drawShards();
-  optics::reflect();
   resolvingWater = true;
   id = 0;
   stable_sort(waterFaces.begin(), waterFaces.end(),

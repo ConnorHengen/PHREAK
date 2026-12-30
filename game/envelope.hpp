@@ -51,6 +51,47 @@ void bay(V a, V b, int side, float h, int wall) {
       continue;
     V p = head + d * .17 - axis * .056 - Y * .091;
     girder(p, p + d * .66, .038, lab ? 224 : works ? 6 : 129, 1.67);
+    // Occupancy-specific service runs above the player clearance envelope.
+    V lip = v + Y * (h * neck - .12f) - axis * .13;
+    V bottom = lip - Y * .58f;
+    if (g.level == 4) {
+      // Steam and condensate mains, with pendant saddles.
+      for (float drop : {.18f, .53f}) {
+        V a = lip - Y * drop - axis * .12;
+        pipe(a, a + d, .106, drop > .4f ? 4 : 6);
+        girder(a, a + axis * .24, .052, 232);
+      }
+    } else if (g.level == 6 || g.level == 2) {
+      // Weather louvers and quarantine air returns.
+      quad(bottom + d * .1, d * .8, Y * .56, 158, 1.1);
+      for (float fraction : {.1f, .9f}) {
+        V corner = bottom + d * fraction;
+        girder(corner, corner + Y * .56, .052, 232);
+      }
+      if (g.level == 6)
+        for (int k = 0; k < 4; k++) {
+          V a = bottom + Y * (k * .13f) + d * .1;
+          quad(a, d * .8, Y * .08 - axis * .12, 126, 1.22, 1.5);
+        }
+    } else if (g.level == 7 || g.level == 5) {
+      quad(bottom + d * .04, d * .92, Y * .56, g.level == 7 ? 159 : 156, 1.17);
+      girder(bottom, bottom + d, .042, 232);
+    } else if (g.level == 1 || g.level == 8) {
+      // Diagonally webbed cable trays.
+      girder(bottom, bottom + d, .06, 126);
+      for (int k = 0; k < 6; k++) {
+        V a = bottom + d * (k / 6.f);
+        girder(a + Y * (k % 2 ? .54f : 0.f),
+               a + d * (1.f / 6) + Y * (k % 2 ? 0.f : .54f), .032, 123);
+      }
+    } else {
+      // Heated strips above the exposed rescue and transmitter routes.
+      quad(bottom, d, Y * .52, 159, 1.1);
+      for (int k = 0; k < 3; k++) {
+        V a = bottom + d * (.06f + k * .31f) - axis * .04 + Y * .16;
+        girder(a, a + d * .25, .033, g.level == 3 ? 6 : 224, 1.55);
+      }
+    }
     if (works) {
       V foot = v + Y * .38;
       girder(foot, head + d * .19, .085, 122);

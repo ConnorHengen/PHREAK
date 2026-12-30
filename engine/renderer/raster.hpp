@@ -122,7 +122,10 @@ void rasterBand(const BatchFace &face, int low, int high) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t >= 250 && t <= 253) {
+      if (t >= 156 && t <= 159) {
+        int tx = int(512 * (u - floor(u))), ty = int(128 * (v - floor(v)));
+        color = trimSheet[((t - 156) * 128 + ty) * 512 + tx];
+      } else if (t >= 250 && t <= 253) {
         // Tiled, streaked guard hairs, dark skin, packed snow and blue ice.
         int a = int((u - floor(u)) * 128), b = int((v - floor(v)) * 128);
         int grain = int((unsigned(a + b * 128) * 2654435761u) >> 28);
@@ -452,7 +455,22 @@ struct ShotFace {
 };
 vector<ShotFace> shotFaces;
 bool captureCover = false;
+namespace kits {
+struct Face {
+  Point a, b, c;
+  int tile;
+  float gain;
+};
+vector<Face> *sink = nullptr;
+bool baking = false;
+} // namespace kits
 void tri(Point a, Point b, Point c, int t, float light) {
+  if (kits::sink) {
+    kits::sink->push_back({a, b, c, t, light});
+    return;
+  }
+  if(kits::baking)return;
+  if(optics::wet && collect && !viewmodel)optics::reflectedTriangle(a,b,c,t,light);
   if (captureCover && !marking && t != 64 && t != 153 && t != 12 && t != 15 &&
       !(id >= 100 && id < 228) && id != 710 && !(id >= 800 && id < 810))
     shotFaces.push_back({a.p, b.p, c.p, id, t});

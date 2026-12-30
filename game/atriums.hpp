@@ -219,150 +219,157 @@ void draw(const Plan &p, V l, V r, float ceiling) {
   auto at = [&](float x, float y, float z) {
     return o + u * x + Y * y + Z * z;
   };
-  auto wall = [&](V a, V b, float h, int mat) {
-    quad(a, b - a, Y * h, mat, 1.14, 2.25);
-  };
-  V a = l + (r - l) * ((o.z - 1.8f - l.z) / (r.z - l.z)),
-    b = l + (r - l) * ((o.z + 1.8f - l.z) / (r.z - l.z));
-  wall(l, a, ceiling, p.wall);
-  wall(b, r, ceiling, p.wall);
-  wall(a + Y * 3.6f, b + Y * 3.6f, ceiling - 3.6f, p.wall);
-  for (auto q : {a, b}) {
-    V end = at(0, 0, q.z - o.z);
-    wall(q, end, 3.6f, 232);
-    pipe(q, q + Y * 3.6f, .14, 6);
-    pipe(q + Y * 3.4f, end + Y * 3.4f, .05, 94, 2);
-  }
-  for (float y : {0.f, 3.6f})
-    surface(a + Y * y, b + Y * y, at(0, y, 1.8f), at(0, y, -1.8f), p.deck);
-  pipe(a + Y * 3.51f, b + Y * 3.51f, .11, 94, 2);
-  const auto &path = outline(p);
-  V hub = at(9, 0, 0);
   int accent = p.sector == 1   ? 123
                : p.sector == 2 ? 127
                : p.sector == 6 ? 124
                : p.sector == 7 ? 121
                                : 122;
-  // Vault sections run from the spring line up to a raised lantern.
-  auto roof = [&](V v, int j) {
-    float t = j * .25f;
-    float y = p.height + (p.sector == 6   ? 5 * sqrt(t)
-                          : p.sector == 2 ? 3 * sin(t * pi * .5f)
-                          : p.sector == 1 ? 2.8f * t
-                          : p.sector == 8 ? 1.9f * t
-                                          : .8f * t);
-    return v + (hub - v) * (.77f * t) + Y * y;
-  };
-  for (size_t i = 0; i < path.size(); ++i) {
-    auto pos = [&](V q) { return at(q.x, 0, q.z); };
-    V v = pos(path[i]), w = pos(path[(i + 1) % path.size()]);
-    V edge = w - v, n = Y.cross(edge).unit() * float(p.side);
-    bool opening = i + 1 == path.size();
-    float sill = opening ? rise : 0;
-    auto band = [&](float lo, float hi, int mat, float gain) {
-      quad(v + Y * lo, edge, Y * (hi - lo), mat, gain, 2.1);
+  kits::draw("atrium", [&] {
+    auto wall = [&](V a, V b, float h, int mat) {
+      quad(a, b - a, Y * h, mat, 1.14, 2.25);
     };
-    if (!opening) {
-      band(0, .4, 126, .78);
-      band(.4, 1.45, accent, 1.25);
-      band(1.45, 3.6, p.wall, 1.37);
-      girder(v + Y * 1.45, w + Y * 1.45, .052, 232);
+    V a = l + (r - l) * ((o.z - 1.8f - l.z) / (r.z - l.z)),
+      b = l + (r - l) * ((o.z + 1.8f - l.z) / (r.z - l.z));
+    wall(l, a, ceiling, p.wall);
+    wall(b, r, ceiling, p.wall);
+    wall(a + Y * 3.6f, b + Y * 3.6f, ceiling - 3.6f, p.wall);
+    for (auto q : {a, b}) {
+      V end = at(0, 0, q.z - o.z);
+      wall(q, end, 3.6f, 232);
+      pipe(q, q + Y * 3.6f, .14, 6);
+      pipe(q + Y * 3.4f, end + Y * 3.4f, .05, 94, 2);
     }
-    band(3.6, 5.7, p.wall, 1.46);
-    band(5.7, 6.2, accent, 1.5);
-    band(6.2, p.height, 126, .89);
-    girder(v + Y * sill, v + Y * p.height, .19, 232);
-    girder(v + Y * 5.7, w + Y * 5.7, .12, 232);
-    int bays = max(1, int(edge.len() / 2.6f));
-    for (int j = 0; j < bays; j++) {
-      V f = v + edge * ((j + .5f) / bays) + n * .06f;
-      V width = edge * (.76f / bays);
-      V sillPoint = f - width * .5f + Y * 6.54f;
-      if (p.sector == 6) {
-        // Frosted clerestory with splayed mullions.
-        quad(sillPoint, width, Y * 1.48, 49, 2);
-        girder(f + Y * 6.5, f + Y * 8.05, .055, 232);
-        girder(f - width * .5 + Y * 6.42, f + width * .5 + Y * 6.42, .078, 224,
-               1.8);
-      } else if (p.sector == 7) {
-        // Partitioned clerks' cabinets with alternating painted panels.
-        quad(sillPoint, width, Y * 1.48, 133, 1.32);
-        for (int k = 0; k < 3; k++) {
-          V a = sillPoint + width * (k / 3.f) + n * .04;
-          quad(a, width * .315, Y * 1.42, k == 1 ? 127 : 121, 1.55);
-          girder(a + width * .12 + Y * .17 + n * .06,
-                 a + width * .21 + Y * .17 + n * .06, .041, 232);
+    for (float y : {0.f, 3.6f})
+      surface(a + Y * y, b + Y * y, at(0, y, 1.8f), at(0, y, -1.8f), p.deck);
+    pipe(a + Y * 3.51f, b + Y * 3.51f, .11, 94, 2);
+    const auto &path = outline(p);
+    V hub = at(9, 0, 0);
+    // Vault sections run from the spring line up to a raised lantern.
+    auto roof = [&](V v, int j) {
+      float t = j * .25f;
+      float y = p.height + (p.sector == 6   ? 5 * sqrt(t)
+                            : p.sector == 2 ? 3 * sin(t * pi * .5f)
+                            : p.sector == 1 ? 2.8f * t
+                            : p.sector == 8 ? 1.9f * t
+                                            : .8f * t);
+      return v + (hub - v) * (.77f * t) + Y * y;
+    };
+    for (size_t i = 0; i < path.size(); ++i) {
+      auto pos = [&](V q) { return at(q.x, 0, q.z); };
+      V v = pos(path[i]), w = pos(path[(i + 1) % path.size()]);
+      V edge = w - v, n = Y.cross(edge).unit() * float(p.side);
+      bool opening = i + 1 == path.size();
+      float sill = opening ? rise : 0;
+      auto band = [&](float lo, float hi, int mat, float gain) {
+        quad(v + Y * lo, edge, Y * (hi - lo), mat, gain, 2.1);
+      };
+      if (!opening) {
+        band(0, .4, 126, .78);
+        band(.4, 1.45, accent, 1.25);
+        band(1.45, 3.6, p.wall, 1.37);
+        girder(v + Y * 1.45, w + Y * 1.45, .052, 232);
+      }
+      band(3.6, 5.7, p.wall, 1.46);
+      band(5.7, 6.2, accent, 1.5);
+      band(6.2, p.height, 126, .89);
+      girder(v + Y * sill, v + Y * p.height, .19, 232);
+      girder(v + Y * 5.7, w + Y * 5.7, .12, 232);
+      int bays = max(1, int(edge.len() / 2.6f));
+      for (int j = 0; j < bays; j++) {
+        V f = v + edge * ((j + .5f) / bays) + n * .06f;
+        V width = edge * (.76f / bays);
+        V sillPoint = f - width * .5f + Y * 6.54f;
+        if (p.sector == 6) {
+          // Frosted clerestory with splayed mullions.
+          quad(sillPoint, width, Y * 1.48, 49, 2);
+          girder(f + Y * 6.5, f + Y * 8.05, .055, 232);
+          girder(f - width * .5 + Y * 6.42, f + width * .5 + Y * 6.42, .078,
+                 224, 1.8);
+        } else if (p.sector == 7) {
+          // Partitioned clerks' cabinets with alternating painted panels.
+          quad(sillPoint, width, Y * 1.48, 133, 1.32);
+          for (int k = 0; k < 3; k++) {
+            V a = sillPoint + width * (k / 3.f) + n * .04;
+            quad(a, width * .315, Y * 1.42, k == 1 ? 127 : 121, 1.55);
+            girder(a + width * .12 + Y * .17 + n * .06,
+                   a + width * .21 + Y * .17 + n * .06, .041, 232);
+          }
+        } else if (p.sector == 2) {
+          quad(sillPoint, width, Y * 1.48, 126);
+          quad(sillPoint + width * .08 + Y * .1 + n * .025, width * .84,
+               Y * 1.28, j % 2 ? 60 : 95, 1.84);
+        } else if (p.sector == 1) {
+          girder(f + Y * 6, f + Y * 8.7, .17, 123);
+          for (int sign : {-1, 1})
+            girder(f + Y * 6.3, f + Y * 8.6 + width * (.5 * sign), .09, 232);
+        } else {
+          quad(sillPoint, width, Y * 1.48, 233, 1.35);
+          for (float z : {.1f, .9f})
+            quad(sillPoint + width * z + Y * 1.53, width * .09, Y * .21, 63,
+                 1.8);
         }
-      } else if (p.sector == 2) {
-        quad(sillPoint, width, Y * 1.48, 126);
-        quad(sillPoint + width * .08 + Y * .1 + n * .025, width * .84, Y * 1.28,
-             j % 2 ? 60 : 95, 1.84);
-      } else if (p.sector == 1) {
-        girder(f + Y * 6, f + Y * 8.7, .17, 123);
-        for (int sign : {-1, 1})
-          girder(f + Y * 6.3, f + Y * 8.6 + width * (.5 * sign), .09, 232);
-      } else {
-        quad(sillPoint, width, Y * 1.48, 233, 1.35);
-        for (float z : {.1f, .9f})
-          quad(sillPoint + width * z + Y * 1.53, width * .09, Y * .21, 63, 1.8);
+        girder(f - width * .5f + Y * 6.29f, f + width * .5f + Y * 6.29f, .068,
+               94, 2);
+        if (!opening && j % 2 == 0) {
+          V panel = f - edge.unit() * .41f + Y * 1.78f;
+          int face = p.sector == 1   ? 62
+                     : p.sector == 6 ? 60
+                     : p.sector == 2 ? 95
+                     : p.sector == 7 ? 127
+                                     : 231;
+          quad(panel, edge.unit() * .82f, Y * .9, face, 1.65);
+          girder(panel + Y * .97, panel + Y * .97 + edge.unit() * .82, .067,
+                 232);
+        }
       }
-      girder(f - width * .5f + Y * 6.29f, f + width * .5f + Y * 6.29f, .068, 94,
-             2);
-      if (!opening && j % 2 == 0) {
-        V panel = f - edge.unit() * .41f + Y * 1.78f;
-        int face = p.sector == 1   ? 62
-                   : p.sector == 6 ? 60
-                   : p.sector == 2 ? 95
-                   : p.sector == 7 ? 127
-                                   : 231;
-        quad(panel, edge.unit() * .82f, Y * .9, face, 1.65);
-        girder(panel + Y * .97, panel + Y * .97 + edge.unit() * .82, .067, 232);
+      auto pt = [](V a) { return Point{a, a.x * .4f, a.z * .4f}; };
+      tri(pt(hub), pt(v), pt(w), p.deck, 1.42);
+      for (int j = 0; j < 4; ++j) {
+        V e = roof(v, j), f = roof(w, j), g2 = roof(v, j + 1);
+        surface(e, f, roof(w, j + 1), g2, j == 3 ? accent : 120,
+                j == 3 ? 1.85f : 1.f);
+        girder(e, g2, .145, 232);
+        if (j == 1 || j == 3)
+          girder(e, f, .11, 126);
       }
+      V top = roof(v, 4), end = roof(w, 4);
+      girder(top, end, .12, 94, 2);
+      tri(pt(hub + Y * (top.y - hub.y)), pt(top), pt(end), 129, 2.3);
     }
-    auto pt = [](V a) { return Point{a, a.x * .4f, a.z * .4f}; };
-    tri(pt(hub), pt(v), pt(w), p.deck, 1.42);
-    for (int j = 0; j < 4; ++j) {
-      V e = roof(v, j), f = roof(w, j), g2 = roof(v, j + 1);
-      surface(e, f, roof(w, j + 1), g2, j == 3 ? accent : 120,
-              j == 3 ? 1.85f : 1.f);
-      girder(e, g2, .145, 232);
-      if (j == 1 || j == 3)
-        girder(e, f, .11, 126);
-    }
-    V top = roof(v, 4), end = roof(w, 4);
-    girder(top, end, .12, 94, 2);
-    tri(pt(hub + Y * (top.y - hub.y)), pt(top), pt(end), 129, 2.3);
-  }
+  });
   auto slab = [&](float x, float z, float w, float d, float y, int mat) {
     V start = at(x, y, z), end = start + u * w;
     fabrication::span(start, u * w, Z * d, mat, 1.1);
     pipe(start - Y * .2f, end - Y * .2f, .045, 6);
   };
-  slab(3, 4.5, 12.4, 2, rise, p.deck);
-  slab(3, -6.5, 9.7, 2, rise, p.deck);
-  slab(3, -4.5, 2, 9, rise, p.deck);
-  fabrication::span(at(13, 0, -4.5), u * 2.4, Z * 9 + Y * rise, 5, 1.26);
-  for (float x : {13.f, 15.4f})
-    pipe(at(x, .9, -4.5), at(x, 4.5, 4.5), .048, 6);
-  for (float x : {7.55f, 8.45f})
-    pipe(at(x, 0, 4.27), at(x, 4.1, 4.27), .05, 6);
-  for (int j = 0; j < 12; j++)
-    pipe(at(7.55, .24 + j * .29, 4.27), at(8.45, .24 + j * .29, 4.27), .036, 4);
   slab(5, -4.5, 2.6, 2.6, g.hallLift, 9);
-  for (float x : {5.f, 7.6f})
-    pipe(at(x, 0, -1.91), at(x, p.height, -1.91), .082, 4);
-  for (float y : {0.f, rise})
-    quad(at(5, y + .85, -2.12), Z * .41, Y * .64, 230, 1.56);
-  for (float x : {3.1f, 12.45f, 15.1f})
-    pipe(at(x, 0, 5.95), at(x, rise, 5.95), .115, 4);
-  for (float z : {6.52f, -6.52f}) {
-    V v = at(3, rise, z), w = at(z < 0 ? 12.7 : 15.4, rise, z);
-    pipe(v + Y * .89f, w + Y * .89f, .05, 4);
-    for (int j = 0; j <= 6; j++) {
-      V t = v + (w - v) * (j / 6.f);
-      pipe(t, t + Y * .89f, .032, 4);
+  kits::draw("gallery", [&] {
+    slab(3, 4.5, 12.4, 2, rise, p.deck);
+    slab(3, -6.5, 9.7, 2, rise, p.deck);
+    slab(3, -4.5, 2, 9, rise, p.deck);
+    fabrication::span(at(13, 0, -4.5), u * 2.4, Z * 9 + Y * rise, 5, 1.26);
+    for (float x : {13.f, 15.4f})
+      pipe(at(x, .9, -4.5), at(x, 4.5, 4.5), .048, 6);
+    for (float x : {7.55f, 8.45f})
+      pipe(at(x, 0, 4.27), at(x, 4.1, 4.27), .05, 6);
+    for (int j = 0; j < 12; j++)
+      pipe(at(7.55, .24 + j * .29, 4.27), at(8.45, .24 + j * .29, 4.27), .036,
+           4);
+    for (float x : {5.f, 7.6f})
+      pipe(at(x, 0, -1.91), at(x, p.height, -1.91), .082, 4);
+    for (float y : {0.f, rise})
+      quad(at(5, y + .85, -2.12), Z * .41, Y * .64, 230, 1.56);
+    for (float x : {3.1f, 12.45f, 15.1f})
+      pipe(at(x, 0, 5.95), at(x, rise, 5.95), .115, 4);
+    for (float z : {6.52f, -6.52f}) {
+      V v = at(3, rise, z), w = at(z < 0 ? 12.7 : 15.4, rise, z);
+      pipe(v + Y * .89f, w + Y * .89f, .05, 4);
+      for (int j = 0; j <= 6; j++) {
+        V t = v + (w - v) * (j / 6.f);
+        pipe(t, t + Y * .89f, .032, 4);
+      }
     }
-  }
+  });
   V c = at(9, 0, 0);
   auto rail = [&](V a, V b) {
     girder(a + Y * .96f, b + Y * .96f, .041, 232);

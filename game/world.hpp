@@ -34,6 +34,23 @@ void terminal(V p, bool relay) {
 #include "wings.hpp"
 #include "archive.hpp"
 #include "caches.hpp"
+void arrivalDeck() {
+  kits::draw("receiving", [] {
+    box({-7, -.35, -1}, {14, .35, 21}, 128, 1, 2);
+    quad({-6, 0, 8}, {6, 0, 0}, {0, 3, 12}, 5, 1.3, 2);
+    for (float x : {-6.f, -.16f}) {
+      quad({x, 0, 8}, X * .16, {0, 3, 12}, 6, 1, .8);
+      pipe({x, .92, 8}, {x, 3.92, 20}, .045, 4);
+      for (int i = 0; i <= 6; i++)
+        pipe({x, i * .5f, 8.f + i * 2}, {x, i * .5f + .92f, 8.f + i * 2}, .035,
+             4);
+    }
+    box({-7, 0, 20}, {14, 3, 12}, 1, 1, 3);
+    quad({-7, 3.005, 20}, X * 14, Z * 12, 131, 1.1, 2);
+    box({-7, 0, 36}, {14, 7, 13}, 2, 1, 3);
+    quad({-7, 7.005, 36}, X * 14, Z * 13, 48, 1, 2);
+  });
+}
 void world() {
   id = 0;
   drawingCabin = true;
@@ -54,19 +71,7 @@ void world() {
   if (g.level)
     habitat();
   else {
-    box({-7, -.35, -1}, {14, .35, 21}, 128, 1, 2);
-    quad({-6, 0, 8}, {6, 0, 0}, {0, 3, 12}, 5, 1.3, 2);
-    for (float x : {-6.f, -.16f}) {
-      quad({x, 0, 8}, X * .16, {0, 3, 12}, 6, 1, .8);
-      pipe({x, .92, 8}, {x, 3.92, 20}, .045, 4);
-      for (int i = 0; i <= 6; i++)
-        pipe({x, i * .5f, 8.f + i * 2}, {x, i * .5f + .92f, 8.f + i * 2}, .035,
-             4);
-    }
-    box({-7, 0, 20}, {14, 3, 12}, 1, 1, 3);
-    quad({-7, 3.005, 20}, X * 14, Z * 12, 131, 1.1, 2);
-    box({-7, 0, 36}, {14, 7, 13}, 2, 1, 3);
-    quad({-7, 7.005, 36}, X * 14, Z * 13, 48, 1, 2);
+    arrivalDeck();
     id = 30;
     for (float side : {-1.f, 1.f}) {
       V a{side * 1.67f, g.lift + .85f, 34};

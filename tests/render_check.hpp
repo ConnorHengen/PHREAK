@@ -1,6 +1,20 @@
 // Exercise the actual draw packet without requiring an OS window or a GPU.
 int renderCheck() {
   gpu::materials();
+  // Geometry above the main frustum must still reach the pool.
+  cam = {25, 15, 88};
+  cameraAxis = Z.pitch(-.28f);
+  rightAxis = X;
+  upAxis = Y.pitch(-.28f);
+  lens = 415;
+  g.level = 5;
+  optics::beginMirror();
+  optics::reflectedTriangle({{24, 22, 106}, 0, 0}, {{26, 22, 106}, 1, 0},
+                            {{25, 23, 106}, .5, 1}, 196, 1);
+  if (none_of(begin(optics::mirror), end(optics::mirror),
+              [](U c) { return c != 0; }))
+    return 9;
+  g.level = 0;
   gpu::capture = true;
   playing = true;
   thirdPerson = true;
