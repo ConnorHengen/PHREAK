@@ -118,6 +118,12 @@ struct State {
   Unit &unit(int i) { return i < 4 ? units[i] : reinforcements[i - 4]; }
   int &clip(int i) { return i < 3 ? loaded[i] : magazines[i - 3]; }
   int &supply(int i) { return i < 3 ? stock[i] : reserves[i - 3]; }
+  struct Ascent {
+    unsigned flags = 0;
+    float party = .012f, car[2]{}, slide = 0;
+    int riding = 0;
+    bool back = false, hit = false, remote = false;
+  } ascent;
 } g;
 struct Visits {
   unsigned mask = 0;

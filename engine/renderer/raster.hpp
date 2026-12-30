@@ -155,7 +155,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
   int top = max(0, int(min({p.y, b.p.y, c.p.y}))),
       bottom = min(H - 1, int(max({p.y, b.p.y, c.p.y})));
   const float fogDensity = gpu::frame.constants.projection.w;
-  bool exterior = fogDensity > .0004f || fogDensity == .00023f;
+  bool exterior = fogDensity > .0004f || fogDensity < .0003f;
   for (int y = max(top, low); y <= min(bottom, high); y++) {
     int x0 = left, x1 = right;
     if (right - left > 16) {
@@ -400,7 +400,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
         V world = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
                          upAxis * ((225 - y) / lens)) *
                             z;
-        if (!drawingCabin && !g.level && world.z < 32) {
+        if (!drawingCabin && !g.level && world.z >= -22 && world.z < 32) {
           float pool = abs(remainder(world.z - 1, 5.f));
           float edge = max(0.f, 1 - abs(world.x) * .145f);
           intensity *=

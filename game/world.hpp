@@ -96,7 +96,14 @@ void arrivalDeck() {
     quad({-7, 7.005, 36}, X * 14, Z * 13, 48, 1, 2);
   });
 }
+#include "range_draw.hpp"
 void world() {
+  if ((!g.level || g.ascent.remote) && !kits::baking) {
+    id = 0;
+    range3d::draw();
+    if (g.ascent.remote || cam.z < -80)
+      return;
+  }
   if (!kits::baking && ridge::entry()) {
     id = 0;
     ridge::draw();

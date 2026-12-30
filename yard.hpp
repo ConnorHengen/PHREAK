@@ -32,7 +32,8 @@ void yard() {
     structure::hoist();
     kits::draw("apron", [&] {
       quad({-7, 0, -22}, X * 14, Z * 21, 48, 1, 4);
-      quad({-7, 0, -22}, X * 14, Y * 6, 7, 1, 3);
+      for (float x:{-7.f,3.f}) box({x,0,-22},{4,6,.45f},7);
+      box({-3,4,-22},{6,2,.45},7);
       for (int side : {-1, 1}) {
         float x = side * 7;
         if (side < 0)

@@ -1,6 +1,5 @@
 namespace ridge {
-void hut(int i) {
-  V o{station(i), height(station(i), axis()), axis()};
+void shelter(int i,V o,bool instruments,bool summitStation){
   float s = side(i);
   auto p = [&](float x, float y, float z) { return o + V{x, y, z * s}; };
   auto block = [&](float x, float y, float z, float a, float b, float c,
@@ -11,7 +10,7 @@ void hut(int i) {
   float peak = i % 3 == 0 ? 5.6f : 4.6f;
   block(.7, -.3, -5.3, 12.6, .34, 10.6, 5);
   for (float k : {-1.f, 1.f}) {
-    if (k < 0 || !lab(i))
+    if (k < 0 || !instruments)
       block(1, 0, k * 5, 12, 3.2, .26 * k, wall);
     surface(p(.25, 3.15, 5.65 * k), p(13.75, 3.15, 5.65 * k), p(13.75, peak, 0),
             p(.25, peak, 0), 7);
@@ -37,7 +36,7 @@ void hut(int i) {
     pipe(p(x, 3, 0), p(x, peak, 0), .04, 6);
   }
   // Summit and survey stations have a connected instrument chamber.
-  if (lab(i)) {
+  if (instruments) {
     block(1, 0, 5, 7.2, 3.2, .26, wall);
     block(10.8, 0, 5, 2.2, 3.2, .26, wall);
     block(8.2, 2.55, 5, 2.6, .65, .26, 7);
@@ -94,11 +93,14 @@ void hut(int i) {
   pipe(p(8.7, 2.33, -4), p(11.5, 2.33, -4), .09, 4);
   for (int j = 0; j < 4; j++)
     block(9, .5 + .15 * j, -3.49, 2, .07, .09, 63, 2);
-  float h = i == legs() ? 16 : i % 3 == 1 ? 10 : 6;
+  float h = summitStation ? 16 : i % 3 == 1 ? 10 : 6;
   pipe(p(10, 3, -3), p(10, h, -3), .124, 6);
   pipe(p(10, h, -3), p(10, h + .4, -3), .18, 110, 3);
   for (int j = 0; j < i % 3 + 1; j++)
     pipe(p(10, h - 1 - j, -4.4), p(10, h - 1 - j, -1.6), .07, 6);
+}
+void hut(int i){
+  shelter(i,{station(i),height(station(i),axis()),axis()},lab(i),i==legs());
 }
 void approach() {
   for (int j = -1; j < 1; j++) {
@@ -167,6 +169,7 @@ void draw() {
     return;
   if (cam.x < start + 50)
     approach();
+  if(g.ascent.flags&16)return;
   if (cam.x < start - 60)
     return;
   float z = axis();

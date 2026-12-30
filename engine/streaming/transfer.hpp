@@ -133,6 +133,7 @@ void transferTick(float dt) {
       g = next.state;
       resetManeuver();
       g.outfit = old.outfit;
+      g.ascent=old.ascent;
       g.credits = old.credits;
       g.ruptured = old.ruptured;
       g.met = old.met;

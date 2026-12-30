@@ -389,7 +389,7 @@ void announce(string s) {
 }
 void saveGame() {
   ofstream f(savePath, ios::binary);
-  f.write("PHRQ", 4);
+  f.write("PHRR", 4);
   f.write((char *)&g, sizeof g);
   f.write((char *)&visits.mask, sizeof visits.mask);
   for (int i = 0; i < 10; ++i)
@@ -430,7 +430,7 @@ void restore() {
     return true;
   };
   if (f.read(header, 4) &&
-      (string(header, 4) == "PHRQ" || string(header, 4) == "PHRP" ||
+      (string(header, 4) == "PHRR" || string(header, 4) == "PHRQ" || string(header, 4) == "PHRP" ||
        string(header, 4) == "PHRO" || string(header, 4) == "PHRN" ||
        string(header, 4) == "PHRM" || string(header, 4) == "PHRL" ||
        string(header, 4) == "PHRK" || string(header, 4) == "PHRJ" ||
@@ -443,7 +443,7 @@ void restore() {
        string(header, 4) == "PHR6" || string(header, 4) == "PHR5" ||
        string(header, 4) == "PHR4" || string(header, 4) == "PHR3" ||
        string(header, 4) == "PHR2") &&
-      readState(header[3] == 'P'   ? offsetof(State, hallLift)
+      readState(header[3] == 'Q' ? offsetof(State, ascent) : header[3] == 'P'   ? offsetof(State, hallLift)
                 : header[3] == 'O' ? offsetof(State, opened)
                 : header[3] == '2' ? offsetof(State, open)
                 : header[3] == '3' ? offsetof(State, weapon)
@@ -475,6 +475,7 @@ void restore() {
     if (tmp.transit < 0 || tmp.transit > 6 || tmp.transit == 4 ||
         (tmp.transit == 2 && tmp.level == 3 && !tmp.returning))
       return;
+    if (tmp.ascent.riding < -2 || tmp.ascent.riding > 2 || (tmp.ascent.remote && tmp.level != 1 && tmp.level != 3 && tmp.level != 5 && tmp.level != 6))return;
     if (tmp.ride < 0 || tmp.ride > 3 || tmp.weapon < 0 ||
         tmp.weapon >= weaponCount || tmp.snack < 0 || tmp.snack >= 3)
       return;
@@ -488,7 +489,7 @@ void restore() {
       if (!f.read((char *)&restored.mask, sizeof restored.mask) ||
           restored.mask >= 1024)
         return;
-      size_t span = header[3] == 'P'   ? offsetof(State, hallLift)
+      size_t span = header[3] == 'Q' ? offsetof(State, ascent) : header[3] == 'P'   ? offsetof(State, hallLift)
                     : header[3] == 'O' ? offsetof(State, opened)
                     : header[3] == 'M' ? offsetof(State, units)
                     : header[3] == 'N' ? offsetof(State, outfit)
@@ -522,7 +523,7 @@ void restore() {
     visits = restored;
     g = tmp;
     for (auto &f : g.prints)
-      if (f.life > 0 && (f.side == 0 || f.side == 1) && abs(f.p.x) < 500 &&
+      if (f.life > 0 && (f.side == 0 || f.side == 1) && abs(f.p.x) < 10300 &&
           abs(f.p.z) < 500 && isfinite(f.angle))
         stampSnow(f.p, f.angle, f.side, false);
     if (header[3] < 'O')
@@ -567,6 +568,10 @@ int main(int argc, char **argv) {
     kits::baking = true;
     g.level = 0;
     yard();
+
+    range3d::buildings();
+    if (argc > 2 && string(argv[2]) == "valley")
+      return 0;
     galleryWorld();
     annex();
     passages();

@@ -1,5 +1,119 @@
+namespace range3d {
+void interact() {
+  auto &r = g.ascent;
+  if (r.riding || g.grip.mode)
+    return;
+  if (r.remote && ((g.p - stop(2)).len() < 3.2f || radio(g.p))) {
+    r.remote = false;
+    g.p = {ridge::start - 2.f,
+           ridge::bridgeY(ridge::start - 2.f, ridge::axis()), ridge::axis()};
+    g.angle = -pi * .5f;
+    g.vy = 0;
+    return;
+  }
+  if (radio(g.p) && g.p.x < peak - 10) {
+    g.cold = 0;
+    saveGame();
+    return;
+  }
+  if (panel()) {
+    int i = nearest(g.p.x);
+    if (i && !(r.flags & (1 << (i - 1)))) {
+      announce(objective());
+      return;
+    }
+    r.flags |= 1u << i;
+    g.cold = 0;
+    saveGame();
+    sound(604, .19, .5);
+    announce(objective());
+  } else if (auto car = lineAt()) {
+    if (!(r.flags & (1 << abs(car))))
+      return;
+    r.riding = car;
+    r.car[abs(car) - 1] = car > 0 ? 0 : 1;
+    g.vy = 0;
+    detachCover();
+    sound(89, .85, .6);
+  } else if (ice(g.p) && (r.flags & 2)) {
+    float x = g.p.x - cliff(g.p.x, g.p.z);
+    V a{x - .56f, 0, g.p.z}, b{x + .92f, 0, g.p.z};
+    a.y = floorY(a);
+    b.y = floorY(b);
+    mountLadder({a, b});
+    g.grip.normal = X;
+    g.grip.mode = 4;
+  } else if (g.p.x > peak - 10) {
+    r.flags |= 8;
+    g.p = stop(2);
+    g.vy = g.cold = 0;
+    saveGame();
+    announce("SUMMIT SIGNAL SENT");
+  }
+}
+void tick(float dt) {
+  if (!active(g.p))
+    return;
+  auto &r = g.ascent;
+  float old = r.party;
+  r.party = clamp(old + (r.back ? -dt : dt) * .0027f, 0.f, 1.f);
+  if (r.party == 0 || r.party == 1)
+    r.back = !r.back;
+  for (int j = 0; j < 3; j++)
+    stepTrack(26 + j, walker(j, old), walker(j, r.party));
+  if (int car = r.riding) {
+    int i = abs(car) - 1;
+    float &t = r.car[i];
+    t = clamp(t + (car > 0 ? dt : -dt) / 24, 0.f, 1.f);
+    g.p = rideAt(i, t);
+    g.vy = jumpBuffer = 0;
+    if ((t == 0 && car < 0) || (t == 1 && car > 0)) {
+      r.riding = 0;
+      g.p.z += 2.1f;
+      sound(315, .17, .6);
+      announce(names[i + int(t)]);
+    }
+    return;
+  }
+  if (g.p.x > 121 && g.p.x < 167 && !r.slide) {
+    r.slide = .001f;
+    announce("AVALANCHE   /   MOVE OUT OF THE CHUTE");
+    sound(70, 1, .7);
+  }
+  if (r.slide > 0 && r.slide < 8) {
+    r.slide += dt;
+    if (abs(g.p.x - 146) < 14 && abs(g.p.z - centre - (r.slide - 5) * 23) < 4 &&
+        !r.hit) {
+      r.hit = true;
+      hurt = 1;
+      g.hp -= 30;
+      pad.pulse(4);
+    }
+  }
+  if (g.p.y < surfaceY(g.p.x, g.p.z) - 7) {
+    g.p = stop(1);
+    g.vy = 0;
+    g.hp -= 20;
+    hurt = 1;
+    announce("RESCUE LINE   /   FREIGHT");
+  }
+  if (g.hp <= 0) {
+    session = false;
+    menu(4);
+  }
+}
+} // namespace range3d
 namespace ridge {
 void interact() {
+  if (g.p.x >= start && g.p.x < start + 14 && indoors(g.p)) {
+    g.ascent.remote = true;
+    g.ascent.flags |= 7;
+    g.p = range3d::origin(range3d::link()) + X * 2;
+    g.vy = 0;
+    g.angle = pi * .5f;
+    announce("EVEREST   /   RETURN VIA ANY UPLINK");
+    return;
+  }
   if (axes()) {
     float x = lip(int((g.p.x - start) / interval)), z = g.p.z;
     mountLadder({{x - .56f, height(x - .56f, z), z},
@@ -24,6 +138,13 @@ void interact() {
   }
 }
 void tick(float dt) {
+  if ((g.ascent.flags & 16) && entry() && g.p.x >= start && g.p.x < start + 1) {
+    g.ascent.remote = true;
+    g.p = range3d::origin(range3d::link()) + X * 2;
+    g.vy = 0;
+    announce("EVEREST   /   RETURN VIA ANY UPLINK");
+    return;
+  }
   if (!on(g.p) || g.p.x < start) {
     slide = {};
     return;
@@ -69,6 +190,7 @@ void tick(float dt) {
 }
 } // namespace ridge
 void action() {
+  if(range3d::active(g.p)){range3d::interact();return;}
   if (ridge::on(g.p)) {
     ridge::interact();
     return;
@@ -364,7 +486,9 @@ void survival(float dt) {
   if (ridge::on(g.p))
     exposed = !ridge::indoors(g.p);
   g.cold =
-      clamp(g.cold + dt * (exposed ? (ridge::on(g.p) ? .0065f
+      clamp(g.cold + dt * (exposed ? (range3d::active(g.p)
+                                          ? (g.p.x > 420 ? .0038f : .004f)
+                                      : ridge::on(g.p) ? .0065f
                                       : g.level == 3 && used()
                                           ? .008f
                                           : .016f + .004f * min(3, g.level))

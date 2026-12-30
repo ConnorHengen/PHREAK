@@ -24,6 +24,12 @@ void draw() {
         cy = 829 - (base[g.level] - 5520) * .072f - cam.z / metres;
   float eye = base[g.level] + cam.y;
   float turn = .94f;
+  if (range3d::active(g.p)) {
+    cx = 516 - (cam.z + 176) / metres;
+    cy = 529 + (10240 - cam.x) / metres;
+    turn = -pi * .5f;
+    eye = 5520 + cam.y;
+  }
   if (ridge::on(g.p)) {
     float t = clamp((cam.x - 20) / 60, 0.f, 1.f);
     turn += (-pi * .5f - turn) * t;

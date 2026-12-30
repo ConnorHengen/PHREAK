@@ -2,7 +2,7 @@
 // so that walking back across the truss rejoins the original district.
 namespace ridge {
 const khumbu::Spur *entry() {
-  if (!g.cave.active)
+  if (!g.cave.active && !g.ascent.remote)
     for (auto &s : khumbu::spurs)
       if (s.level == g.level)
         return &s;
@@ -148,6 +148,7 @@ bool warning() {
   return slide.level == g.level && slide.time > 0 && slide.time < 8;
 }
 string hint() {
+  if (g.p.x>=start && g.p.x<start+14 && indoors(g.p))return "E   /   ENTER EVEREST RANGE";
   if (axes())
     return "E   /   PLANT ICE AXES";
   if (atConsole())

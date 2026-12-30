@@ -1,4 +1,5 @@
 void update(float dt) {
+  range3d::tick(dt);
   ridge::tick(dt);if(g.hp<=0)return;
   boomReach = min(1.f, boomReach + 4.8f * dt);
   hall::move(dt);
@@ -200,7 +201,9 @@ void update(float dt) {
     dir = dir.unit();
   bool sprint =
       k[SDL_SCANCODE_LSHIFT] || pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK);
-  if (g.grip.mode) {
+  if (g.ascent.riding) {
+    jumpBuffer = 0;
+  } else if (g.grip.mode) {
     gripTick(dir.z, dt, dir.x);
   } else {
     if (slideRequest) {

@@ -30,6 +30,7 @@ float obstacleTop(V p) {
   return top;
 }
 float ground(V p) {
+  if(range3d::active(p))return range3d::floorY(p);
   if(ridge::on(p))return ridge::floorAt(p);
   float shelf=khumbu::terrace(p);if(shelf>-900)return shelf;
   if (g.cave.active)
@@ -65,6 +66,7 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+  if(range3d::active(p))return range3d::validAt(p);
   if (ridge::on(p))
     return ridge::validAt(p);
   if (ridge::on(g.p) && p.x > 0 && p.x < ridge::start && abs(p.x - g.p.x) < 1 &&
@@ -162,6 +164,7 @@ string prompt() {
     return "";
   if (g.ride)
     return "";
+  if(range3d::active(g.p))return range3d::hint();
   if(ridge::on(g.p))return ridge::hint();
   Ladder ladder;
   if (hall::atRack())
@@ -342,6 +345,11 @@ void followSlope(bool planted, bool wet) {
     g.p.y -= drop;
 }
 void walkAxis(V d) {
+  if (range3d::active(g.p)) {
+    if (valid(g.p + d))
+      g.p = g.p + d;
+    return;
+  }
   if (ridge::on(g.p)) {
     V next = g.p + d;
     if (valid(next))

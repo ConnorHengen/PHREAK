@@ -89,7 +89,7 @@ bool sample(float u, float v, float &coverage, float &light, const Tile *tile) {
 // The simulation owns the tiles. Readers never mutate them.
 Tile *patch[128][128]{};
 bool deep() {
-  return !g.cave.active && (g.level == 1 || g.level == 5 || g.level == 6 ||
+  return !g.cave.active && (range3d::active(g.p) || g.level == 1 || g.level == 5 || g.level == 6 ||
                             g.level == 8 || g.level == 3);
 }
 void indexTiles() {

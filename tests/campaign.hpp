@@ -122,6 +122,102 @@ int campaignTest() {
   };
   record("live.png");
   {
+    using namespace range3d;
+    auto before = g;
+    bool run = playing, view = thirdPerson;
+    playing = true;
+    thirdPerson = false;
+    g = State{};
+    auto photo = [&](V p, float yaw, const char *filename) {
+      g.p = p;
+      g.p.y = floorY(p);
+      g.angle = yaw;
+      g.look = .05f;
+      scene();
+      record(filename);
+    };
+    photo(sitePoint(0, 8, -21), -.4f, "base-exterior.png");
+    photo(sitePoint(0, 0, -9), 0, "start-valley.png");
+    photo(sitePoint(0, 0, 1), -.51, "lodge.png");
+    photo(sitePoint(1, -10, -13), .51, "railhead.png");
+    photo(sitePoint(2, 10, -15), -.41, "glacier-lab.png");
+    photo(sitePoint(1, 0, 1), .55f, "freight-floor.png");
+    photo(sitePoint(2, 0, 1), .62f, "ice-lab-core.png");
+    photo(sitePoint(1, 203, 54), pi * .5, "icefield.png");
+    if (validAt({180, 100, centre}) || pages.size() > 200)
+      return 511;
+    for (int i = 0; i < 3; i++) {
+      g.p = sitePoint(i, -3, 4.3);
+      if (!range3d::panel() || !valid(g.p) || outside(g.p))
+        return 512 + i;
+      g.ascent.flags |= 1 << i;
+    }
+    for (int line : {1, 2, -2, -1}) {
+      g.p = stop(line > 0 ? line - 1 : -line);
+      g.angle = line > 0 ? pi * .5f : -pi * .5f;
+      range3d::interact();
+      if (line == 1) {
+        for (int k = 0; k < 120; k++)
+          range3d::tick(.1f);
+        g.look = -.27f;
+        scene();
+        record("gondola.png");
+      }
+      if (g.ascent.riding != line)
+        return 515;
+      for (int j = 0; j < 245; j++)
+        range3d::tick(.1f);
+      if (g.ascent.riding || nearest(g.p.x) != (line > 0 ? line : -line - 1))
+        return 516;
+    }
+    g.p = {297, 0, centre};
+    g.p.x -= cliff(g.p.x, centre) + 1;
+    g.p.y = floorY(g.p);
+    range3d::interact();
+    if (g.grip.mode != 4)
+      return 517;
+    for (int j = 0; j < 750 && g.grip.mode; j++)
+      gripTick(1, .01f);
+    if (g.grip.mode || !valid(g.p) || abs(g.p.y - ground(g.p)) > .1)
+      return 518;
+    // The former rear wall is now a two-way connection to the campaign.
+    g.ascent.flags = 16;
+    if (valid({0, 0, -46}))
+      return 519;
+    g.ascent.flags |= 7;
+    g.p = {0, 0, -55};
+    for (int i = 0; i < 350; i++)
+      walkAxis(Z * .1f);
+    if (g.p.z < -20.1f)
+      return 520;
+    for (int i = 0; i < 350; i++)
+      walkAxis(Z * -.1f);
+    if (g.p.z > -54.9f)
+      return 521;
+    for (float w : {-39.f, 54.f}) {
+      g.p = {180, 0, centre + w};
+      g.p.y = floorY(g.p);
+      for (int i = 0; i < 750; i++) {
+        walkAxis(X * .1f);
+        g.p.y = ground(g.p);
+      }
+      if (g.p.x < 254)
+        return 522;
+    }
+    g.level = 1;
+    g.p = {ridge::start + .2f, ridge::datum(), ridge::axis()};
+    ridge::tick(.01);
+    if (!g.ascent.remote || !valid(g.p))
+      return 523;
+    g.p = range3d::origin(1) + V{5, 0, -2.8};
+    range3d::interact();
+    if (g.ascent.remote || !valid(g.p))
+      return 524;
+    g = before;
+    playing = run;
+    thirdPerson = view;
+  }
+  {
     auto prior = g;
     bool view = thirdPerson, run = playing;
     playing = thirdPerson = true;

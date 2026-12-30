@@ -98,7 +98,55 @@ For playable climbs, approach the marked right wall at level/Z pairs
 1/13, 5/26, 6/51 and 3/90. Use interact and hold forward to ascend, strafe to
 traverse or back down to release. The exchange test exercises all four mantles.
 
-## South Ridge expeditions
+## New game – Everest valley
+
+A new game starts outside the Base Camp lodge. Use the green terminal in each
+building with E or the controller's interact button. The map shows the valley,
+your heading, equipment and next objective. Coordinates use metres relative
+to the original dock floor at 5,520 m.
+
+| Destination | Centre (x, z) | Action |
+|---|---|---|
+| Base Camp | −384, −176 | Take crampons, then head east |
+| Freight Terminal | 0, −176 | Take climbing axes and power the western cable |
+| Khumbu Icefall | 384, −176 | Start the relay and unlock the eastern cable and Bay 07 |
+| Freight dock | 0, −21 | Continue the original campaign through the gate |
+| Summit | 10240, −176 | Send the signal and return to the lab station |
+
+The marked route east crosses an avalanche chute. Clear it or wait below it.
+At the crevasse head north to z −122 or south to z −215. Both crossings
+lead to the face around x 298. Interact and hold forward to climb. The
+three climbers follow the northern crossing. The cable stops are 12 m south
+of each building. At Freight face west for Base Camp or east for the lab.
+To continue the campaign, head north from Freight after powering the relay.
+
+An optional summit route continues east of the lab. The route bends through
+the valley and includes shelters every 640 m. The central ice steps can be
+climbed with axes or bypassed on their outer shoulders. Reach the summit
+to send the signal. The first three regions and dock entrance are continuous.
+Later district interiors still run in their original local coordinates. Their
+four trusses transfer to the shared mountain at uplink shelters. Interact at
+a shelter radio or the lab cable stop to return to the entry district.
+
+### Terrain and persistence
+
+The engine keeps the 2 MiB elevation source resident. It builds 32 m terrain
+tiles around the camera, retains recently visible tiles for six frames, and
+uses 1, 2 and 4 m mesh spacing with skirts at tile boundaries. Movement
+samples the same continuous height function independently of render LOD.
+The terrain is graded for gameplay, with a variable valley floor and a
+bounded playable region around the route. Snow tracks are a bounded cache.
+
+PHRR checkpoints append equipment, line unlocks, car positions, expedition
+progress, avalanche state and the remote visit flag. Earlier checkpoints
+retain their campaign location and legacy route access. Use a fresh game
+for the new opening. The lower mountain GLBs are baked from the three
+designs in game/range_draw.hpp using the existing kit pipeline. Run
+`./build/phreak --bake-kits valley` and copy 0-base-lodge.glb,
+0-freight-shed.glb, 0-ice-lab.glb and 0-apron.glb from build/assets/kits
+to assets/kits when editing their source geometry.
+
+## Legacy checkpoint routes
 
 At a trailhead, mantle the frozen face and follow the raised truss east.
 The shelter at the far end is camp zero. Follow the striped poles uphill.

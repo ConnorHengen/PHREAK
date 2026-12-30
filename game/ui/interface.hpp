@@ -113,6 +113,8 @@ void activate() {
     resetManeuver();
     powder::clear();
     g = State{};
+    g.ascent.flags=16;
+    g.p=range3d::sitePoint(0,0,-9);
     for (auto &d : drops)
       d = {};
     hacking = false;
@@ -123,7 +125,7 @@ void activate() {
     kick = cool = reloadTime = flash = hurt = 0;
     resume();
     saveGame();
-    announce("PLAZA 07   /   PIRATE THE CITY FEED");
+    announce("BASE CAMP   /   GET CRAMPONS INSIDE");
   } else if (s == "OPTIONS")
     menu(1);
   else if (s == "QUIT")
@@ -354,6 +356,11 @@ void overlay() {
             cream);
       rect(303, 76, 192, 5, 0xff17112b);
       rect(303, 76, 192 * g.cave.hp / 140, 5, amber);
+    } else if (range3d::active(g.p)) {
+      label(22, 68,
+            string(range3d::names[range3d::nearest(g.p.x)]) + "   /   " +
+                to_string(int(g.p.y + 5520)) + " M",
+            1.5, cyan);
     } else if (ridge::on(g.p)) {
       label(22,68,"UPHILL   /   E",1.5,cyan);
     } else if (g.level && !cut && !(jamming() && g.p.z > 81)) {
@@ -415,6 +422,7 @@ void overlay() {
                            "04   /   TRANSMIT FROM ROOF"};
     ice::glass(498, 12, 284, 41);
     ice::type(510, 25,
+              range3d::active(g.p) ? range3d::objective() :
               ridge::on(g.p)   ? "REACH THE SUMMIT RADIO"
               : g.cave.active  ? (g.cave.cleared ? "REACH THE UPPER EXIT"
                                   : g.cave.phase > hollow::shelf(g.p.z)

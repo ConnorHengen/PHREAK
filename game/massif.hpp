@@ -1,6 +1,7 @@
 #include "vendor/Terrain3D/grid.hpp"
 #include "game/khumbu.hpp"
 #include "game/expedition.hpp"
+#include "game/range.hpp"
 namespace relief {
 unsigned char data[512 * 512 * 2];
 bool load() {

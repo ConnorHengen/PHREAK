@@ -120,7 +120,54 @@ void draw() {
             1.45f, n == ordinal() ? amber : cream);
     }
     int l = sector(district);
-    if (l == g.level && ridge::on(g.p)) {
+    if (l == g.level && range3d::active(g.p)) {
+      using namespace range3d;
+      label(372, 95, "EVEREST   /   VALLEY SURVEY", 1.6f, cyan);
+      float left = clamp(g.p.x - 420, -450.f, peak - 850);
+      auto mx = [&](float x) { return 375 + int((x - left) * .4f); };
+      auto my = [](float z) { return 223 - int((z - centre) * .56f); };
+      for (int i = 0; i < 340; i++) {
+        float x = left + i * 2.5f;
+        for (int y = -92; y < 93; y += 4) {
+          float z = centre + y / .56f;
+          float d = abs(z - channel(x));
+          if (d > 145)
+            continue;
+          rect(375 + i, 223 - y, 1, 4,
+               ravine(x, z) ? dark
+               : d < 6      ? cyan
+               : d < 80     ? steel
+                            : 0xff19293b);
+        }
+      }
+      for (int i = 0; i < 3; i++) {
+        int u = mx(sites[i].x);
+        if (u < 375 || u > 715)
+          continue;
+        rect(u - 5, 218, 10, 10, (g.ascent.flags & (1 << i)) ? cyan : cream);
+        label(u - 13, 194, i == 0 ? "BASE" : i == 1 ? "RAIL" : "LAB", 1.2f);
+        if (i == 1) {
+          rect(u, 139, 2, 80, cream);
+          label(u - 17, 125, "BAY 07", 1.15, amber);
+        }
+      }
+      for (int n = 1; n <= 16; n++) {
+        V p = origin(n);
+        int x = mx(p.x);
+        if (x >= 375 && x <= 715)
+          rect(x - 4, my(p.z) - 4, 8, 8, cyan);
+      }
+      int x = mx(g.p.x), y = my(g.p.z);
+      rect(x - 4, y - 4, 9, 9, amber);
+      for (int i = 0; i < 14; i++)
+        rect(x + int(sin(g.angle) * i), y - int(cos(g.angle) * i), 2, 2, amber);
+      label(372, 329, objective(), 1.38, cream);
+      label(372, 349,
+            string(g.ascent.flags & 1 ? "CRAMPONS  " : "") +
+                (g.ascent.flags & 2 ? "AXES  " : "") +
+                (g.ascent.flags & 4 ? "RELAY ONLINE" : ""),
+            1.36, cyan);
+    } else if (l == g.level && ridge::on(g.p)) {
       int n = clamp(int((g.p.x - ridge::start) / ridge::interval), 0,
                     ridge::legs() - 1);
       label(372, 95, "EVEREST   /   SOUTH RIDGE", 1.6f, cyan);
