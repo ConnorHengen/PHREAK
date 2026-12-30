@@ -51,3 +51,15 @@ c++ -std=c++20 -I. tools/surfaces.cpp -o build/surfaces && ./build/surfaces
 c++ -std=c++20 tools/relief.cpp -o build/relief && ./build/relief
 cmake --build build --target refresh_assets
 ```
+
+### Visibility, level of detail and native shadows
+
+The GLB loader caches consecutive groups of up to 48 triangles with bounding spheres. Groups outside the camera frustum skip transformation. When the pool mirror is active both views need the source geometry, so camera-only rejection is disabled. The targeting pass keeps the original triangles for third-person obstruction tests.
+
+The loader recognises closed pipe rings from the C++ exporter using their topology and trim IDs 112–115. It builds a six-sided variant from each twelve-sided source. The renderer switches when the nearest point of the bounding sphere is farther than nine metres and the projected radius is under 2.8 internal pixels. Large pipes, close railings and unrecognised geometry keep their original shapes.
+
+The CPU clears a grid of 8×8 pixel tiles at each frame. An opaque triangle must cover an entire tile to establish its depth bound. Later triangles can be rejected only when their nearest point lies behind every overlapping bound. A separate depth pass per band limits shading to surfaces that can still contribute. The visibility mask still controls native submission and protects UI and effects.
+
+Metal and Direct3D use a four-word per-pixel record (primitive, gain, opaque inverse depth, shadow eligibility). The fragment shaders trace toward the active lamp, muzzle flash or nearby projectile and filter a 3×3 neighbourhood at the first blocker. High Street retains CPU lighting because water composites against the opaque image. The headless render check validates the packet contract and does not measure GPU execution.
+
+Static groups now include the receiving hall, customs conveyor structure, transfer cabins, annex and office interiors, service loops, inspection walks, workbenches, casework, containment plumbing and the conservatory. Dynamic components such as shutters, indicator lights, tank contents, belt cargo and water motion remain separate. These meshes preserve the existing surveys and traversal. A generated kit can be replaced individually using the attribute contract above.

@@ -35,6 +35,51 @@ void terminal(V p, bool relay) {
 #include "archive.hpp"
 #include "caches.hpp"
 void arrivalDeck() {
+  kits::draw("receiving-hall", [] {
+    for (int s : {-1, 1}) {
+      float x = s * 7;
+      if (s < 0) {
+
+        quad({x, 0, -1}, Z * 22, Y * 8, 1, 1, 3);
+        quad({x, 3, 24}, Z * 4, Y * 5, 1, 1, 3);
+        quad({x, 3, 31}, Z, Y * 5, 1, 1, 3);
+        quad({x, 5, 20}, Z * 12, Y * 3, 1, 1, 3);
+        for (float z : {21.f, 28.f}) {
+          quad({x, 3.02, z}, X * .45, Z * 3, 6, 1, .55);
+          box({x, 4.97, z}, {.12, .13, 3}, 110, 1.7);
+        }
+      } else {
+        quad({x, 0, -1}, Z * 2, Y * 8, 1, 1, 3);
+        quad({x, 3.5f, 1}, Z * 17, Y * 4.5f, 1, 1, 3);
+        quad({x, 0, 18}, Z * 14, Y * 8, 1, 1, 3);
+      }
+      quad({x * .995f, 5, 20}, Z * 12, Y * 2, 13, 1, 2);
+      for (int z = 0; z <= 32; z += 4) {
+        if (s > 0 && (z == 4 || z == 16))
+          continue;
+        box({x * .96f - .16f, 0, float(z)}, {.32, 8, .35}, 0, 1, 2);
+        pipe({x * .91f, 0, float(z)}, {x * .91f, 8, float(z)}, .105, 4);
+      }
+      for (int i = 0; i < 3; i++)
+        pipe({x * .83f, 7 - i * .38f, 0}, {x * .83f, 7 - i * .38f, 32}, .145,
+             4);
+      box({s < 0 ? -7.f : 2.f, 0, 32}, {5, 10, 4}, 7, .9, 3);
+      pipe({s * 1.98f, 3, 34}, {s * 1.98f, 12, 34}, .12, 4);
+      pipe({s * 6.7f, 8, 36}, {s * 6.7f, 8, 48}, .06, 4);
+      for (int z = 36; z <= 48; z += 2)
+        pipe({s * 6.7f, 7, float(z)}, {s * 6.7f, 8, float(z)}, .045, 4);
+      for (int i = 0; i < 8; i++) {
+        if (s < 0 && i < 3)
+          continue;
+        float f = 10 + (i * 13 % 7);
+        box({s * 19.f, -2, 20.f + i * 5}, {6, f, 5}, 2, 1, 3);
+        quad({s < 0 ? -12.99f : 18.99f, 5, 20.f + i * 5}, Z * 5, Y * (f - 8),
+             13, 1, 2);
+        pipe({s * 11.f, 0, 23.f + i * 7}, {s * 11.f, f + 6, 23.f + i * 7}, .82,
+             2);
+      }
+    }
+  });
   kits::draw("receiving", [] {
     box({-7, -.35, -1}, {14, .35, 21}, 128, 1, 2);
     quad({-6, 0, 8}, {6, 0, 0}, {0, 3, 12}, 5, 1.3, 2);
@@ -92,51 +137,11 @@ void world() {
         pipe({x, g.lift, float(z)}, {x, g.lift + 1, float(z)}, .045, 6);
     }
     id = 0;
-    for (int s : {-1, 1}) {
-      float x = s * 7;
-      if (s < 0) {
-        freightHall();
-        quad({x, 0, -1}, Z * 22, Y * 8, 1, 1, 3);
-        quad({x, 3, 24}, Z * 4, Y * 5, 1, 1, 3);
-        quad({x, 3, 31}, Z, Y * 5, 1, 1, 3);
-        quad({x, 5, 20}, Z * 12, Y * 3, 1, 1, 3);
-        for (float z : {21.f, 28.f}) {
-          quad({x, 3.02, z}, X * .45, Z * 3, 6, 1, .55);
-          box({x, 4.97, z}, {.12, .13, 3}, 110, 1.7);
-        }
-      } else {
-        quad({x, 0, -1}, Z * 2, Y * 8, 1, 1, 3);
-        quad({x, 3.5f, 1}, Z * 17, Y * 4.5f, 1, 1, 3);
-        quad({x, 0, 18}, Z * 14, Y * 8, 1, 1, 3);
-      }
+    freightHall();
+    for (float x : {-7.f, 7.f}) {
       for (int j = 0; j < 8; j++)
-        glass(j + (s > 0 ? 8 : 0), {x * .998f, 3, -1 + j * 2.5f}, Z * 2.49f,
+        glass(j + (x > 0 ? 8 : 0), {x * .998f, 3, -1 + j * 2.5f}, Z * 2.49f,
               Y * 3);
-      quad({x * .995f, 5, 20}, Z * 12, Y * 2, 13, 1, 2);
-      for (int z = 0; z <= 32; z += 4) {
-        if (s > 0 && (z == 4 || z == 16))
-          continue;
-        box({x * .96f - .16f, 0, float(z)}, {.32, 8, .35}, 0, 1, 2);
-        pipe({x * .91f, 0, float(z)}, {x * .91f, 8, float(z)}, .105, 4);
-      }
-      for (int i = 0; i < 3; i++)
-        pipe({x * .83f, 7 - i * .38f, 0}, {x * .83f, 7 - i * .38f, 32}, .145,
-             4);
-      box({s < 0 ? -7.f : 2.f, 0, 32}, {5, 10, 4}, 7, .9, 3);
-      pipe({s * 1.98f, 3, 34}, {s * 1.98f, 12, 34}, .12, 4);
-      pipe({s * 6.7f, 8, 36}, {s * 6.7f, 8, 48}, .06, 4);
-      for (int z = 36; z <= 48; z += 2)
-        pipe({s * 6.7f, 7, float(z)}, {s * 6.7f, 8, float(z)}, .045, 4);
-      for (int i = 0; i < 8; i++) {
-        if (s < 0 && i < 3)
-          continue;
-        float f = 10 + (i * 13 % 7);
-        box({s * 19.f, -2, 20.f + i * 5}, {6, f, 5}, 2, 1, 3);
-        quad({s < 0 ? -12.99f : 18.99f, 5, 20.f + i * 5}, Z * 5, Y * (f - 8),
-             13, 1, 2);
-        pipe({s * 11.f, 0, 23.f + i * 7}, {s * 11.f, f + 6, 23.f + i * 7}, .82,
-             2);
-      }
     }
     yard();
     quad({-7, 8, -1}, X * 14, Z * 33, 7, .7, 3);

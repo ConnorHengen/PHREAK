@@ -108,6 +108,7 @@ float response(int t, float u, float v, int k, U color, V n, V view,
     return max(gain, 1 + emission[k] * .004f);
   if (m[0] > 173)
     return gain;
+  view = view.unit();
   V l{.36f, .87f, -.32f};
   V h = (view + l).unit();
   float nv = abs(n.dot(view)), nl = abs(n.dot(l)), nh = abs(n.dot(h));

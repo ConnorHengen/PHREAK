@@ -113,11 +113,70 @@ bool readKit(const string &path, vector<Face> &fs) {
   cgltf_free(m);
   return ok;
 }
-map<string, vector<Face>> cache;
+// Preserve primitive order for decals. Recognise the twelve 4-face sectors
+// emitted by pipe() and join adjacent sectors in the distant mesh.
+struct Batch {
+  size_t first, count;
+  V center;
+  float radius, tubeRadius;
+  size_t coarse;
+};
+struct Mesh {
+  vector<Face> faces, lod;
+  vector<Batch> batches;
+  bool tube(size_t i) const {
+    if (i + 48 > faces.size() || faces[i].tile < 112 || faces[i].tile > 115)
+      return false;
+    auto same = [](V a, V b) {
+      V d = a - b;
+      return d.dot(d) < 1.e-8f;
+    };
+    for (int k = 0; k < 48; k += 4) {
+      auto f = &faces[i + k];
+      if (f->tile != faces[i].tile || f[1].tile != f->tile ||
+          !same(f[2].a.p, faces[i + 2].a.p) ||
+          !same(f[3].a.p, faces[i + 3].a.p) ||
+          !same(f->b.p, faces[i + (k + 4) % 48].a.p) ||
+          !same(f->a.p, f[2].b.p) || !same(f->c.p, f[3].c.p))
+        return false;
+    }
+    return true;
+  }
+  void batch() {
+    for (size_t i = 0; i < faces.size();) {
+      bool cylinder = tube(i);
+      size_t end = i + (cylinder ? 48 : 1);
+      if (!cylinder)
+        while (end < faces.size() && end < i + 48 && !tube(end))
+          ++end;
+      V lo = faces[i].a.p, hi = lo;
+      for (size_t j = i; j < end; j++)
+        for (V v : {faces[j].a.p, faces[j].b.p, faces[j].c.p}) {
+          lo = {min(lo.x, v.x), min(lo.y, v.y), min(lo.z, v.z)};
+          hi = {max(hi.x, v.x), max(hi.y, v.y), max(hi.z, v.z)};
+        }
+      batches.push_back({i, end - i, (lo + hi) * .5f, (hi - lo).len() * .5f,
+                         cylinder ? (faces[i].a.p - faces[i + 2].a.p).len() : 0,
+                         lod.size()});
+      if (cylinder)
+        for (size_t j = i; j < end; j += 8) {
+          auto f = &faces[j];
+          lod.push_back({f[0].a, f[4].b, f[4].c, f->tile, f->gain});
+          lod.push_back({f[0].a, f[4].c, f[1].c, f->tile, f[1].gain});
+          for (int k : {2, 3})
+            lod.push_back({f[k].a, f[k].b, f[k + 4].c, f[k].tile, f[k].gain});
+        }
+      i = end;
+    }
+  }
+};
+map<string, Mesh> cache;
+
 template <class F> void draw(string name, F build) {
   string path = "assets/kits/" + to_string(g.level) + "-" + name + ".glb";
   auto [it, fresh] = cache.try_emplace(path);
-  auto &fs = it->second;
+  auto &mesh = it->second;
+  auto &fs = mesh.faces;
   if (baking) {
     fs.clear();
     sink = &fs;
@@ -140,7 +199,35 @@ template <class F> void draw(string name, F build) {
     build();
     return;
   }
-  for (auto &f : fs)
-    tri(f.a, f.b, f.c, f.tile, f.gain);
+  if (fresh)
+    mesh.batch();
+  for (auto &b : mesh.batches) {
+    float distance = (b.center - cam).dot(cameraAxis) - b.radius;
+    bool reduced = b.tubeRadius > 0 && distance > 9 &&
+                   b.tubeRadius * lens < distance * 2.8f;
+    bool skip =
+        !optics::wet && !fabrication::visible(b.center, b.radius + .01f);
+    if (skip || reduced) {
+      gpu::frame.culled += skip ? b.count : 24;
+      gpu::frame.count += skip ? b.count : 24;
+      if (captureCover)
+        for (size_t j = b.first; j < b.first + b.count; j++) {
+          auto &f = fs[j];
+          rememberCover(f.a, f.b, f.c, f.tile);
+        }
+      if (skip)
+        continue;
+    }
+    bool original = captureCover;
+    if (reduced)
+      captureCover = false;
+    auto data = reduced ? mesh.lod.data() + b.coarse : fs.data() + b.first;
+    size_t count = reduced ? 24 : b.count;
+    for (size_t j = 0; j < count; j++) {
+      auto &f = data[j];
+      tri(f.a, f.b, f.c, f.tile, f.gain);
+    }
+    captureCover = original;
+  }
 }
 } // namespace kits

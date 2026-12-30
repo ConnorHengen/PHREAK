@@ -2,6 +2,7 @@
 #include "device.hpp"
 namespace gpu {
 Frame frame;
+bool nativeLighting = false;
 bool capture = false, dither = true, shadows = true, diagnostics = false;
 unsigned current = 0, rows = 0, skinBase = 0;
 struct Source {
@@ -66,6 +67,7 @@ void palette(const Basis &b) {
   row(cameraAxis, b);
 }
 void start() {
+  frame.constants.source = {};
   submitted.clear();
   frame.vertices.clear();
   frame.count = frame.culled = frame.skinned = 0;

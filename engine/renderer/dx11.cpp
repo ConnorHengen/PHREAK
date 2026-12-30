@@ -8,9 +8,9 @@
 namespace gpu {
 using Microsoft::WRL::ComPtr;
 static const char *shader = R"(
-cbuffer Frame:register(b0){float4 viewport,projection,rows[3072];};
+cbuffer Frame:register(b0){float4 viewport,projection,source,rows[3072];};
 Texture2D<float4> atlas:register(t0);
-Texture2D<uint2> visible:register(t1);
+Texture2D<uint4> visible:register(t1);
 struct Out{float4 pos:SV_Position;float2 uv:TEXCOORD0;nointerpolation float2 meta:TEXCOORD1;};
 Out vs(float4 p:POSITION,float4 tex:TEXCOORD0){
  uint i=uint(p.w);p.w=1;
@@ -20,11 +20,37 @@ Out vs(float4 p:POSITION,float4 tex:TEXCOORD0){
 }
 float4 ps(Out o):SV_Target{
  int2 xy=clamp(int2((o.pos.xy-viewport.xy)*viewport.zw),int2(0,0),int2(799,449));
- uint2 hit=visible.Load(int3(xy,0));
+ uint4 hit=visible.Load(int3(xy,0));
  if(hit.x!=uint(o.meta.y))discard;
  uint t=uint(o.meta.x);
  int2 pos=int2(t%16,t/16)*128+int2(frac(o.uv)*128);
  float3 col=atlas.Load(int3(pos,0)).rgb*asfloat(hit.y);
+ if(hit.w!=0u){
+   float lens=projection.x*400.f;
+   float3 p=float3((float(xy.x)-400.f)/lens,(225.f-float(xy.y))/lens,1.f)/asfloat(hit.z);
+   float3 delta=source.xyz-p;
+   float d2=dot(delta,delta);
+   float shadow=0.f;
+   for(int i=1;i<=9;i++){
+     float3 a=p+delta*(float(i)*.095f);
+     if(a.z<.15f)break;
+     int2 uv=int2(400.f+lens*a.x/a.z,225.f-lens*a.y/a.z);
+     if(uv.x<0||uv.y<0||uv.x>=800||uv.y>=450)break;
+     float z=asfloat(visible.Load(int3(uv,0)).z);
+     float gap=a.z-1.f/max(z,1e-7f);
+     if(gap>.085f&&gap<.68f){
+       int radius=1+i/3;
+       for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){
+         int2 q=clamp(uv+int2(j,k)*radius,int2(0,0),int2(799,449));
+         float w=asfloat(visible.Load(int3(q,0)).z);
+         float diff=a.z-1.f/max(w,1e-7f);
+         if(diff>.065f&&diff<.78f)shadow+=1.f/9.f;
+       }
+       break;
+     }
+   }
+   col*=1.f+source.w*(1.f-d2/49.f)/(1.f+.25f*d2)*(1.f-1.31f*shadow);
+ }
  float fog=min(.96,projection.w/(o.pos.w*o.pos.w));
  col=lerp(col,float3(142,163,168)/255.,fog);
  if(projection.z>0)col=floor(saturate(col)*255./8.)*(8./255.);
@@ -95,7 +121,7 @@ struct DX : Device {
       return false;
     t.Width = width;
     t.Height = height;
-    t.Format = DXGI_FORMAT_R32G32_UINT;
+    t.Format = DXGI_FORMAT_R32G32B32A32_UINT;
     return SUCCEEDED(dev->CreateTexture2D(&t, nullptr, &mask)) &&
            SUCCEEDED(dev->CreateShaderResourceView(mask.Get(), nullptr, &hits));
   }

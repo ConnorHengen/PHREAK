@@ -70,28 +70,30 @@ V doorOffset(int slot) {
   }
 }
 void chamber(V p, float rear, float front, float width, bool arrival) {
-  for (int s : {-1, 1}) {
-    V edge = p + X * (s * 1.9f);
-    quad(edge, Z * 6, Y * 3.3f, 232, 1, 2);
-    V plate = edge - X * (s * .11f) + Z * 3 + Y * 1.14;
-    box(plate - V{.06, 0, .38}, {.12, .82, .76}, 9);
-    quad(plate - X * (s * .065f) - Z * (s * .36f) + Y * .04f, Z * (s * .72f),
-         Y * .74f, 230, 1.4f);
-    quad(plate - X * (s * .065f) - Z * .36f + Y * (arrival ? -.09f : .86f),
-         Z * .72f, Y * .05f, 94, 1.7f);
-    for (float z : {.5f, 4.53f})
-      quad(edge - X * (s * .015f) + Z * z + Y * 1.22f, Z * .99f, Y * .99f, 233,
-           1.2f);
-    for (float z : {.14f, 2.f, 4.f, 5.86f}) {
-      V rail = edge + Z * z - X * (s * .08f);
-      pipe(rail, rail + Y * 3.25, .07, 4);
+  kits::draw(arrival ? "arrival" : "departure", [&] {
+    for (int s : {-1, 1}) {
+      V edge = p + X * (s * 1.9f);
+      quad(edge, Z * 6, Y * 3.3f, 232, 1, 2);
+      V plate = edge - X * (s * .11f) + Z * 3 + Y * 1.14;
+      box(plate - V{.06, 0, .38}, {.12, .82, .76}, 9);
+      quad(plate - X * (s * .065f) - Z * (s * .36f) + Y * .04f, Z * (s * .72f),
+           Y * .74f, 230, 1.4f);
+      quad(plate - X * (s * .065f) - Z * .36f + Y * (arrival ? -.09f : .86f),
+           Z * .72f, Y * .05f, 94, 1.7f);
+      for (float z : {.5f, 4.53f})
+        quad(edge - X * (s * .015f) + Z * z + Y * 1.22f, Z * .99f, Y * .99f,
+             233, 1.2f);
+      for (float z : {.14f, 2.f, 4.f, 5.86f}) {
+        V rail = edge + Z * z - X * (s * .08f);
+        pipe(rail, rail + Y * 3.25, .07, 4);
+      }
+      pipe(edge + Y * .95 - X * (s * .13),
+           edge + Y * .95 - X * (s * .13) + Z * 6, .06, 6);
+      box(edge - X * (s > 0 ? .29f : 0) + Y * 3.05, {.29, .15, 6}, 94, 1.8);
     }
-    pipe(edge + Y * .95 - X * (s * .13), edge + Y * .95 - X * (s * .13) + Z * 6,
-         .06, 6);
-    box(edge - X * (s > 0 ? .29f : 0) + Y * 3.05, {.29, .15, 6}, 94, 1.8);
-  }
-  for (float y : {0.f, 3.3f})
-    quad(p + V{-1.9f, y, 0}, X * 3.8, Z * 6, y ? 7 : 5, 1, 1.9);
+    for (float y : {0.f, 3.3f})
+      quad(p + V{-1.9f, y, 0}, X * 3.8, Z * 6, y ? 7 : 5, 1, 1.9);
+  });
   for (int i : {0, 1}) {
     V base = p + Z * (6 * i);
     float h = i ? front : rear;

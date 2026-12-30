@@ -25,6 +25,9 @@ void renderScene() {
   shotFaces.clear();
   captureCover = chasing;
   optics::beginMirror();
+  if (gpu::tiles.empty())
+    gpu::materials();
+  tiles::reset();
   collect = true;
   if (g.cave.active)
     hollow::draw();

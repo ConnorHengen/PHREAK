@@ -66,60 +66,64 @@ bool fitsLanding(V p) {
 }
 void galleryWorld() {
   for (auto &s : landings) {
-    if (s.level != g.level || abs(cam.z - s.z) > 44)
+    if (s.level != g.level || (!kits::baking && abs(cam.z - s.z) > 44))
       continue;
-    fabrication::span({s.x, s.low, s.z}, X * s.w, {0, s.high - s.low, s.d},
-                      s.mat, 1.1);
-    for (int side : {0, 1}) {
-      V a{s.x + side * s.w, s.low, s.z}, b{a.x, s.high, s.z + s.d};
-      if (s.low == s.high) {
-        a = {s.x, s.low, s.z + side * s.d};
-        b = a + X * s.w;
-      }
-      pipe(a - Y * .24f, b - Y * .24f, .083, 9);
-      pipe(a - Y * .32f, b - Y * .32f, .026, 94, 1.52);
-      if (s.low != s.high) {
-        for (int j = 0; j <= 4; j++) {
-          V p = a + (b - a) * (j * .25f);
-          pipe(p - Y * .14f, p + Y * .91f, .046, 4);
+    kits::draw("landing" + to_string(&s - landings), [&] {
+      fabrication::span({s.x, s.low, s.z}, X * s.w, {0, s.high - s.low, s.d},
+                        s.mat, 1.1);
+      for (int side : {0, 1}) {
+        V a{s.x + side * s.w, s.low, s.z}, b{a.x, s.high, s.z + s.d};
+        if (s.low == s.high) {
+          a = {s.x, s.low, s.z + side * s.d};
+          b = a + X * s.w;
         }
-        pipe(a + Y * .91f, b + Y * .91f, .058, 6);
+        pipe(a - Y * .24f, b - Y * .24f, .083, 9);
+        pipe(a - Y * .32f, b - Y * .32f, .026, 94, 1.52);
+        if (s.low != s.high) {
+          for (int j = 0; j <= 4; j++) {
+            V p = a + (b - a) * (j * .25f);
+            pipe(p - Y * .14f, p + Y * .91f, .046, 4);
+          }
+          pipe(a + Y * .91f, b + Y * .91f, .058, 6);
+        }
+      }
+    });
+  }
+  if (g.level || (!kits::baking && cam.z > 13))
+    return;
+  kits::draw("customs", [&] {
+    quad({7, 0, -22}, X * 18, Z * 20, 131, 1.23, 2);
+    quad({7, 8, -22}, X * 18, Z * 20, 7, .76, 3);
+    for (float z : {-22.f, -2.f})
+      box({7, 0, z - .04f}, {18, 8, .08}, 232, 1.1, 2.2);
+    box({25, 0, -22}, {.22, 8, 20}, 232, 1.15, 2);
+    for (float x : {9.1f, 20.9f, 23.15f}) {
+      box({x - .17f, 0, -9.71f}, {.34, 3.2, .34}, 4);
+      box({x - .24f, 0, -9.78f}, {.48, .42, .48}, 6);
+    }
+    for (float z : {-20.f, -16.f, -12.f, -8.f, -4.f}) {
+      box({7, 7.27f, z}, {18, .73, .32}, 9, 1.08, 2);
+      box({10, 7.16f, z}, {11, .11, .33}, 94, 1.75);
+      pipe({7, 6.8f, z}, {25, 6.8f, z}, .13, 4);
+      for (int j = 0; j < 3; j++) {
+        V a{24.97f, 0, z - 1.6f + j * 1.25f};
+        quad(a + Y * .43f, Z * 1.2, Y * 1.24, 231, 1.46);
+        quad(a + Y * 1.75f, Z * 1.2, Y * .69, 233, 1.35);
+      }
+      quad({24.96f, 3.8f, z - 1.94f}, Z * 3.88, Y * 2.42, 13, 1.5);
+    }
+    for (float x : {15.9f, 18.6f}) {
+      pipe({x, 0, -17}, {x, 6.72f, -17}, .18, 4);
+      for (int j = 0; j < 8; j++) {
+        V a{x, .3f + j * .69f, -17};
+        pipe(a, a + Y * .082f, .27, 6);
       }
     }
-  }
-  if (g.level || cam.z > 13)
-    return;
-  quad({7, 0, -22}, X * 18, Z * 20, 131, 1.23, 2);
-  quad({7, 8, -22}, X * 18, Z * 20, 7, .76, 3);
-  for (float z : {-22.f, -2.f})
-    box({7, 0, z - .04f}, {18, 8, .08}, 232, 1.1, 2.2);
-  box({25, 0, -22}, {.22, 8, 20}, 232, 1.15, 2);
-  for (float x : {9.1f, 20.9f, 23.15f}) {
-    box({x - .17f, 0, -9.71f}, {.34, 3.2, .34}, 4);
-    box({x - .24f, 0, -9.78f}, {.48, .42, .48}, 6);
-  }
-  for (float z : {-20.f, -16.f, -12.f, -8.f, -4.f}) {
-    box({7, 7.27f, z}, {18, .73, .32}, 9, 1.08, 2);
-    box({10, 7.16f, z}, {11, .11, .33}, 94, 1.75);
-    pipe({7, 6.8f, z}, {25, 6.8f, z}, .13, 4);
-    for (int j = 0; j < 3; j++) {
-      V a{24.97f, 0, z - 1.6f + j * 1.25f};
-      quad(a + Y * .43f, Z * 1.2, Y * 1.24, 231, 1.46);
-      quad(a + Y * 1.75f, Z * 1.2, Y * .69, 233, 1.35);
+    for (int i = 0; i < 26; i++) {
+      V a{16, .105f, -15.8f + i * .49f};
+      pipe(a, a + X * 2.55f, .092f, 4);
     }
-    quad({24.96f, 3.8f, z - 1.94f}, Z * 3.88, Y * 2.42, 13, 1.5);
-  }
-  for (float x : {15.9f, 18.6f}) {
-    pipe({x, 0, -17}, {x, 6.72f, -17}, .18, 4);
-    for (int j = 0; j < 8; j++) {
-      V a{x, .3f + j * .69f, -17};
-      pipe(a, a + Y * .082f, .27, 6);
-    }
-  }
-  for (int i = 0; i < 26; i++) {
-    V a{16, .105f, -15.8f + i * .49f};
-    pipe(a, a + X * 2.55f, .092f, 4);
-  }
+  });
   for (int j = 0; j < 3; j++) {
     V a{16.56f, .2f, -15.54f + fmod(clockTime * .73f + j * 4, 11.8f)};
     box(a, {1.32, .68, .95}, 24, 1.28f);

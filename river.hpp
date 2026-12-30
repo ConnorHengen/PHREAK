@@ -27,39 +27,43 @@ void falls(V a, float radius, float height) {
   }
 }
 void conservatory() {
-  if (cam.x < 21)
+  if (!kits::baking && cam.x < 21)
     return;
-  quad({41, 24, 71}, X * 24, Z * 24, 197, .9, 10);
-  for (float z : {71.f, 95.f})
-    quad({41, 14, z}, X * 24, Y * 10, 198, 1.15, 3);
-  quad({65, 14, 71}, Z * 24, Y * 10, 199, 1.14, 3);
-  for (float z : {72.f, 77.f, 83.f, 89.f, 94.f}) {
-    pipe({41, 23.6f, z}, {65, 23.6f, z}, .18, 4);
-    pipe({64.7f, 14, z}, {64.7f, 23.6f, z}, .17, 4);
-  }
-  for (int j = 0; j < 64; j++) {
-    V a = X.yaw(2 * pi * j / 64), b = X.yaw(2 * pi * (j + 1) / 64);
-    auto ring = [&](float inner, float outer, float y, int tile, float gain) {
-      auto point = [&](V d, float r) {
-        if (r == 12)
-          r /= max(abs(d.x), abs(d.z));
-        V p = oasis + d * r + Y * y;
-        return Point{p, p.x * .44f, p.z * .44f};
-      };
-      auto l = point(a, inner), r = point(b, inner), u = point(a, outer),
-           v = point(b, outer);
-      tri(l, r, u, tile, gain);
-      tri(u, v, r, tile, gain);
-    };
-    ring(0, 4.25, 0, 196, .98);
-    ring(8.75, 12, 0, 196, .98);
-    ring(4.25, 8.75, -.07f, 153, 1.16);
-    ring(4.25, 8.75, -2, 198, 1.14);
-    for (float radius : {4.25f, 8.75f}) {
-      V edge = oasis + a * radius;
-      quad(edge, (b - a) * radius, Y * -2, 198, 1.12, 1.5);
-      pipe(edge, edge + (b - a) * radius, .064, 6);
+  kits::draw("conservatory", [] {
+    quad({41, 24, 71}, X * 24, Z * 24, 197, .9, 10);
+    for (float z : {71.f, 95.f})
+      quad({41, 14, z}, X * 24, Y * 10, 198, 1.15, 3);
+    quad({65, 14, 71}, Z * 24, Y * 10, 199, 1.14, 3);
+    for (float z : {72.f, 77.f, 83.f, 89.f, 94.f}) {
+      pipe({41, 23.6f, z}, {65, 23.6f, z}, .18, 4);
+      pipe({64.7f, 14, z}, {64.7f, 23.6f, z}, .17, 4);
     }
+    for (int j = 0; j < 64; j++) {
+      V a = X.yaw(2 * pi * j / 64), b = X.yaw(2 * pi * (j + 1) / 64);
+      auto ring = [&](float inner, float outer, float y, int tile, float gain) {
+        auto point = [&](V d, float r) {
+          if (r == 12)
+            r /= max(abs(d.x), abs(d.z));
+          V p = oasis + d * r + Y * y;
+          return Point{p, p.x * .44f, p.z * .44f};
+        };
+        auto l = point(a, inner), r = point(b, inner), u = point(a, outer),
+             v = point(b, outer);
+        tri(l, r, u, tile, gain);
+        tri(u, v, r, tile, gain);
+      };
+      ring(0, 4.25, 0, 196, .98);
+      ring(8.75, 12, 0, 196, .98);
+      ring(4.25, 8.75, -.07f, 153, 1.16);
+      ring(4.25, 8.75, -2, 198, 1.14);
+      for (float radius : {4.25f, 8.75f}) {
+        V edge = oasis + a * radius;
+        quad(edge, (b - a) * radius, Y * -2, 198, 1.12, 1.5);
+        pipe(edge, edge + (b - a) * radius, .064, 6);
+      }
+    }
+  });
+  for (int j = 0; j < 64; j++) {
     V flow = X.yaw(j * 2.4f - clockTime * .26f);
     V p = oasis + flow * (4.75f + (j % 8) * .44f) - Y * .049f;
     quad(p, flow * .036f, flow.yaw(-pi * .5f) * .33f, 94, 1.2);

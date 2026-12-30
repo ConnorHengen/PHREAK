@@ -13,12 +13,14 @@ struct Vertex {
   Vec position, tex;
 }; // bind xyz, palette row, uv, tile, primitive
 struct Globals {
-  Vec viewport, projection;
+  Vec viewport, projection, source;
   Vec rows[3072];
 };
 struct Pixel {
   uint32_t tag;
   float light;
+  float inverseDepth = 0;
+  uint32_t deferred = 0;
 };
 struct Frame {
   Globals constants{};

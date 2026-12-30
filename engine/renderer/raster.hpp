@@ -31,15 +31,80 @@ struct BatchFace {
   bool drawingCabin, marking, alienStain;
   powder::Tile *snow;
 };
+// Conservative, current-frame tile depth. Only fully covered tiles can
+// occlude a later triangle. Near-plane clipping happens before this pass.
+namespace tiles {
+constexpr int side = 8, cols = W / side, rows = (H + side - 1) / side;
+float depthMin[cols * rows];
+unsigned hidden = 0;
+void reset() {
+  fill_n(depthMin, cols * rows, 0.f);
+  hidden = 0;
+}
+bool reject(const BatchFace &f) {
+  V a = f.a.p, b = f.b.p, c = f.c.p;
+  int x0 = max(0, int(min({a.x, b.x, c.x})) / side),
+      x1 = min(cols - 1, int(max({a.x, b.x, c.x})) / side);
+  int y0 = max(0, int(min({a.y, b.y, c.y})) / side),
+      y1 = min(rows - 1, int(max({a.y, b.y, c.y})) / side);
+  float closest = max({a.z, b.z, c.z}) * 1.001f;
+  bool covered = true;
+  for (int y = y0; y <= y1 && covered; y++)
+    for (int x = x0; x <= x1; x++)
+      if (depthMin[y * cols + x] < closest) {
+        covered = false;
+        break;
+      }
+  if (covered) {
+    ++hidden;
+    return true;
+  }
+  if (x1 - x0 < 2 || y1 - y0 < 2 || f.marking || f.id != 0 ||
+      unsigned(f.t) >= 256 || !gpu::enabled[f.t] || (f.t >= 44 && f.t <= 47) ||
+      f.t == 200 || f.t == 201)
+    return false;
+  V d = b - a, e = c - a;
+  float det = d.x * e.y - d.y * e.x;
+  if (abs(det) < 1.f)
+    return false;
+  float inv = 1.f / det;
+  // Worst barycentric coordinates over the tile, using affine gradients.
+  float rx = 4.f * (abs(e.y) + abs(e.x)) * abs(inv);
+  float ry = 4.f * (abs(d.x) + abs(d.y)) * abs(inv);
+  float rz = 4.f * (abs(e.y - d.y) + abs(d.x - e.x)) * abs(inv);
+  float dz =
+      abs((d.z * e.y - e.z * d.y) * inv) + abs((e.z * d.x - d.z * e.x) * inv);
+  for (int y = y0; y <= y1; y++)
+    for (int x = x0; x <= x1; x++) {
+      float dx = x * side + 3.5f - a.x, dy = y * side + 3.5f - a.y;
+      float u = (dx * e.y - dy * e.x) * inv, v = (dy * d.x - dx * d.y) * inv;
+      if (u > rx && v > ry && 1 - u - v > rz) {
+        float &z = depthMin[y * cols + x];
+        z = max(z, (a.z + d.z * u + e.z * v - 4.f * dz) * .999f);
+      }
+    }
+  return false;
+}
+} // namespace tiles
 constexpr int bandRows = 18;
 vector<BatchFace> bands[(H + bandRows - 1) / bandRows];
 bool collect = false;
+// A depth-only pass avoids material evaluation behind opaque surfaces.
+// No cutouts, glass, water or decals can contribute to this bound.
+float opaqueLimit[N];
+template <bool prepass = false, bool checkLimit = false>
 void rasterBand(const BatchFace &face, int low, int high);
 void flushBands() {
   collect = false;
   gpu::jobs().run(unsigned(size(bands)), [](unsigned j) {
-    for (const auto &face : bands[j])
-      rasterBand(face, int(j) * bandRows, int(j + 1) * bandRows - 1);
+    int low = j * bandRows, high = min(H, low + bandRows) - 1;
+    fill(opaqueLimit + low * W, opaqueLimit + (high + 1) * W, 0.f);
+    for (const auto &f : bands[j])
+      if (!f.marking && unsigned(f.t) < 256 && gpu::enabled[f.t] &&
+          f.t != 200 && f.t != 201)
+        rasterBand<true>(f, low, high);
+    for (const auto &f : bands[j])
+      rasterBand<false, true>(f, low, high);
     bands[j].clear();
   });
 }
@@ -68,6 +133,8 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
     rasterBand(f, 0, H - 1);
     return;
   }
+  if (tiles::reject(f))
+    return;
   int first = max(0, int(min({a.p.y, b.p.y, c.p.y})));
   int last = min(H - 1, int(max({a.p.y, b.p.y, c.p.y})));
   if (last < first)
@@ -75,6 +142,7 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
   for (int j = first / bandRows; j <= last / bandRows; j++)
     bands[j].push_back(f);
 }
+template <bool prepass, bool checkLimit>
 void rasterBand(const BatchFace &face, int low, int high) {
   const auto &[a, b, c, t, id, norm, light, tag, drawingCabin, marking,
                alienStain, snow] = face;
@@ -113,6 +181,14 @@ void rasterBand(const BatchFace &face, int low, int high) {
         continue;
       int index = x + y * W;
       float w = p.z * k + b.p.z * i + c.p.z * j;
+      if constexpr (prepass) {
+        opaqueLimit[index] = max(opaqueLimit[index], w);
+        continue;
+      }
+      if constexpr (checkLimit) {
+        if (w * 1.00001f < opaqueLimit[index])
+          continue;
+      }
       if (w <= depth[index])
         continue;
       float z = 1 / w, u = (a.u * k + b.u * i + c.u * j) * z,
@@ -406,8 +482,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
         intensity = optics::response(t, u, v, index, color, norm,
                                      (cameraAxis * (-1) +
                                       rightAxis * ((400 - x) / lens) +
-                                      upAxis * ((y - 225) / lens))
-                                         .unit(),
+                                      upAxis * ((y - 225) / lens)),
                                      intensity);
       float fog = min(
           .96f, z * z * (exterior ? .00062f * (min(g.level, 3) + 1) : .00038f));
@@ -426,7 +501,10 @@ void rasterBand(const BatchFace &face, int low, int high) {
         continue;
       }
       if (gpu::capture) {
-        gpu::frame.visible[index] = {tag, intensity};
+        auto &hit = gpu::frame.visible[index];
+        hit.tag = tag;
+        hit.light = intensity;
+        hit.deferred = 0;
         gpu::previous[index] = src;
       }
       pixels[index] = src;
@@ -464,16 +542,21 @@ struct Face {
 vector<Face> *sink = nullptr;
 bool baking = false;
 } // namespace kits
+void rememberCover(Point a, Point b, Point c, int t) {
+  if (captureCover && !marking && t != 64 && t != 153 && t != 12 && t != 15 &&
+      !(id >= 100 && id < 228) && id != 710 && !(id >= 800 && id < 810))
+    shotFaces.push_back({a.p, b.p, c.p, id, t});
+}
 void tri(Point a, Point b, Point c, int t, float light) {
   if (kits::sink) {
     kits::sink->push_back({a, b, c, t, light});
     return;
   }
-  if(kits::baking)return;
-  if(optics::wet && collect && !viewmodel)optics::reflectedTriangle(a,b,c,t,light);
-  if (captureCover && !marking && t != 64 && t != 153 && t != 12 && t != 15 &&
-      !(id >= 100 && id < 228) && id != 710 && !(id >= 800 && id < 810))
-    shotFaces.push_back({a.p, b.p, c.p, id, t});
+  if (kits::baking)
+    return;
+  if (optics::wet && collect && !viewmodel)
+    optics::reflectedTriangle(a, b, c, t, light);
+  rememberCover(a, b, c, t);
   if ((t == 153 || (t >= 116 && t <= 118)) && !viewmodel && !resolvingWater) {
     waterFaces.push_back(
         {a, b, c, light, t, id, (a.p + b.p + c.p - cam * 3).dot(cameraAxis)});
@@ -539,11 +622,16 @@ void box(V p, V s, int t, float l = 1, float scale = 0) {
 void pipe(V a, V b, float r, int t, float light = 1) {
   V d = b - a, u = d.cross(abs(d.unit().y) > .9f ? X : Y).unit() * r,
     v = d.unit().cross(u);
-  for (int i = 0; i < 12; i++) {
+  float nearZ = min((a - cam).dot(cameraAxis), (b - cam).dot(cameraAxis)) - r;
+  int step = !viewmodel && !kits::baking && !id && !captureCover &&
+                     nearZ > 10 && r * lens < nearZ * 2.8f
+                 ? 2
+                 : 1;
+  for (int i = 0; i < 12; i += step) {
     auto edge = [&](float k) {
       return u * cos(k * pi / 6) + v * sin(k * pi / 6);
     };
-    V p = edge(i), q = edge(i + 1);
+    V p = edge(i), q = edge(i + step);
     if (viewmodel) {
       quad(a + p, q - p, d, t, light * (.78f + .22f * cos(i * pi / 6)));
       for (V o : {a, b})
@@ -553,7 +641,7 @@ void pipe(V a, V b, float r, int t, float light = 1) {
     int mat = t == 4 ? 114 : t == 7 ? 112 : t == 9 ? 113 : t == 6 ? 115 : t;
     float run = d.len() / clamp(12.56f * r, .65f, 3.3f);
     float rings = max(1.f, round(6.28f * r / 2.f));
-    float v0 = i * rings / 12, v1 = (i + 1) * rings / 12;
+    float v0 = i * rings / 12, v1 = (i + step) * rings / 12;
     float gain = light * (.83f + .17f * cos(i * pi / 6));
     Point A{a + p, 0, v0}, B{a + q, 0, v1}, C{b + q, run, v1},
         D{b + p, run, v0};

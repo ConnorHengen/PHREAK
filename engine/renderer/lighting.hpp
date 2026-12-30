@@ -116,6 +116,14 @@ void illuminate() {
   if (energy == 0)
     return;
   V q = (light - cam).yaw(-yaw).pitch(-pitch);
+  // Retain the opaque depth snapshot even when HUD or glass later masks
+  // a receiver. Water composites against CPU-lit colour in the pool area.
+  bool defer = gpu::capture && gpu::nativeLighting && g.level != 5;
+  if (defer) {
+    gpu::frame.constants.source = {q.x, q.y, q.z, energy};
+    for (int k = 0; k < N; k++)
+      gpu::frame.visible[k].inverseDepth = depth[k];
+  }
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++) {
       int k = y * W + x;
@@ -126,6 +134,10 @@ void illuminate() {
       float dist = d.dot(d);
       if (dist >= 49)
         continue;
+      if (defer && gpu::frame.visible[k].tag && gpu::previous[k] == pixels[k]) {
+        gpu::frame.visible[k].deferred = 1;
+        continue;
+      }
       float gain = energy * (1 - dist / 49) / (1 + .25f * dist);
       float shadow = 0;
       for (int i = 1; i <= 9; i++) {

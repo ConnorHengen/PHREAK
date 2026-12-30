@@ -1,10 +1,10 @@
-#include "game/kits.hpp"
 void surface(V a, V b, V c, V d, int mat, float l = 1) {
   float u = (b - a).len() / 2.6f, v = (d - a).len() / 2.6f;
   tri({a, 0, v}, {b, u, v}, {c, u, 0}, mat, l);
   tri({a, 0, v}, {c, u, 0}, {d, 0, 0}, mat, l);
 }
 #include "game/fabrication.hpp"
+#include "game/kits.hpp"
 #include "game/massif.hpp"
 #include "game/atriums.hpp"
 #include "game/structures.hpp"
@@ -174,32 +174,34 @@ void habitat() {
       });
     }
   }
+  kits::draw("plant", [&] {
+    for (auto o : m.props) {
+      V p{o.x, section(o.z).y, o.z};
+      if (g.level == 4) {
+        for (float y : {.3f, o.h - .5f})
+          pipe(p + Y * y, p + Y * (y + .2f), o.r + .09f, 6);
+        quad(p - X * o.r * .65f - Z * (o.r + .1f) + Y * 1.2f, X * o.r * 1.3f,
+             Y * o.r * 1.3f, 141, 1.5);
+      }
+      pipe(p, p + Y * o.h, o.r, g.level == 1 ? 49 : 7, 1.16);
+      if (g.level != 1)
+        for (float y : {.2f, o.h - .2f})
+          pipe(p + Y * y, p + Y * (y + .2f), o.r + .06f, 4);
+      if (g.level == 3) {
+        V u = p + Y * o.h;
+        for (int i = 0; i < 8; i++)
+          pipe(u, u + X.roll(i * pi / 4) * 2 + Z * .8f, .06, 9);
+      }
+    }
+    for (int i : {0, 9}) {
+      if (i == 0 || g.level != 3)
+        continue;
+      auto a = m.path[i];
+      quad(route(a.z) - X * a.r, X * (2 * a.r), Y * 5, 54);
+    }
+  });
   if (kits::baking)
     return;
-  for (auto o : m.props) {
-    V p{o.x, section(o.z).y, o.z};
-    if (g.level == 4) {
-      for (float y : {.3f, o.h - .5f})
-        pipe(p + Y * y, p + Y * (y + .2f), o.r + .09f, 6);
-      quad(p - X * o.r * .65f - Z * (o.r + .1f) + Y * 1.2f, X * o.r * 1.3f,
-           Y * o.r * 1.3f, 141, 1.5);
-    }
-    pipe(p, p + Y * o.h, o.r, g.level == 1 ? 49 : 7, 1.16);
-    if (g.level != 1)
-      for (float y : {.2f, o.h - .2f})
-        pipe(p + Y * y, p + Y * (y + .2f), o.r + .06f, 4);
-    if (g.level == 3) {
-      V u = p + Y * o.h;
-      for (int i = 0; i < 8; i++)
-        pipe(u, u + X.roll(i * pi / 4) * 2 + Z * .8f, .06, 9);
-    }
-  }
-  for (int i : {0, 9}) {
-    if (i == 0 || g.level != 3)
-      continue;
-    auto a = m.path[i];
-    quad(route(a.z) - X * a.r, X * (2 * a.r), Y * 5, 54);
-  }
   terminal(consoleAt(1), true);
   terminal(consoleAt(2), false);
 }

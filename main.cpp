@@ -566,12 +566,24 @@ int main(int argc, char **argv) {
     filesystem::create_directories("assets/kits");
     kits::baking = true;
     g.level = 0;
+    yard();
+    galleryWorld();
+    annex();
+    passages();
+    furnishings();
     arrivalDeck();
     freightHall();
     for (int level = 1; level <= 9; level++) {
       g.level = level;
       cam = route(82);
       habitat();
+      galleryWorld();
+      annex();
+      passages();
+      lab();
+      furnishings();
+      if (level >= 4)
+        district();
       if (level == 8)
         hollow::draw();
       if (level == 4)
@@ -874,6 +886,7 @@ int main(int argc, char **argv) {
       for (float remaining = dt; remaining > 0 && playing; remaining -= .01f)
         update(min(.01f, remaining));
     gpu::capture = playing && bool(video::device);
+    gpu::nativeLighting = gpu::capture;
     auto drawStart = SDL_GetPerformanceCounter();
     scene();
     if (playing && dischargeRequested && !hacking && !immersed(g.p))

@@ -73,28 +73,36 @@ void organism(int i) {
 void lab() {
   if (!tankCount())
     return;
-  for (int i = 0; i < tankCount(); i++) {
-    V p = tankAt(i);
-    // Short feed branches from the pressure line to the tank collars.
-    V header = p + Y * (section(p.z).h - .6f);
-    V outlet = header + X * ((section(p.z).x - p.x) * .77f);
-    pipe(header, outlet, .14, 4);
-    for (float y : {3.78f, 4.04f})
-      pipe(p + Y * y, p + Y * (y + .095f), .43, 127);
-    pipe(header - Y * .25, header + Y * .25, .41, 232);
-    pipe(outlet, outlet + Y * .61, .15, 4);
-    for (float h : {0.f, 3.34f}) {
-      pipe(p + Y * h, p + Y * (h + .38f), 1.25, 7);
-      pipe(p + Y * (h + .14f), p + Y * (h + .24f), 1.28, 6);
+  kits::draw("pressure-line", [] {
+    for (int i = 0; i < tankCount(); i++) {
+      V p = tankAt(i);
+      // Short feed branches from the pressure line to the tank collars.
+      V header = p + Y * (section(p.z).h - .6f);
+      V outlet = header + X * ((section(p.z).x - p.x) * .77f);
+      pipe(header, outlet, .14, 4);
+      for (float y : {3.78f, 4.04f})
+        pipe(p + Y * y, p + Y * (y + .095f), .43, 127);
+      pipe(header - Y * .25, header + Y * .25, .41, 232);
+      pipe(outlet, outlet + Y * .61, .15, 4);
+      for (float h : {0.f, 3.34f}) {
+        pipe(p + Y * h, p + Y * (h + .38f), 1.25, 7);
+        pipe(p + Y * (h + .14f), p + Y * (h + .24f), 1.28, 6);
+      }
+      pipe(p + Y * 3.72, p + Y * (g.level == 2 ? 7 : 6), .33, 9);
+      for (int side : {-1, 1}) {
+        V a = p + X * (1.14f * side);
+        pipe(a, a + Y * 3.47, .072, 9);
+      }
+      pipe(p + Y * .375, p + Y * .41, 1.13, 94, 1.5);
     }
-    pipe(p + Y * 3.72, p + Y * (g.level == 2 ? 7 : 6), .33, 9);
+  });
+  if (kits::baking)
+    return;
+  for (int i = 0; i < tankCount(); i++)
     for (int side : {-1, 1}) {
-      V a = p + X * (1.14f * side);
-      pipe(a, a + Y * 3.47, .072, 9);
+      V a = tankAt(i) + X * (1.14f * side);
       pipe(a + Y * .44, a + Y * 3.28, .04, g.brood.members[i].age ? 63 : 94, 2);
     }
-    pipe(p + Y * .375, p + Y * .41, 1.13, 94, 1.5);
-  }
   for (int i = 0; i < organismCount(); i++)
     if ((g.brood.members[i].p - cam).len() < 42)
       organism(i);
