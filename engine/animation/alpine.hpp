@@ -79,6 +79,21 @@ struct Strand {
 Strand sway, trail;
 float lastTurn;
 float gait = 0, swim = 0, climb = 0, airborne = 0;
+// A pair of rungs per cycle. Drive the pose by distance so reversing
+// direction or pausing on a ladder keeps the planted limb in place.
+struct Contact { float height, pull; };
+Contact ladderContact(int side, bool hand) {
+  bool station = abs(g.grip.top.y - g.grip.base.y - 11.5f) < .01f;
+  float pitch = station ? .34f : .33f;
+  float first = station ? .25f : .18f;
+  float y = g.p.y - g.grip.base.y;
+  float offset = first + (hand ? 4 * pitch : .08f);
+  float phase = .25f + y / (2 * pitch) + ((side > 0) == hand ? .5f : 0.f);
+  float t = phase - floor(phase);
+  float u = clamp((t - .5f) * 2, 0.f, 1.f);
+  float reach = u * u * (3 - 2 * u);
+  return {offset + 2 * pitch * (.25f + reach - t), .115f * sin(pi * u)};
+}
 float reloadPose() {
   float t = clamp(reloadTime / guns[g.weapon].reload, 0.f, 1.f);
   float u = (1 - t) * 8;

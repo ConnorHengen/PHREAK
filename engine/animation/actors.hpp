@@ -183,9 +183,12 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     if (useHands) {
       for (int side : {-1, 1}) {
         V p{side * .145f, 1.23f, .46f};
-        if (g.grip.mode)
+        if (g.grip.mode == 1) {
+          auto contact = alpine::ladderContact(side, true);
+          p = {side * .24f, contact.height, .395f - contact.pull};
+        } else if (g.grip.mode)
           p = {side * .24f,
-               1.67f + (g.grip.mode == 1 || g.grip.mode == 4
+               1.67f + (g.grip.mode == 4
                             ? .24f * side * sin(g.p.y * alpine::motion.rung)
                         : g.grip.mode == 3
                             ? clamp(g.grip.top.y - g.p.y - 1.67f, -.81f, 0.f)

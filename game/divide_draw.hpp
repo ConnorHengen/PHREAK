@@ -76,7 +76,8 @@ void stream() {
       V p{float(x + i), h, float(z + j)};
       float fade = clamp((42.f - max(abs(cam.x - p.x), abs(cam.z - p.z))) / 12,
                          0.f, 1.f);
-      if (fade > 0 && room(p) < 0 && !onDeck(p))
+      bool clinic = p.x >= 1994 && p.x <= 2006 && p.z >= 294 && p.z <= 313;
+      if (!clinic && fade > 0 && room(p) < 0 && !onDeck(p))
         h += fade * .16f * powder::depthAt(p) * (1 - powder::sink(p.x, p.z));
       return h;
     };

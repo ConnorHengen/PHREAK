@@ -50,7 +50,56 @@ for x in [-20,-12]:
     casing(x-.86,2.2,-3.4,x+.86,2.66,-3.32,63,2.6)
 casing(-18,3.3,-3.23,-14,5,-2.77,4,1.35)
 rail((-18,3.4,-3.36),(-14,3.4,-3.36),.095,63)
-roof(-16,5,6.67,8.58,5)
+# Standing-seam barrel vault with insulated end walls and paired trusses.
+def vault(x,z,r,depth,spring,rise):
+    def arc(a,d,inset=0):
+        return (x+(r-inset)*cos(a),spring+(rise-inset)*sin(a),z+d)
+    for j in range(18):
+        a=pi*j/18
+        c=pi*(j+1)/18
+        panel([arc(a,-depth),arc(a,depth),arc(c,depth),arc(c,-depth)],48,1.35,2)
+        if j%2==0:
+            rail(arc(a,-depth),arc(a,depth),.073,7)
+        for d in [-depth,depth]:
+            p,q=arc(a,d),arc(c,d)
+            panel([p,q,(q[0],spring,q[2]),(p[0],spring,p[2])],120)
+        for d in [-depth,-depth*.5,0,depth*.5,depth]:
+            rail(arc(a,d,.09),arc(c,d,.09),.125,4)
+            if abs(d)==depth:
+                rail(arc(a,d,.25),arc(c,d,.25),.05,110)
+vault(-16,5,6.32,8.38,5,2.45)
+# Recessed cold vestibule, floor grate and illuminated lintel.
+for side in (-1,1):
+    x=-16+side*2.21
+    wall(x,-4.55,.42,2.74,3.48,7)
+    for d in [-5.86,-4.61,-3.36]:
+        rail((x,0,d),(x,2.75,d),.146,4)
+        rail((x,2.75,d),(x-side*.65,3.5,d),.15,4)
+        rail((x-side*.65,3.5,d),(-16,3.5,d),.15,4)
+    rail((x-side*.235,.26,-5.8),(x-side*.235,2.69,-5.8),.065,63)
+    for i in range(3):
+        y=.56+i*.36
+        rail((x-side*.24,y,-5.84),(x-side*.24,y,-3.29),.052,110)
+casing(-18.5,3.55,-6,-13.5,3.84,-3,7,1.32)
+casing(-18,.005,-5.95,-14,.031,-3,5,1.3)
+for x in [-22,-18,-14]:
+    for z in [-3,1,5,9]:
+        panel([(x,.024,z),(x,.024,z+4),(x+4,.024,z+4),(x+4,.024,z)],5,1.23,2)
+for x in [-18,-14]:
+    casing(x-.055,.026,-3,x+.055,.034,12.9,110,1.22)
+# Oxygen and bedside monitors on individual trolley posts.
+for z in [1,5,9]:
+    rail((-21.4,1,z+.53),(-21.4,2.44,z+.53),.046,7)
+    rail((-21.4,2.4,z+.53),(-20.54,2.4,z+.53),.049,7)
+    casing(-21.4,1.47,z+.09,-21.15,2.11,z+.94,4,1)
+    panel([(-21.14,y,z+d) for y,d in [(1.54,.16),(1.54,.87),(2.04,.87),(2.04,.16)]],16,1.65)
+    rail((-20.64,1.82,z+.53),(-20.64,2.35,z+.53),.104,48)
+    rail((-20.64,1.12,z+.53),(-20.64,1.83,z+.53),.018,7)
+    for s in [-1,1]:
+        rail((-21.3,1.09,z+s*.64),(-19.1,1.09,z+s*.64),.038,7)
+        for x in [-21.3,-19.1]:
+            rail((x,.73,z+s*.64),(x,1.09,z+s*.64),.04,7)
+
 wall(-17,9,2,.95,1.89,4)
 display(-17,8.5)
 for z in [1,5,9]:
@@ -110,6 +159,21 @@ for s in [-1,1]:
     for z in [-1.46,1.46]:
         rail((s*1.5,0,z),(s*1.2,4.48,z),.08,4)
         rail((s*1.04,4.59,z),(s*1.36,4.59,z),.17,7)
+# Rounded cabin with open boarding ends and overhead suspension yoke.
+for s in [-1,1]:
+    for end in [-1,1]:
+        rail((s*1.48,.96,end*1.45),(s*1.45,2.56,end*1.46),.079,7)
+        rail((s*1.45,2.56,end*1.46),(s*.96,2.94,end*1.46),.08,7)
+        rail((s*.96,2.94,end*1.46),(0,2.94,end*1.46),.08,7)
+    rail((s*1.46,2.54,-1.5),(s*1.46,2.54,1.5),.087,110)
+    rail((s*1.54,.65,-1.5),(s*1.54,.65,1.5),.072,7)
+    rail((s*.99,2.88,-1.5),(s*.99,2.88,1.5),.054,63)
+    for z in [-.75,.75]:
+        rail((s*1.4,3,z),(s*1.2,4.48,0),.122,4)
+        rail((s*1.06,4.66,z),(s*1.34,4.66,z),.166,7,14)
+    rail((s*1.2,4.49,-1.48),(s*1.2,4.49,1.48),.068,4)
+    panel([(s*x,y,z) for x,y,z in [(1.46,2.54,-1.5),(.97,2.94,-1.5),(.97,2.94,1.5),(1.46,2.54,1.5)]],7)
+casing(-1,2.94,-1.51,1,3.06,1.51,5,1.3)
 finish('carrier')
 section('Upper drive')
 terminal(0)

@@ -63,6 +63,21 @@ void panel(int b,int t,float x,float y,float z,float w,float h,float d){
     pos[j+2]=piv[b].z+z+d*roundEdge((pos[j+2]-piv[b].z)/d);
   }
 }
+// Variable-section loft along an offset centre line in joint space.
+struct Section {float x,y,z,w,d;};
+void sweep(int b,int t,const vector<Section>& path){
+  vector<Ring> rings;
+  for(auto p:path) rings.push_back({p.y,p.w,p.d,p.z});
+  auto start=pos.size();
+  int old=sides;
+  sides=10;
+  shape(b,t,rings);
+  int row[]={0,1,1,0,1,0};
+  for(int i=0;i+1<int(path.size());++i)
+    for(int k=0;k<sides*6;++k)
+      pos[start+3*(i*sides*6+k)]+=path[i+row[k%6]].x;
+  sides=old;
+}
 template <class T> int add(vector<T> &a, int n, string type) {
   int i = g["accessors"].size(), len = a.size() * sizeof(T);
   g["bufferViews"].push_back(
@@ -107,6 +122,19 @@ int main(int argc, char **) {
       panel(2,7,side*.126,.117,.116,.027,.147,.034);
       panel(2,10,side*.126,.101,.151,.03,.023,.008);
     }
+    // Twin rebreather bottles, regulator harness and helmet receivers.
+    for(int s:{-1,1}){
+      float x=.074f*s;
+      sweep(2,7,{{x,-.121,-.166,.012,.012},{x,-.108,-.166,.061,.059},
+                 {x,.174,-.166,.061,.059},{x,.196,-.166,.045,.046},
+                 {x,.21,-.166,.018,.018},{x,.239,-.166,.018,.018}});
+      for(float y:{-.064f,.119f}) panel(2,1,x,y,-.166,.065,.014,.064);
+      sweep(2,9,{{x,.23,-.166,.014,.014},{s*.124f,.273,-.119,.016,.016},
+                 {s*.137f,.305,-.013,.016,.016},{s*.136f,.278,.095,.016,.016},
+                 {s*.1f,.228,.139,.016,.016},{s*.064f,.146,.158,.015,.015}});
+      panel(5,10,s*.146,.065,.008,.009,.034,.031);
+    }
+    panel(2,1,0,.019,-.226,.034,.162,.013);
     shape(4, 8, {{-.06, .085, .08}, {.13, .08, .08}});
     shape(5, 9,
           {{-.03, 0, 0}, {0, .082, .105}, {.13, .105, .105}, {.22, .07, .075}});

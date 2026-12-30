@@ -138,12 +138,19 @@ int campaignTest() {
     shoot(g.p, 0, .22, "divide-start.png");
     if(!divide::introduction()||!valid(g.p))return 650;
     shoot(divide::village()+V{-16,0,-7},0,.1f,"anchorage-clinic.png");
+    shoot(divide::village()+V{-16,0,1},-.63f,-.09f,"triage.png");
     V shutter=divide::village()+V{13.2f,4,4};
     if(valid(shutter))return 657;
     for(auto &e:divide::opening){
       if(e.flag==divide::winch){
         g.p=divide::rescueFoot();
         divide::use();
+        float startY = g.p.y;
+        auto planted = alpine::ladderContact(-1,true);
+        g.p.y += .1f;
+        auto later = alpine::ladderContact(-1,true);
+        if(abs(planted.height-later.height-.1f)>.001f || later.pull>.001f)return 659;
+        g.p.y=startY;
         for(int i=0;i<160&&g.grip.mode;i++)gripTick(1,1.f/60);
         if(!divide::rescueDeck(g.p)||!valid(g.p))return 651;
         shoot(g.p,0,0,"rescue-gantry.png");

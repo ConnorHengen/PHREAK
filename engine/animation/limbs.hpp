@@ -54,6 +54,11 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
                Y * (.31f - ((g.grip.mode == 1 || g.grip.mode == 4)
                                 ? .19f * side * sin(g.p.y * alpine::motion.rung)
                                 : .08f * side * sin((g.p.x + g.p.z) * 9)));
+      if (g.grip.mode == 1) {
+        auto contact = alpine::ladderContact(side, false);
+        hold = e.p + r * (side * .16f) + f * (.29f - contact.pull) +
+               Y * contact.height;
+      }
       foot = foot + (hold - foot) * alpine::climb;
     }
     if (hero && divide::active() && divide::slopePose > .05f) {
