@@ -213,6 +213,17 @@ void use() {
   }
   int r=room(g.p);
   if(g.grip.mode){releaseGrip();return;}
+  if(finalReady()&&nearCut()){
+    g.ascent.flags|=nearCut()<0?westCut:eastCut;
+    sound(105,.38,.65);
+    saveGame();
+    announce(cleared()?"JAMMER OFFLINE / SOUTH LADDER":"ONE CIRCUIT STILL LIVE");
+    return;
+  }
+  if(finalReady()&&cleared()&&atLadder()){
+    mountLadder({ladderFoot(),roof()});
+    return;
+  }
   if(ladderNear(r)){
     mountLadder({lower(r),upper(r)});
     announce("RESCUE CACHE   /   JUMP THE BROKEN SPAN");
@@ -246,7 +257,7 @@ void use() {
     saveGame();
     sound(540, .23, .5);
     announce(fresh ? "RELAY ONLINE   /   BYPASS OPEN" : "REFUGE   /   SAVED");
-  } else if (atPeak() && next() == 3 && operation()<0) {
+  } else if (atPeak() && finalReady() && cleared()) {
     session = false;
     menu(3);
     cinema::pending = 2;

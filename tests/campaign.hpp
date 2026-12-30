@@ -243,6 +243,46 @@ int campaignTest() {
       if (!valid(at(0, 19.6f)) || !valid(at(0, -10.8f)))
         return 617;
     }
+    g.p = divide::crown() - Z * 21;
+    divide::deploy();
+    if (!divide::finalReady() || divide::cleared())
+      return 633;
+    shoot(g.p, 0, .22f, "summit-yard.png");
+    for (auto &e : g.guards) {
+      if (!valid(e.p))
+        return 634;
+      e.hp = 0;
+    }
+    divide::deploy();
+    if (!divide::cleared())
+      return 635;
+    g.guards[0].hp = 75;
+    for (int sign : {-1, 1}) {
+      g.p = divide::switchBox(sign) - Z;
+      if (!valid(g.p) || divide::nearCut() != sign || divide::cleared())
+        return 636;
+      g.ascent.flags |= sign < 0 ? divide::westCut : divide::eastCut;
+    }
+    g.p = divide::ladderFoot();
+    if (!valid(g.p) || !divide::cleared() || !divide::atLadder() ||
+        divide::atPeak())
+      return 637;
+    mountLadder({divide::ladderFoot(), divide::roof()});
+    for (int tick = 0; tick < 200 && g.grip.mode; tick++)
+      gripTick(1, 1.f / 60);
+    if (g.grip.mode || abs(ground(g.p) - g.p.y) > .01f)
+      return 638;
+    for (int k = 0; k < 60; k++)
+      divide::move(Z * .06f);
+    if (!divide::atPeak())
+      return 639;
+    shoot(g.p, 0, .1f, "summit-radio.png");
+    int previousScreen = screen;
+    playing = false;
+    screen = 3;
+    overlay();
+    record("summit-report.png");
+    screen = previousScreen;
     g = old;
     thirdPerson = tp;
     playing = run;

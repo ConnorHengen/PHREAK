@@ -226,9 +226,25 @@ void overlay() {
       ice::type(72, y + 4, list[i], 16, cream, 255);
     }
     if (!session && screen == 0)
-      ice::type(403, 406, "FORTY BOARDED. THE TRAIN ARRIVED EMPTY.", 13, cream,
+      ice::type(403, 406, "SIX CLIMBERS MISSING. ONE OPEN CHANNEL.", 13, cream,
                 349);
-    if (screen == 3) {
+    if (screen == 3 && divide::active()) {
+      int found = divide::survivors();
+      ice::type(65,310,"CREW LOCATED   " + to_string(found) + " / 6",16,cyan);
+      ice::type(65,340,found==6?"ALL THREE CAMPS CONFIRMED":"SEARCH TEAMS STILL IN THE FIELD",14,cream,306);
+      bezel(412,113,354,192);
+      label(430,136,"SUMMIT   /   LAST TRANSMISSION",1.6,cyan);
+      const char *places[]={"ICEFALL","CIRQUE","SOUTH COL"};
+      for(int i=0;i<3;i++){
+        bool contact=(g.ascent.flags&divide::rescued(i))!=0;
+        label(430,172+i*29,string(places[i])+(contact?"   /   PICKUP REQUESTED":"   /   NO CONTACT"),1.42,contact?cyan:amber);
+      }
+      bool bypass=(g.ascent.flags&(divide::westCut|divide::eastCut))==(divide::westCut|divide::eastCut);
+      label(430,265,bypass?"JAMMER   /   FEEDS DISCONNECTED":"SECURITY   /   YARD CLEAR",1.42,cream);
+      bezel(412,310,354,83);
+      label(428,327,"BASE   /   WE HAVE THE FLIGHT LOG",1.44,cyan);
+      label(428,355,found==6?"DISPATCH   /   BRING THEM HOME":found?"PILOT   /   SEND THE OTHER NAMES":"PILOT   /   START AT THE ICEFALL",1.41,amber);
+    } else if (screen == 3) {
       ice::type(65, 310,
                 "RETURN LINE   " + to_string(dispatch::count()) + " / 10", 16,
                 cyan);
@@ -266,8 +282,8 @@ void overlay() {
             1.43, amber);
     }
     if (screen == 8) {
-      ice::type(66, 250, "MIRA   /   CAR SIX", 18);
-      ice::type(66, 286, "SUMMIT PLAZA   /   SECTOR 07", 15, cyan);
+      ice::type(66, 250, "MIRA   /   FUTURE EVEREST", 18);
+      ice::type(66, 286, "SOUTH FACE   /   SUMMIT RELAY", 15, cyan);
       ice::type(66, 316, "SDL   /   JOLT PHYSICS", 15);
       ice::type(66, 343, "CGLTF   /   STB   /   H264BSD   /   MINIMP4", 13,
                 cream, 322);

@@ -1,5 +1,5 @@
 void update(float dt) {
-  if(divide::active())divide::pose(dt);
+  if(divide::active()){divide::deploy();divide::pose(dt);}
   range3d::tick(dt);
   ridge::tick(dt);if(g.hp<=0)return;
   boomReach = min(1.f, boomReach + 4.8f * dt);

@@ -132,7 +132,8 @@ Building readStation(int i) {
       "assets/divide/intake.glb", "assets/divide/exchange.glb",
       "assets/divide/array.glb",  "assets/divide/icefall.glb",
       "assets/divide/refuge.glb", "assets/divide/col.glb",
-      "assets/divide/span.glb",   "assets/divide/bivouac.glb"};
+      "assets/divide/span.glb",   "assets/divide/bivouac.glb",
+      "assets/divide/crown.glb"};
   cgltf_options opts{};
   cgltf_data *data = nullptr;
   if (cgltf_parse_file(&opts, paths[i], &data))
@@ -182,7 +183,10 @@ struct Station {
   Building faces;
   future<Building> job;
   void submit(int i) {
-    V base = i >= 7 ? camp(i - 7) : i < 3 ? point(i, 0, 0) : site((i - 3) % 3);
+    V base = i == 10  ? crown()
+             : i >= 7 ? camp(i - 7)
+             : i < 3  ? point(i, 0, 0)
+                      : site((i - 3) % 3);
     float d = (cam - base).len();
     if (d > 300) {
       faces.clear();
@@ -190,7 +194,7 @@ struct Station {
     }
     if (faces.empty()) {
       if (!job.valid())
-        job = async(launch::async, readStation, min(i, 7));
+        job = async(launch::async, readStation, i == 10 ? 8 : min(i, 7));
       if (d > 150 && job.wait_for(chrono::seconds(0)) != future_status::ready)
         return;
       faces = job.get();
@@ -208,7 +212,7 @@ struct Station {
       tri(p(0), p(1), p(2), f.tile, f.light);
     }
   }
-} stations[10];
+} stations[11];
 void draw() {
   id = 0;
   stream();
@@ -260,11 +264,15 @@ void draw() {
     if ((g.guards[k].p - cam).len() < 90)
       guard(g.guards[k], k);
   weaponDrops();
-  V mast = beacon + Y * floorAt(beacon);
-  if ((mast - cam).len() < 115) {
-    pipe(mast, mast + Y * 10, .18, 6);
-    box(mast + V{-.65, 0, -.76}, {1.3, 1.65, .58}, 4);
-    quad(mast + V{-.5, .67, -.78}, X, Y * .77, 16, 2);
+  stations[10].submit(10);
+  if ((cam - crown()).len() < 70) {
+    for (int s : {-1, 1}) {
+      V p = switchBox(s) + V{-.42f, .78f, -.42f};
+      quad(p, X * .84f, Y * .64f,
+           (g.ascent.flags & (s < 0 ? westCut : eastCut)) ? 4 : 16, 1.9f);
+    }
+    V p = crown() + V{-.7f, 6.7f, -.84f};
+    quad(p, X * 1.4f, Y * .83f, cleared() ? 16 : 4, 2);
   }
   id = 0;
 }

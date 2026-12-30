@@ -108,6 +108,52 @@ float floorSample(int i, float x, float z) {
     return 12;
   return profile[i][int(z + 20)][int(x + 12)];
 }
+constexpr unsigned westCut = 1u << 18, eastCut = 1u << 19, defence = 1u << 21;
+V crown() { return beacon + Y * dem(summit, summit); }
+V switchBox(int sign) { return crown() + V{sign * 13.f, 0, sign * 4.f}; }
+V ladderFoot() { return crown() - Z * 6.6f; }
+V roof() { return crown() + Y * 6 - Z * 5.25f; }
+bool cleared() {
+  if ((g.ascent.flags & (westCut | eastCut)) == (westCut | eastCut))
+    return true;
+  if (!(g.ascent.flags & defence))
+    return false;
+  for (auto &e : g.guards)
+    if (e.hp > 0)
+      return false;
+  return true;
+}
+bool finalReady() { return (g.ascent.flags & 7) == 7 && operation() < 0; }
+bool atLadder() {
+  return (g.p - ladderFoot()).len() < 1.12f || (g.p - roof()).len() < 1.12f;
+}
+int nearCut() {
+  for (int s : {-1, 1})
+    if (!(g.ascent.flags & (s < 0 ? westCut : eastCut)) &&
+        (g.p - switchBox(s)).len() < 1.95f)
+      return s;
+  return 0;
+}
+void deploy() {
+  if (!finalReady() || (g.ascent.flags & defence) || (g.p - crown()).len() > 38)
+    return;
+  g.ascent.flags |= defence;
+  constexpr V posts[] = {{-6, 0, -10}, {8, 0, -5}, {-9, 0, 4}, {3, 0, 10}};
+  for (int i = 0; i < 4; i++) {
+    g.guards[i] = Guard{crown() + posts[i]};
+    g.guards[i].delay = 1.2f + i * .21f;
+    g.injury[i] = {};
+    g.finish[i] = {};
+    g.bodies[i] = {};
+    g.bills[i] = 0;
+  }
+}
+struct Block {
+  float x, z, w, d, h;
+  int tile;
+};
+vector<Block> summitBlocks;
+bool upperDeck(V q) { return q.y >= 5.7f && abs(q.x) <= 6 && abs(q.z) <= 6; }
 float raw(float x, float z) {
   float r = hypot(x - summit, z - summit);
   float h = dem(x, z);
@@ -144,6 +190,8 @@ float raw(float x, float z) {
     if (r < 26)
       h += (camp(i).y - h) * blend((26 - r) / 18);
   }
+  if (r < 58)
+    h += (crown().y - h) * blend((58 - r) / 32);
   return h;
 }
 // The fine mesh and collision queries share the same two triangles per cell.
@@ -162,6 +210,8 @@ struct Solid {
 vector<Solid> model[3];
 // The suspended decks and the incline occupy the same horizontal coordinates.
 float floorAt(V p) {
+  if (abs(p.z - summit) < 7 && upperDeck(p - crown()))
+    return crown().y + 6;
   if (onDeck(p) && p.y >= site(0).y - .38f)
     return site(0).y;
   float h = terrainAt(p);
@@ -200,6 +250,13 @@ float farHeight(float x, float z) {
   return row(j) + (v - j) * (row(j + 1) - row(j));
 }
 bool build() {
+  ifstream plan("assets/divide/crown.txt");
+  Block part{};
+  summitBlocks.clear();
+  while (plan >> part.x >> part.z >> part.w >> part.d >> part.h >> part.tile)
+    summitBlocks.push_back(part);
+  if (!plan.eof() || summitBlocks.empty())
+    return false;
   ifstream heights("assets/divide/floors.txt");
   for (auto &site : profile)
     for (auto &row : site)
@@ -227,6 +284,21 @@ bool build() {
 }
 bool open(const Solid &b) { return b.latch && (g.ascent.flags & b.latch); }
 bool valid(V p) {
+  if (abs(p.z - summit) < 25 && abs(p.x - summit) < 25) {
+    V q = p - crown();
+    if (abs(q.x) < 6.22f && abs(q.z) < 6.22f && q.y < 5.7f && q.y > 3.9f)
+      return false;
+    if (q.y > 5.7f && abs(q.x) < 6.25f && abs(q.z) < 6.25f &&
+        (abs(q.x) > 4.85f || q.z > 4.85f ||
+         (abs(q.x) > 3.65f && abs(q.z) < 2.7f)))
+      return false;
+    if (q.y > 5.7f && abs(q.x) < 1.1f && abs(q.z) < 1)
+      return false;
+    for (auto b : summitBlocks)
+      if (q.y < b.h && abs(q.x - b.x) < b.w * .5f + .22f &&
+          abs(q.z - b.z) < b.d * .5f + .22f)
+        return false;
+  }
   for (auto c : camps) {
     float x = p.x - c.x, z = p.z - c.z;
     if (abs(x) < 6 && abs(z) < 6 &&
@@ -278,7 +350,11 @@ V destination() {
   if (n >= 0)
     return target(n);
   int i = next();
-  return i == 3 ? beacon : point(i, 0, -22);
+  if (i != 3)
+    return point(i, 0, -22);
+  if (!cleared())
+    return switchBox(g.ascent.flags & westCut ? 1 : -1);
+  return g.p.y < crown().y + 5.7f ? ladderFoot() : crown() + Y * 6;
 }
 float slopePose = 0;
 V uphill = Z;
@@ -355,7 +431,9 @@ string objective() {
   int i = next();
   if (i < 3 && room(g.p) == i && !(g.ascent.flags & (64u << i)))
     return task(i);
-  return i == 3 ? "TRANSMIT FROM THE SUMMIT"
+  if (i == 3 && !cleared())
+    return "CUT BOTH FEEDS OR DEFEAT SECURITY";
+  return i == 3 ? "CLIMB / BROADCAST FROM THE ROOF"
                 : string(passes[i].title) + "  /  RESTORE RELAY";
 }
 int consoleNear() {
@@ -373,8 +451,14 @@ bool ladderNear(int i) {
   return i >= 0 && min((g.p - lower(i)).len(), (g.p - upper(i)).len()) < 1.15f;
 }
 bool cacheNear(int i) { return i >= 0 && (g.p - cache(i)).len() < 1.7f; }
-bool atPeak() { return hypot(g.p.x - summit, g.p.z - summit) < 3; }
+bool atPeak() { return (g.p - crown() - Y * 6).len() < 2.7f; }
 string promptText() {
+  if (finalReady() && !g.grip.mode) {
+    if (nearCut())
+      return "E / ISOLATE JAMMER";
+    if (atLadder())
+      return cleared() ? "E / CLIMB TO TRANSMITTER" : "JAMMER ACTIVE";
+  }
   if (partyNear() >= 0)
     return "E / RADIO FOR EXTRACTION";
   int n = operation();
@@ -397,8 +481,7 @@ string promptText() {
     return (g.ascent.flags & (1 << i)) ? "E   /   REST AND SAVE"
                                        : "E   /   RESTORE RELAY";
   if (atPeak())
-    return next() == 3 && operation() < 0 ? "E   /   BROADCAST"
-                                          : "RELAYS OFFLINE";
+    return finalReady() && cleared() ? "E   /   BROADCAST" : "RELAYS OFFLINE";
   if (nearbyGun() >= 0)
     return "E   /   TAKE WEAPON";
   if (room(g.p) >= 0) {

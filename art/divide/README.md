@@ -45,3 +45,11 @@ Run `blender -b -t 4 --python-exit-code 1 -P art/divide/bivouac.py` from the pro
 ## Terrain continuity
 
 Fine edge vertices interpolate between the adjacent coarse patch's shared samples, including snow displacement. A four-metre elevation cache uses the same terrain function to connect the streamed patches with the distant survey backdrop. The cache is built after loading station grades. It does not supply collision. Test the icefall and refuge on both GPU backends after changes to the streaming radius or backdrop projection.
+
+## Crown repeater
+
+Run `blender -b -t 4 --python-exit-code 1 -P art/divide/crown.py` to rebuild Crown.blend, crown.glb and crown.txt. The text file stores yard collision as centre X/Z, width, depth, height and material. Deck, hatch, rack and desk clearance are defined in game/divide.hpp.
+
+After all relays and field operations, entering the last 38 metres assigns the four existing guard slots to the summit. This replaces their previous positions, injuries and unclaimed cash for backtracking. The deployment flag prevents respawning after saving. The player can defeat security or isolate both circuits at the west and east transformers. Each isolation saves the game. Remaining guards are still hostile after a bypass. Use the ladder on the south face and interact at the upper transmitter. A final report records the rescue outcome.
+
+The campaign test checks both completion predicates by manipulating guard health and circuit flags. It also simulates climbing to the transmitter. It does not measure playtime, combat balance or frame rate.
