@@ -97,7 +97,9 @@ void arrivalDeck() {
   });
 }
 #include "range_draw.hpp"
+#include "divide_draw.hpp"
 void world() {
+ if(divide::active()&&!kits::baking){divide::draw();}else{
   if ((!g.level || g.ascent.remote) && !kits::baking) {
     id = 0;
     range3d::draw();
@@ -214,6 +216,7 @@ void world() {
   for (int i = 0; i < 4; i++)
     guard(g.guards[i], i);
   lab();
+  }
   for (auto &st : g.stains)
     if (st.size > 0) {
       V a = X * st.size, b = Z * st.size;

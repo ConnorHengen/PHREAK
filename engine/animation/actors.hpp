@@ -31,10 +31,11 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     state.facing = atan2(cam.x - e.p.x, cam.z - e.p.z);
   bool swimming = hero && immersed(e.p),
        useHands =
-           hero && (handTime > 0 || hacking || cut || heldCargo >= 0 ||
+           hero && ((divide::active()&&divide::slopePose>.05f)||handTime > 0 || hacking || cut || heldCargo >= 0 ||
                     g.grip.mode || g.ride || swimming || g.sip || g.dropTime);
   auto world = [&](V p) {
     if (hero) {
+      if(divide::active())p.z+=divide::slopePose*.26f*max(0.f,p.y-.87f);
       p.y += alpine::gait * .029f * sin(2 * bob);
       p.x += alpine::gait * .022f * sin(bob);
       p = (p - Y * .94f)
@@ -198,6 +199,13 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         else if (heldCargo < 0)
           p.y = .91f;
         V wrist = rig[side < 0 ? 9 : 17].point(pivot[side < 0 ? 9 : 17]);
+        if (divide::active() && divide::slopePose > .05f) {
+          V h = divide::hold(e.p + X.yaw(state.facing) * (side * .23f),
+                             1.27f + .24f * side * sin(e.phase));
+          reach(rig, side, wrist + (h - wrist) * divide::slopePose,
+                state.facing);
+          continue;
+        }
         reach(rig, side,
               wrist + (world(p) - wrist) * (g.grip.mode ? alpine::climb
                                             : swimming  ? alpine::swim

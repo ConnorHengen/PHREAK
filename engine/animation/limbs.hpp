@@ -56,6 +56,11 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
                                 : .08f * side * sin((g.p.x + g.p.z) * 9)));
       foot = foot + (hold - foot) * alpine::climb;
     }
+    if (hero && divide::active() && divide::slopePose > .05f) {
+      V h = divide::hold(e.p + r * (side * .14f),
+                         .28f - .19f * side * sin(e.phase));
+      foot = foot + (h - foot) * divide::slopePose;
+    }
     V delta = foot - hip;
     if (delta.len() > .829f * scale)
       foot = hip + delta.unit() * (.829f * scale);

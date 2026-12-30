@@ -17,6 +17,7 @@ void communityTick(float dt){
    announce("CASH +"+to_string(g.bills[i])+"   /   WALLET "+to_string(g.credits));
    g.bills[i]=0;
  }
+ if(divide::active())return;
  for(int i=0;i<headCount;i++){
    auto &p=people[i];
    if(g.level!=p.district)continue;

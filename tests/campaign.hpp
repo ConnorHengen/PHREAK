@@ -122,6 +122,55 @@ int campaignTest() {
   };
   record("live.png");
   {
+    auto old = g;
+    bool tp = thirdPerson, run = playing;
+    g = State{};
+    divide::start();
+    playing = thirdPerson = true;
+    auto shoot = [&](V p, float a, float l, const char *name) {
+      g.p = p;
+      g.p.y = ground(p);
+      g.angle = a;
+      g.look = l;
+      scene();
+      record(name);
+    };
+    shoot(g.p, 0, .22, "divide-start.png");
+    shoot(divide::point(1, 0, -31), 0, .18, "divide-vault.png");
+    shoot(divide::point(0, -6, -5), .68, .16, "divide-intake.png");
+    shoot(divide::point(2, -1, 4), -.48, .27, "divide-array.png");
+    shoot({2110, 0, 837}, .37, .28, "divide-moraine.png");
+    for (int i = 0; i < 3; i++) {
+      auto at = [&](float x, float z) {
+        V p = divide::point(i, x, z);
+        p.y = ground(p);
+        return p;
+      };
+      if (valid(at(0, 19.6f)) || valid(at(0, -10.8f)))
+        return 611;
+      float side = i == 1 ? 1 : -1;
+      g.p = at(0, -23);
+      for (V dest : {at(0, -15), at(5 * side, -15), at(5 * side, -5),
+                     at(-5 * side, 4), at(-5 * side, 12.8), at(-4.4, 12.8)}) {
+        V d = dest - g.p;
+        d.y = 0;
+        int steps = max(1, int(d.len() * 15));
+        for (int k = 0; k < steps; k++)
+          divide::move(d * (1.f / steps));
+        if ((g.p - dest).len() > .12f)
+          return 612 + i;
+      }
+      if (divide::consoleNear() != i)
+        return 616;
+      g.ascent.flags |= 9 << i;
+      if (!valid(at(0, 19.6f)) || !valid(at(0, -10.8f)))
+        return 617;
+    }
+    g = old;
+    thirdPerson = tp;
+    playing = run;
+  }
+  {
     using namespace range3d;
     auto before = g;
     bool run = playing, view = thirdPerson;

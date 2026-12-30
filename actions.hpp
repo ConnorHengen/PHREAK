@@ -189,8 +189,40 @@ void tick(float dt) {
   }
 }
 } // namespace ridge
+namespace divide {
+void use() {
+  int i = consoleNear();
+  if (i >= 0) {
+    bool fresh = !(g.ascent.flags & (1 << i));
+    g.ascent.flags |= (1 << i) | (8 << i);
+    g.cold = 0;
+    g.hp = min(100, g.hp + 35);
+    if (fresh) {
+      g.reserve += guns[g.weapon].capacity;
+      g.bag[0]++;
+      for (int slot = 0; slot < 5; slot++)
+        g.outfit.owned[slot] |= 1u << (1 + slot + i * 3);
+    }
+    saveGame();
+    sound(540, .23, .5);
+    announce(fresh ? "RELAY ONLINE   /   BYPASS OPEN" : "REFUGE   /   SAVED");
+  } else if (atPeak() && next() == 3) {
+    session = false;
+    menu(3);
+    cinema::pending = 2;
+  } else if (room(g.p) >= 0)
+    announce(passes[room(g.p)].message);
+}
+} // namespace divide
 void action() {
-  if(range3d::active(g.p)){range3d::interact();return;}
+  if (divide::active() && nearbyGun() < 0) {
+    divide::use();
+    return;
+  }
+  if (range3d::active(g.p)) {
+    range3d::interact();
+    return;
+  }
   if (ridge::on(g.p)) {
     ridge::interact();
     return;
@@ -483,10 +515,11 @@ void survival(float dt) {
     handTime = max(0.f, handTime - dt);
   float previousCold = g.cold;
   bool exposed = outside(g.p) || draft(g.p);
+  if(divide::active())exposed=outside(g.p);
   if (ridge::on(g.p))
     exposed = !ridge::indoors(g.p);
   g.cold =
-      clamp(g.cold + dt * (exposed ? (range3d::active(g.p)
+      clamp(g.cold + dt * (exposed ? (divide::active()?.0026f:range3d::active(g.p)
                                           ? (g.p.x > 420 ? .0038f : .004f)
                                       : ridge::on(g.p) ? .0065f
                                       : g.level == 3 && used()

@@ -1,4 +1,5 @@
 void update(float dt) {
+  if(divide::active())divide::pose(dt);
   range3d::tick(dt);
   ridge::tick(dt);if(g.hp<=0)return;
   boomReach = min(1.f, boomReach + 4.8f * dt);
@@ -63,7 +64,7 @@ void update(float dt) {
       soundAt(speaker(), 833, .45, .15, 4);
     }
   }
-  labTick(dt);
+  if(!divide::active())labTick(dt);
   if (g.level >= 4 && !(g.loot & supplyBit) && (g.p - supply()).len() < 1.35f) {
     g.loot |= supplyBit;
     g.hp = min(100, g.hp + 20);
@@ -132,7 +133,7 @@ void update(float dt) {
   if (g.cave.active)
     beastTick(dt);
   else
-    unitTick(dt);
+    if(!divide::active())unitTick(dt);
   if (g.hp <= 0)
     return;
   for (auto &p : projectiles)

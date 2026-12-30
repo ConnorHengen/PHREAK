@@ -36,6 +36,7 @@ void draw() {
     cx += (516 - (cam.z - ridge::axis()) / metres - cx) * t;
     cy += (529 + (ridge::summit() - cam.x) / metres - cy) * t;
   }
+  if(divide::active()){cx=516+(cam.x-2048)/metres;cy=529-(cam.z-2048)/metres;eye=7000+cam.y;turn=0;}
   float cp = cos(pitch), sp = sin(pitch);
   // Summit is west of the central line of travel.
   V ahead = Z.yaw(yaw + turn), right = X.yaw(yaw + turn);

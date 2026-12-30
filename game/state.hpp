@@ -125,6 +125,14 @@ struct State {
     bool back = false, hit = false, remote = false;
   } ascent;
 } g;
+namespace divide {
+bool active(){return g.ascent.flags & (1u<<20);}
+int room(V);
+float floorAt(V);
+extern float slopePose;
+extern V uphill;
+V hold(V,float);
+}
 struct Visits {
   unsigned mask = 0;
   State rooms[10];

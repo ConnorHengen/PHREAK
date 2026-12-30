@@ -113,8 +113,7 @@ void activate() {
     resetManeuver();
     powder::clear();
     g = State{};
-    g.ascent.flags=16;
-    g.p=range3d::sitePoint(0,0,-9);
+    divide::start();
     for (auto &d : drops)
       d = {};
     hacking = false;
@@ -125,7 +124,7 @@ void activate() {
     kick = cool = reloadTime = flash = hurt = 0;
     resume();
     saveGame();
-    announce("BASE CAMP   /   GET CRAMPONS INSIDE");
+    announce("TALUS INTAKE   /   RESTORE THE LINE");
   } else if (s == "OPTIONS")
     menu(1);
   else if (s == "QUIT")
@@ -356,6 +355,19 @@ void overlay() {
             cream);
       rect(303, 76, 192, 5, 0xff17112b);
       rect(303, 76, 192 * g.cave.hp / 140, 5, amber);
+    } else if (divide::active()) {
+      V v = divide::destination() - g.p;
+      v.y = 0;
+      label(22, 68,
+            to_string(int(g.p.y + divide::datum)) + " M   /   " +
+                to_string(int(v.len())) + " M TO RELAY",
+            1.44, cyan);
+      float bearing = remainder(atan2(v.x, v.z) - g.angle, 2 * pi);
+      label(390 + clamp(int(140 * bearing), -300, 300), 69,
+            abs(bearing) < .1 ? "V"
+            : bearing < 0     ? "<<"
+                              : ">>",
+            2, amber);
     } else if (range3d::active(g.p)) {
       label(22, 68,
             string(range3d::names[range3d::nearest(g.p.x)]) + "   /   " +
@@ -422,7 +434,7 @@ void overlay() {
                            "04   /   TRANSMIT FROM ROOF"};
     ice::glass(498, 12, 284, 41);
     ice::type(510, 25,
-              range3d::active(g.p) ? range3d::objective() :
+              divide::active()?divide::objective():range3d::active(g.p) ? range3d::objective() :
               ridge::on(g.p)   ? "REACH THE SUMMIT RADIO"
               : g.cave.active  ? (g.cave.cleared ? "REACH THE UPPER EXIT"
                                   : g.cave.phase > hollow::shelf(g.p.z)

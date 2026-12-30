@@ -30,6 +30,7 @@ float obstacleTop(V p) {
   return top;
 }
 float ground(V p) {
+ if(divide::active())return divide::floorAt(p);
   if(range3d::active(p))return range3d::floorY(p);
   if(ridge::on(p))return ridge::floorAt(p);
   float shelf=khumbu::terrace(p);if(shelf>-900)return shelf;
@@ -66,6 +67,7 @@ float ground(V p) {
   return 0;
 }
 bool valid(V p) {
+ if(divide::active())return divide::valid(p);
   if(range3d::active(p))return range3d::validAt(p);
   if (ridge::on(p))
     return ridge::validAt(p);
@@ -151,6 +153,7 @@ bool valid(V p) {
 }
 #include "traversal.hpp"
 string prompt() {
+ if(divide::active())return divide::promptText();
   if (g.grip.mode == 4)
     return "MOVE UP   /   ICE AXES";
   if (g.grip.mode == 1)
@@ -345,6 +348,7 @@ void followSlope(bool planted, bool wet) {
     g.p.y -= drop;
 }
 void walkAxis(V d) {
+ if(divide::active()){divide::move(d);return;}
   if (range3d::active(g.p)) {
     if (valid(g.p + d))
       g.p = g.p + d;

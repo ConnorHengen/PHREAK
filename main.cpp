@@ -563,6 +563,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Error reading game assets\n");
     return 1;
   }
+  divide::build();
   if (argc > 1 && string(argv[1]) == "--bake-kits") {
     filesystem::create_directories("assets/kits");
     kits::baking = true;

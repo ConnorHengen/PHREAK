@@ -103,6 +103,39 @@ void draw() {
   constexpr U steel = 0xff304959, dark = 0xff081620;
   using namespace ice;
   bars(page);
+  if (divide::active() && (page == 0 || page == 3)) {
+    label(70, 95, page ? "TRANSMISSIONS" : "SOUTH FACE", 1.7, cyan);
+    for (int i = 0; i < 3; i++) {
+      bool live = g.ascent.flags & (1 << i);
+      label(70, 130 + 54 * i, divide::passes[i].title, 1.56,
+            live ? cyan : cream);
+      label(70, 149 + 54 * i, live ? "ONLINE   /   BYPASS OPEN" : "OFFLINE",
+            1.25, live ? cream : amber);
+      if (page == 3 && live)
+        label(290, 130 + 54 * i, divide::passes[i].message, 1.12);
+    }
+    if (!page) {
+      for (int y = 0; y < 124; y++)
+        for (int x = 0; x < 176; x++) {
+          float h = divide::raw(816 + x * 14, 2160 - y * 14);
+          int light = clamp(int((h + 200) * .066f), 0, 144);
+          rect(360 + 2 * x, 97 + 2 * y, 2, 2,
+               int(h / 25) % 4 ? rgb(18 + light, 36 + light, 82 + light)
+                               : steel);
+        }
+      auto marker = [](V p, int r, U c) {
+        rect(360 + int((p.x - 816) / 7) - r, 97 + int((2160 - p.z) / 7) - r,
+             2 * r, 2 * r, c);
+      };
+      for (int i = 0; i < 3; i++)
+        marker(divide::point(i, 0, 0), 4,
+               g.ascent.flags & (1 << i) ? cyan : cream);
+      marker(divide::beacon, 4, cream);
+      marker(g.p, 3, amber);
+    }
+    label(70, 317, divide::objective(), 1.25, amber);
+    return;
+  }
   if (page == 0) {
     for (int n = 0; n < 10; n++) {
       int l = sector(n), y = 95 + 26 * n;
