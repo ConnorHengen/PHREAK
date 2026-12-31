@@ -36,16 +36,27 @@ paint=np.where((abs(y-165)<6)[...,None],[222,77,28],paint)
 paint=np.where(wear[...,None],[94,85,74],paint)
 paint=np.where(seam[...,None],[28,38,48],paint)
 panel=bake(h,paint+(grain*4+stains*5-20*np.exp(-d/12))[...,None],137+grain*8+wear*24,18+wear*179)
+cloth_rng=np.random.default_rng()
+# Preserve the original knit noise stream independent of rock edits.
+cloth_rng.bit_generator.state=rng.bit_generator.state
+for shape in [(6,11),(25,5),(48,19),(51,74)]:cloth_rng.standard_normal(shape)
+# Folded bands of gneiss separated by irregular, frost-filled joints.
 mass=noise(6,11)
-fault=noise(25,5)+.3*noise(48,19)
-stone=mass*6+np.abs(fault)*4+noise(51,74)*1.5+grain*.34
-vein=np.exp(-abs(fault)*6)
-rock=bake(stone,np.array([76,84,103])+(mass*12+grain*7+32*vein-17*(stone<0))[...,None],192+grain*8,grain*0)
+warp=4*noise(7,9)+1.2*noise(25,41)+.45*noise(68,85)
+phase=(y+warp+6*np.sin(x*np.pi/128))*np.pi/16
+beds=np.sin(phase)+.34*np.sin(3*phase+.7)+.14*np.sin(7*phase)
+fissure=np.abs(noise(9,14)+.13*noise(27,43)+grain*.027)
+fracture=np.exp(-6*fissure)
+lip=np.exp(-abs(np.sin(phase)) * 8)
+stone=mass*3+beds*2.6-4.3*fracture-1.4*lip+noise(60,92)*.68+grain*.2
+frost=np.clip(.45*mass+.22*beds+.23*noise(28,36)-.39,0,1)
+tone=mass*10+grain*6+beds*16-39*fracture-13*lip+86*frost
+rock=bake(stone,np.array([91,95,108])+tone[...,None],188+grain*6-frost*36,grain*0)
 for key,a,b in zip(['field','field-normal','field-orm'],panel,rock):
     Image.fromarray(np.clip(np.concatenate([a,b]),0,255).astype('uint8')).save(out/(key+'.png'))
 # Dark plum flatlock knit. Two longitudinal seams, fine diagonal weave.
 v,u=np.mgrid[:128,:128]
 edge=np.minimum(abs(u-28),abs(u-98))
-weave=1.7*np.sin((u+v)*np.pi/2)+rng.normal(0,1.4,u.shape)
+weave=1.7*np.sin((u+v)*np.pi/2)+cloth_rng.normal(0,1.4,u.shape)
 cloth=weave+6*np.cos(u*np.pi/32)-9*(edge<=2)+16*(edge==1)*(v%4<3)
 Image.fromarray(np.clip(np.array([64,55,78])+cloth[...,None],0,255).astype('uint8')).save(out/'thermal.png')

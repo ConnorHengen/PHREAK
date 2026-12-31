@@ -102,14 +102,25 @@ void stream() {
       bool inside = room((a + b + c) * (1.f / 3)) >= 0;
       if (inside)
         return;
-      int mat = abs(n.y) < .53f ? (a.z<630 ? 255 : 50) : abs(n.y) < .8f ? 253 : 48;
+      int mat = abs(n.y) < .53f  ? (a.z < 630 ? 255 : 50)
+                : abs(n.y) < .8f ? 253
+                                 : 48;
+      // The backdrop is continuous firn. The separate cliff meshes carry
+      // exposed bedrock. A single projection keeps snow across LOD boundaries.
+      bool firn = a.z < 352 && abs(a.x - 2016) < 160;
+      if (firn)
+        mat = 48;
       auto uv = [&](V p) {
+        if (firn)
+          return Point{p, (p.x + .45f * abs(p.y-village().y))*.136f,
+                          (p.z - .28f * p.y)*.136f};
         // Drop the normal's dominant axis so cliff triangles retain UV area.
         bool top = abs(n.y) >= max(abs(n.x), abs(n.z));
         float u = top || abs(n.z) > abs(n.x) ? p.x : p.z;
         float v = top ? p.z : p.y;
         float scale = mat == 48 ? .32f : .105f;
-        if(mat==255) return Point{p,u*.12f,v*.24f};
+        if(mat==255)
+          return Point{p, u * .12f, v * .24f};
         return Point{p, u * scale, v * scale};
       };
       float shade = .8f + .45f * abs(n.y) + .22f * n.x;
@@ -143,7 +154,7 @@ Building readStation(int i) {
       "assets/divide/span.glb",    "assets/divide/bivouac.glb",
       "assets/divide/crown.glb",   "assets/divide/anchorage.glb",
       "assets/divide/carrier.glb", "assets/divide/terminal.glb",
-      "assets/divide/shutter.glb"};
+      "assets/divide/shutter.glb", "assets/divide/crags.glb"};
   cgltf_options opts{};
   cgltf_data *data = nullptr;
   if (cgltf_parse_file(&opts, paths[i], &data))
@@ -200,6 +211,65 @@ Building readStation(int i) {
   }
   return out;
 }
+// The same triangles drive the visible rock surface and slope traversal.
+// Stable after startup. Four-metre bins avoid scanning whole ridges per step.
+Building crags;
+vector<const StationFace *> outcrop[28][40];
+bool loadCrags() {
+  crags = readStation(13);
+  for (auto &row : outcrop)
+    for (auto &bin : row)
+      bin.clear();
+  for (auto &mesh : crags)
+    for (auto &f : mesh.triangles) {
+      int x0 = 39, x1 = 0, z0 = 27, z1 = 0;
+      for (auto &v : f.p) {
+        int x = int(floor((v.p.x + 80) / 4)), z = int(floor((v.p.z + 60) / 4));
+        if (x < 0 || x >= 40 || z < 0 || z >= 28)
+          return false;
+        x0 = min(x0, x);
+        x1 = max(x1, x);
+        z0 = min(z0, z);
+        z1 = max(z1, z);
+      }
+      for (int j = z0; j <= z1; ++j)
+        for (int i = x0; i <= x1; ++i)
+          outcrop[j][i].push_back(&f);
+    }
+  return !crags.empty();
+}
+float cragFloor(V p, float bed) {
+  V q = p - village();
+  int i = int(floor((q.x + 80) / 4)), j = int(floor((q.z + 60) / 4));
+  if (i < 0 || i >= 40 || j < 0 || j >= 28)
+    return bed;
+  for (auto f : outcrop[j][i]) {
+    V a = f->p[0].p, b = f->p[1].p - a, c = f->p[2].p - a, d = q - a;
+    float det = b.x * c.z - b.z * c.x;
+    if (abs(det) < .000001f)
+      continue;
+    float u = (d.x * c.z - d.z * c.x) / det, v = (b.x * d.z - b.z * d.x) / det;
+    if (u >= -.00001f && v >= -.00001f && u + v <= 1.00001f)
+      bed = max(bed, village().y + a.y + u * b.y + v * c.y);
+  }
+  return bed;
+}
+void drawCrags() {
+  V base = village();
+  for (auto &mesh : crags) {
+    V center = base + mesh.center;
+    if ((center - cam).len() > 140 + mesh.radius ||
+        !fabrication::visible(center, mesh.radius))
+      continue;
+    for (auto &f : mesh.triangles) {
+      auto a = f.p[0], b = f.p[1], c = f.p[2];
+      a.p = a.p + base;
+      b.p = b.p + base;
+      c.p = c.p + base;
+      tri(a, b, c, f.tile, f.light);
+    }
+  }
+}
 struct Station {
   Building faces;
   future<Building> job;
@@ -246,6 +316,7 @@ void draw() {
   id = 0;
   stream();
   if (cam.z < 700) {
+    drawCrags();
     for (int i = 11; i < 15; i++)
       stations[i].submit(i);
     if ((cam - village()).len() < 90) {

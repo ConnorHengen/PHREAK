@@ -1,9 +1,10 @@
-"""Publish the four named collections directly from Anchorage.blend."""
+"""Publish the named collections directly from Anchorage.blend."""
 from pathlib import Path
 import bpy as b
 import sys
 out=Path(sys.argv[-1] if '--' in sys.argv else 'assets/divide')
 groups=[('Lower basin','anchorage'),('Rescue shutter','shutter'),('Carrier','carrier'),('Upper drive','terminal')]
+if "Valley walls" in b.data.collections: groups.append(("Valley walls","crags"))
 if 'intake' in b.data.collections: groups=[('intake','intake')]
 for group,filename in groups:
     c=b.data.collections[group]

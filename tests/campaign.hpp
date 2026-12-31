@@ -138,6 +138,13 @@ int campaignTest() {
     shoot(g.p, 0, .22, "divide-start.png");
     if(!divide::introduction()||!valid(g.p))return 650;
     V baseCamp = divide::village();
+    for(float side:{-1.f,1.f}) {
+      float peak=0;
+      for(int x=33;x<=56;++x)
+        peak=max(peak,divide::terrainAt(baseCamp+X*(side*x))-baseCamp.y);
+      if(peak<10)return 671;
+    }
+    shoot(baseCamp+V{-3,0,-16},-1.01f,.28f,"west-ridge.png");
     g.p = baseCamp + V{12, 0, 17};
     g.vy = 0;
     for (int j = 0; j < 150; ++j)

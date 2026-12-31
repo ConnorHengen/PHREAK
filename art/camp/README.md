@@ -37,3 +37,11 @@ In Anchorage.blend the east wing occupies station X 10–29 and Z 14–34. Blend
 Keep assets/divide/lodge.txt synchronized with wall, rail and furniture edits. Each row is a solid lower XYZ and upper XYZ in station metres. The deck and ramp walking surfaces are in divide::floorAt. The four use points are in game/anchorage.hpp. Moving a fixture requires updating bake.py and rebaking both station light volumes. The east volume samples three points per metre from local (9, .045, 8). It stores direct fixture visibility and approximate sky fill.
 
 The exchange test walks up the ramp, checks the four use points and records the lodge views. For manual review, follow the path east of the mast after leaving the winch, enter the rental hall and collect the boots, then take the outside ramp to the stove and radio. Return through the plant room toward the cable dock.
+
+## Base Camp geology
+
+Edit the seven separate rock formations in the Valley walls collection of Anchorage.blend. The station exporter writes this collection to crags.glb. Coordinates are relative to the village survey anchor. Keep vertices inside local X (-80, 80) and station Z (-60, 50). Leave the lower edge buried in the snow apron. The rock UVs follow the tilted bedding planes. Rebuild the paired field strips with `python3 art/camp/materials.py` from the project root.
+
+The renderer culls each formation by its own bounds. Collision uses the same triangles in four-metre spatial bins and takes the highest surface above the DEM. This supports stepped cliffs and overlapping talus but cannot represent walkable tunnels below the rocks. Use the interior collision system for those. The small crags mesh stays resident for terrain queries.
+
+Review west-ridge.png from the approach and terrace.png from behind the roof relay. Check the transition from rock to the distant snowfield, then walk the ramp and confirm the roof bracing clears the player.

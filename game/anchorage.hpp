@@ -85,23 +85,18 @@ bool advanceCar(float dt) {
   return true;
 }
 float anchorageHeight(float x, float z, float h) {
-  if (z < 220 || z > 552 || abs(x - 2016) > 95)
+  if (z < 220 || z > 552 || abs(x - 2016) > 152)
     return h;
   float dx = abs(x - 2016);
   if (z <= 344) {
-    float base = h + (village().y - h) * blend((72 - max(dx, abs(z - 300) - 16)) / 38);
-    // Buttresses flank the camp. Fade before the cable crossing and DEM seam.
-    float u=x-2016, v=z-300;
-    auto spur = [&](float cx,float cz,float skew,float radius,float length,float rise){
-      float across = abs(u-cx-skew*(v-cz))/radius;
-      float along = abs(v-cz)/length;
-      float edge = max(across,along*.74f+across*.45f);
-      return rise*blend(1-edge)*(.84f+.16f*sin(.74f*u+.19f*v));
-    };
-    return base + (spur(-43, -7, .18f, 17, 34, 24) +
-                   spur(46, 3, -.21f, 18, 27, 32) * blend((u - 30) / 8) +
-                   spur(-29, 28, -.32f, 16, 12, 12)) *
-                      blend((344 - z) / 10);
+    // Bed the ridgelines in the apron without changing the cable cross-section.
+    float apron = blend((344 - z) / 25) * blend((z - 220) / 32);
+    float inner = 34 + apron * 15;
+    float shoulder = 38 + apron * 64;
+    float base = h + (village().y - h) *
+                         blend((inner + shoulder - dx) / shoulder) *
+                         blend((z - 220) / 30);
+    return base;
   }
   float t = clamp((z - 344) / 184, 0.f, 1.f);
   // Two interlocking rock spurs and the incised ice channel below the haul rope.

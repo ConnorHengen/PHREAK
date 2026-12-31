@@ -250,11 +250,14 @@ float raw(float x, float z) {
   return anchorageHeight(x, z, h);
 }
 // The fine mesh and collision queries share the same two triangles per cell.
+bool loadCrags();
+float cragFloor(V p, float bed);
 float terrainAt(V p) {
   float x = floor(p.x), z = floor(p.z), a = p.x - x, b = p.z - z;
   float h = raw(x, z), k = raw(x + 1, z + 1);
-  return a > b ? h * (1 - a) + raw(x + 1, z) * (a - b) + k * b
+  float bed = a > b ? h * (1 - a) + raw(x + 1, z) * (a - b) + k * b
                : h * (1 - b) + raw(x, z + 1) * (b - a) + k * a;
+  return p.z < 350 && p.z > 240 && abs(p.x-2016)<80 ? cragFloor(p,bed) : bed;
 }
 struct Solid {
   V a, b;
@@ -319,6 +322,7 @@ struct LodgeHull {
 vector<LodgeHull> lodgeHulls;
 vector<Block> villageHulls;
 bool build() {
+  if (!loadCrags()) return false;
   ifstream lodge("assets/divide/lodge.txt");
   lodgeHulls.clear();
   LodgeHull box{};
