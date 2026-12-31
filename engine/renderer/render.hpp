@@ -1,4 +1,6 @@
+bool flashPending = false;
 void renderScene() {
+  flashPending = false;
   for (int y = 0; y < H; y++)
     fill_n(pixels + y * W, W, rgb(90 + y * .45, 125 + y * .32, 145 + y * .21));
   fill_n(depth, N, 0);
@@ -108,7 +110,8 @@ void renderScene() {
   if (chasing) {
     Guard hero{g.p};
     hero.phase = abs(g.vy) > .1f ? 1.17f : (alpine::gait ? bob : stridePose);
-    guard(hero, 0, 3, g.angle, false, true);
+    guard(hero, 0, 3, divide::active() ? divide::bodyYaw() : g.angle, false,
+          true);
     id = 0;
     return;
   }
@@ -188,13 +191,7 @@ void renderScene() {
   }
   if (g.weapon)
     p.z += .29f;
-  if (flash > 0)
-    for (int i = 0; i < 8; i++) {
-      V d = X.roll(i * pi / 4);
-      tri({p + Z * .315f, .5, .5}, {p + Z * .32f + d * .041f, .1, 0},
-          {p + Z * .45f + d * (i % 2 ? .071f : .145f) + Y * .045f, .8, .8}, 12,
-          3);
-    }
+  muzzleBurst(p + Z * .315f, Z, Y, g.weapon);
   viewmodel = false;
 }
 // Dither the 3D scene to RGB555 before compositing text and indicators.

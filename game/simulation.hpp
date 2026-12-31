@@ -10,6 +10,24 @@ void update(float dt) {
       if(g.localTeam==3)announce("GUIDE / THE DISH IS GUARDED. USE THE POWER BANKS.");
     }
     divide::pose(dt);
+    {
+      using namespace divide;
+      doorTurn += clamp(float(openLocker()) - doorTurn, -4 * dt, 4 * dt);
+      if (taking >= 0 && (takeLeft -= dt) <= 0) {
+        if (taking == 0)
+          g.outfit.owned[3] |= 1u << 2;
+        if (taking == 1) {
+          g.outfit.owned[0] |= 1;
+        }
+        if (taking == 2)
+          g.opened |= picks;
+        announce(taking == 0   ? services[0].response
+                 : taking == 1 ? "SPORT SHADES / GEAR"
+                               : "ICE AXES / BLUE ICE ACCESS");
+        taking = -1;
+        saveGame();
+      }
+    }
   }
   range3d::tick(dt);
   ridge::tick(dt);if(g.hp<=0)return;
@@ -199,9 +217,12 @@ void update(float dt) {
   auto move = pad.move(), look = pad.look();
   bool aim = pad.axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > .3f ||
              down(SDL_SCANCODE_LCTRL);
+  if (divide::active() && (divide::slopePose > .05f || g.grip.mode))
+    aim = false;
   zoom += clamp(float(aim) - zoom, -dt * 7, dt * 7);
   float turn = dt * (1 - zoom * .55f) * (.85f + pad.sensitivity * .46f);
   if (!targeting.track(!g.grip.mode &&
+                           (!divide::active() || divide::slopePose < .05f) &&
                            pad.axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > .3f,
                        look, dt)) {
     g.angle += look.x * turn;
@@ -243,7 +264,10 @@ void update(float dt) {
         sound(74, .24, .24);
       }
     }
-    V motion = dir.yaw(g.angle) * (dt * (crouch   ? 2
+    float moveYaw = divide::active() && divide::slopePose > .25f
+                        ? divide::bodyYaw()
+                        : g.angle;
+    V motion = dir.yaw(moveYaw) * (dt * (crouch   ? 2
                                          : sprint ? (aim ? 5.7f : 7.65f)
                                          : aim    ? 2.7f
                                                   : 4));
@@ -288,6 +312,12 @@ void update(float dt) {
     }
     V stepStart = g.p;
     bool planted = abs(g.vy) < .001f && abs(ground(g.p) - g.p.y) < .011f;
+    if (divide::active() && ladderCooldown > 0) {
+      ladderCooldown = max(0.f, ladderCooldown - dt);
+      motion = motion * .25f + ladderImpulse * dt;
+    }
+    if (divide::active() && abs(g.vy) > .02f)
+      jumpGrab(dir.yaw(moveYaw));
     motion.z += beltSpeed(g.p) * dt;
     bool wet = immersed(g.p);
     if (wet) {
@@ -576,5 +606,6 @@ void update(float dt) {
   kick = max(0.f, kick - dt * 7);
   hurt = max(0.f, hurt - dt * 2);
   cool -= dt;
-  flash -= dt;
+  if (!flashPending)
+    flash -= dt;
 }

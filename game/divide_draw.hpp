@@ -141,6 +141,8 @@ struct StationFace {
   float light;
 };
 struct StationMesh {
+  int fixture = -1;
+  bool hatch = false;
   vector<StationFace> triangles;
   V center{};
   float radius = 0;
@@ -170,6 +172,16 @@ Building readStation(int i) {
     float m[16];
     cgltf_node_transform_world(&node, m);
     StationMesh mesh;
+    if (i == 9 && node.name) {
+      string key = node.name;
+      if (key == "Mess television")
+        mesh.fixture = 0;
+      if (key == "Rental locker" || key == "Rental door")
+        mesh.fixture = 1;
+      mesh.hatch = key == "Rental door";
+      if (key == "Nutrition dispenser")
+        mesh.fixture = 2;
+    }
     V lo{1e6f, 1e6f, 1e6f}, hi = lo * (-1.f);
     for (size_t j = 0; j < node.mesh->primitives_count; j++) {
       auto &pr = node.mesh->primitives[j];
@@ -215,7 +227,53 @@ Building readStation(int i) {
 // Stable after startup. Four-metre bins avoid scanning whole ridges per step.
 Building crags;
 vector<const StationFace *> outcrop[28][40];
+// Index broad horizontal faces once, independently of render residency.
+// Door leaves, steep trim and overhead faces above the boots are excluded.
+struct Landing {
+  V a, b, c;
+};
+map<pair<int, int>, vector<Landing>> landings;
+void indexLandings(int asset, V base) {
+  for (auto &m : readStation(asset)) {
+    if (m.hatch)
+      continue;
+    for (auto &f : m.triangles) {
+      V a = base + f.p[0].p, b = base + f.p[1].p, c = base + f.p[2].p;
+      V n = (b - a).cross(c - a);
+      if (abs(n.y) < .18f || abs(n.y) < .94f * n.len())
+        continue;
+      if (asset == 9 && min({a.y, b.y, c.y}) < base.y + .15f)
+        continue;
+      for (int x = int(floor(min({a.x, b.x, c.x}))); x <= max({a.x, b.x, c.x});
+           ++x)
+        for (int z = int(floor(min({a.z, b.z, c.z})));
+             z <= max({a.z, b.z, c.z}); ++z)
+          landings[{x, z}].push_back({a, b - a, c - a});
+    }
+  }
+}
+float landingMesh(V p, float floorY) {
+  auto it = landings.find({int(floor(p.x)), int(floor(p.z))});
+  if (it == landings.end())
+    return floorY;
+  for (auto &f : it->second) {
+    V d = p - f.a;
+    float det = f.b.x * f.c.z - f.b.z * f.c.x;
+    float u = (d.x * f.c.z - d.z * f.c.x) / det,
+          v = (f.b.x * d.z - f.b.z * d.x) / det;
+    if (u < 0 || v < 0 || u + v > 1)
+      continue;
+    float y = f.a.y + u * f.b.y + v * f.c.y;
+    if (y <= p.y + .11f && y > floorY + .055f)
+      floorY = y;
+  }
+  return floorY;
+}
 bool loadCrags() {
+  landings.clear();
+  indexLandings(9, village());
+  for (int i = 0; i < 3; i++)
+    indexLandings(i, point(i, 0, 0));
   crags = readStation(13);
   for (auto &row : outcrop)
     for (auto &bin : row)
@@ -238,7 +296,7 @@ bool loadCrags() {
     }
   return !crags.empty();
 }
-float cragFloor(V p, float bed) {
+float cragFloor(V p, float bed, bool *ice) {
   V q = p - village();
   int i = int(floor((q.x + 80) / 4)), j = int(floor((q.z + 60) / 4));
   if (i < 0 || i >= 40 || j < 0 || j >= 28)
@@ -249,8 +307,14 @@ float cragFloor(V p, float bed) {
     if (abs(det) < .000001f)
       continue;
     float u = (d.x * c.z - d.z * c.x) / det, v = (b.x * d.z - b.z * d.x) / det;
-    if (u >= -.00001f && v >= -.00001f && u + v <= 1.00001f)
-      bed = max(bed, village().y + a.y + u * b.y + v * c.y);
+    if (u >= -.00001f && v >= -.00001f && u + v <= 1.00001f) {
+      float h = village().y + a.y + u * b.y + v * c.y;
+      if (h > bed) {
+        bed = h;
+        if (ice)
+          *ice = f->tile == 49;
+      }
+    }
   }
   return bed;
 }
@@ -301,17 +365,69 @@ struct Station {
     for (auto &mesh : faces) {
       if (!fabrication::visible(base + mesh.center, mesh.radius))
         continue;
+      int unit = mesh.fixture;
+      bool broken = unit >= 0 && brokenUnit(unit);
+      if (mesh.hatch && broken)
+        continue;
+      if (unit >= 0)
+        id = 860 + unit;
       for (auto &f : mesh.triangles) {
         auto p = [&](int n) {
           auto v = f.p[n];
+          if (mesh.hatch) {
+            V hinge{15.63f, 0, 23.99f};
+            v.p = hinge + (v.p - hinge).yaw(doorTurn * 1.54f);
+          }
           v.p = v.p + base;
           return v;
         };
-        tri(p(0), p(1), p(2), f.tile, f.light);
+        int t = f.tile;
+        if (t == 229 && (g.opened & muted))
+          t = 120;
+        if (broken && (f.tile == 229 || f.tile == 168 || f.tile == 16))
+          t = 19;
+        tri(p(0), p(1), p(2), t, broken ? .68f : f.light);
       }
+      id = 0;
     }
   }
 } stations[15];
+V itemPath(int i) {
+  V start = village() + items[i];
+  if (taking != i)
+    return start;
+  float t = clamp(1 - takeLeft / .7f, 0.f, 1.f);
+  V hand = g.p + Y * 1.16f + Z.yaw(g.angle) * .43f + X.yaw(g.angle) * .26f;
+  V hip = g.p + Y * .89f + X.yaw(g.angle) * .22f;
+  float reach = clamp((t - .18f) / .39f, 0.f, 1.f);
+  float stash = clamp((t - .57f) / .43f, 0.f, 1.f);
+  return start + (hand - start) * reach + Y * (.14f * sin(reach * pi)) +
+         (hip - hand) * stash;
+}
+void rentalItems() {
+  for (int i = 0; i < 3; i++) {
+    if (itemOwned(i) || (i && !openLocker()))
+      continue;
+    V at = itemPath(i);
+    float t = taking == i ? clamp(1 - takeLeft / .7f, 0.f, 1.f) : 0.f;
+    float scale = 1 - clamp((t - .78f) / .22f, 0.f, 1.f);
+    if (i == 2) {
+      for (float d : {-.17f, .17f}) {
+        V a = at + X * d * scale;
+        pipe(a, a + Y * .48f * scale, .026f * scale, 123);
+        pipe(a + Y * .46f * scale - X * .065f * scale,
+             a + Y * .48f * scale + X * .14f * scale, .033f * scale, 120);
+      }
+    } else {
+      Basis bind[22];
+      V r = X.yaw(i ? pi : -pi * .5f) * scale,
+        f = Z.yaw(i ? pi : -pi * .5f) * scale;
+      for (auto &b : bind)
+        b = {at - Y * ((i ? 1.62f : 0.f) * scale), r, Y * scale, f};
+      alpine::piece(i ? 1 : 39, bind);
+    }
+  }
+}
 void draw() {
   id = 0;
   stream();
@@ -320,6 +436,7 @@ void draw() {
     for (int i = 11; i < 15; i++)
       stations[i].submit(i);
     if ((cam - village()).len() < 90) {
+      rentalItems();
       Guard operatorNPC;
       operatorNPC.p = village() + opening[2].offset;
       guard(operatorNPC, 0, 2, 2.9f);

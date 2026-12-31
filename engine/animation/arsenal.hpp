@@ -1,4 +1,19 @@
 // Same local grip frame in both cameras, racks, floor drops and thumbnails.
+void muzzleBurst(V tip, V axis, V up, int gun) {
+  if (flash <= 0)
+    return;
+  V right = up.cross(axis);
+  float size = (gun == 2 ? .195f : .135f) * clamp(flash / .065f, .4f, 1.f);
+  for (int j = 0; j < 10; ++j) {
+    float a = j * .2f * pi + clockTime * 31;
+    V d = right * cos(a) + up * sin(a), tangent = up * cos(a) - right * sin(a);
+    V core = tip + axis * .035f;
+    tri({core - tangent * size * .26f, 0, 0},
+        {core + tangent * size * .26f, 1, 0},
+        {core + (axis * .81f + d * (j % 2 ? .52f : 1.f)) * size, .5f, 1},
+        gun == 6 ? 224 : 223, 3);
+  }
+}
 void fieldGun(int model, V origin, V forward, V up, float cycle = 0,
               float reload = 0, bool held = false) {
   float recovery = held ? clamp(cool / guns[model].cycle, 0.f, 1.f) : 0.f;
@@ -82,12 +97,12 @@ void fieldGun(int model, V origin, V forward, V up, float cycle = 0,
       block(.02, .14, .09, .019, .05, 6);
     }
   }
-  if (cycle > .1f && held && flash > 0) {
+  if (held && flash > 0) {
     float len = model == 3   ? .42f
                 : model == 5 ? .91f
                 : model == 6 ? .68f
                              : .63f;
-    pipe(pt(len), pt(len + .20f * cycle), .028f, model == 6 ? 224 : 63, 3);
+    muzzleBurst(pt(len), forward, up, model);
   }
 }
 void bakeGuns() {

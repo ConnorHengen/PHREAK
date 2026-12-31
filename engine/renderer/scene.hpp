@@ -57,6 +57,7 @@ void materials() {
     enabled[i] = false;
   pack(230, 4, utility, 256, 2, 128, 1);
   pack(234, 16, fabric, 512, 4, 128, 3);
+  enabled[223] = false;
 }
 void row(V axis, const Basis &b) {
   frame.constants.rows[rows++] = {axis.dot(b.x), axis.dot(b.y), axis.dot(b.z),

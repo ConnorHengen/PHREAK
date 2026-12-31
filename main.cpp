@@ -579,6 +579,10 @@ void restore() {
       g.brood.members[0].p = tankAt(0) + Y * 1.68f;
     for (auto &d : drops)
       d = {};
+    divide::taking = -1;
+    divide::takeLeft = 0;
+    divide::doorTurn = divide::openLocker() ? 1 : 0;
+    handTime = 0;
     drawTime = jumpBuffer = 0;
     reloadTime = kick = hurt = cool = flash = 0;
     resume();

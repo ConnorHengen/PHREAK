@@ -251,7 +251,7 @@ float raw(float x, float z) {
 }
 // The fine mesh and collision queries share the same two triangles per cell.
 bool loadCrags();
-float cragFloor(V p, float bed);
+float cragFloor(V p, float bed, bool *ice = nullptr);
 float terrainAt(V p) {
   float x = floor(p.x), z = floor(p.z), a = p.x - x, b = p.z - z;
   float h = raw(x, z), k = raw(x + 1, z + 1);
@@ -267,13 +267,15 @@ struct Solid {
 };
 vector<Solid> model[3];
 // The suspended decks and the incline occupy the same horizontal coordinates.
+float campSurface(V p, float h);
+float landingMesh(V p, float floor);
 float floorAt(V p) {
   if (p.z >= 314 && p.z <= 334) {
     V q = p - village();
     if (q.x >= 10 && q.x < 14 && q.z >= 18)
       return village().y + min(4.f, (q.z - 18) / 3);
     if (inLodge(q) && q.y >= 3.68f)
-      return village().y + 4;
+      return landingMesh(p, campSurface(p, village().y + 4));
   }
   if (p.z < 320 && rescueDeck(p))
     return village().y + 4;
@@ -281,16 +283,18 @@ float floorAt(V p) {
     return crown().y + 6;
   if (onDeck(p) && p.y >= site(0).y - .38f)
     return site(0).y;
-  float h = terrainAt(p);
+  float h = max(terrainAt(p), coverTop(p));
+  if (p.z < 354)
+    h = campSurface(p, h);
   for (int i = 0; i < 3; i++) {
     if (abs(p.x - passes[i].x) > 12 || abs(p.z - passes[i].z) > 20)
       continue;
     for (auto &b : model[i])
-      if (b.tile == 5 && p.y >= b.b.y - .32f && p.x >= b.a.x && p.x <= b.b.x &&
-          p.z >= b.a.z && p.z <= b.b.z)
+      if ((!b.latch || !(g.ascent.flags & b.latch)) && p.y >= b.b.y - .32f &&
+          p.x >= b.a.x && p.x <= b.b.x && p.z >= b.a.z && p.z <= b.b.z)
         h = max(h, b.b.y);
   }
-  return h;
+  return landingMesh(p, h);
 }
 V gradient(V p) {
   return {(terrainAt(p + X * .12f) - terrainAt(p - X * .12f)) / .24f, 0,
@@ -389,28 +393,55 @@ bool build() {
          !model[2].empty();
 }
 bool open(const Solid &b) { return b.latch && (g.ascent.flags & b.latch); }
+// Test the actual camera volume instead of treating its centre as a
+// standing character with another 1.7 metres of clearance above its head.
+bool campClear(V p, float height, float radius) {
+  V q = p - village();
+  if (!(g.ascent.flags & winch) && q.y + height > 4 && q.y < 6.6f &&
+      abs(q.x - 13.2f) < .15f + radius && q.z > -3 - radius && q.z < 9 + radius)
+    return false;
+  if (q.y + height > 3.72f && q.y < 3.72f &&
+      (inLodge(q) || (q.x >= 10 && q.x <= 21 && q.z >= -3 && q.z <= 9)))
+    return false;
+  for (auto &b : lodgeHulls)
+    if (q.y + height > b.lo.y && q.y < b.hi.y - .001f &&
+        q.x > b.lo.x - radius && q.x < b.hi.x + radius &&
+        q.z > b.lo.z - radius && q.z < b.hi.z + radius)
+      return false;
+  for (auto &b : villageHulls)
+    if (q.y < b.h - .001f && abs(q.x - b.x) < b.w * .5f + radius &&
+        abs(q.z - b.z) < b.d * .5f + radius)
+      return false;
+  return true;
+}
+float campSurface(V p, float h) {
+  V q = p - village();
+  for (auto &b : lodgeHulls)
+    if (q.y >= b.hi.y - .22f && q.x > b.lo.x - .21f && q.x < b.hi.x + .21f &&
+        q.z > b.lo.z - .21f && q.z < b.hi.z + .21f)
+      h = max(h, village().y + b.hi.y);
+  for (auto &b : villageHulls)
+    if (q.y >= b.h - .22f && abs(q.x - b.x) < b.w * .5f + .21f &&
+        abs(q.z - b.z) < b.d * .5f + .21f)
+      h = max(h, village().y + b.h);
+  return h;
+}
+bool cameraClear(V p) {
+  if (p.y < terrainAt(p) + .14f || p.y < coverTop(p) + .12f)
+    return false;
+  if (p.z < 354)
+    return campClear(p - Y * .12f, .24f, .12f);
+  for (auto &section : model)
+    for (auto &b : section)
+      if (!open(b) && p.x > b.a.x - .12f && p.x < b.b.x + .12f &&
+          p.z > b.a.z - .12f && p.z < b.b.z + .12f && p.y > b.a.y - .12f &&
+          p.y < b.b.y + .12f)
+        return false;
+  return abs(p.z - summit) > 25 || valid(p);
+}
 bool valid(V p) {
-  if (p.z < 354) {
-    V q = p - village();
-    if (!(g.ascent.flags & winch) && q.y > 3.7f && q.y < 6.6f &&
-        abs(q.x - 13.2f) < .37f && q.z > -3.22f && q.z < 9.22f)
-      return false;
-    if (q.y > 2 && q.y < 3.72f && q.x >= 10 && q.x <= 21 && q.z >= -3 &&
-        q.z <= 9)
-      return false;
-    if (q.x > 9 && q.x < 30 && q.z > 13 && q.z < 35) {
-      if (inLodge(q) && q.y > 2.04f && q.y < 3.68f)
-        return false;
-      for (const auto &b : lodgeHulls)
-        if (q.y + 1.70f > b.lo.y && q.y < b.hi.y && q.x > b.lo.x - .22f &&
-            q.x < b.hi.x + .22f && q.z > b.lo.z - .22f && q.z < b.hi.z + .22f)
-          return false;
-    }
-    for (auto b : villageHulls)
-      if (q.y < b.h && abs(q.x - b.x) < b.w * .5f + .22f &&
-          abs(q.z - b.z) < b.d * .5f + .22f)
-        return false;
-  }
+  if (p.z < 354 && !campClear(p, 1.7f, .22f))
+    return false;
   if (p.y < coverTop(p) - .02f)
     return false;
   if (abs(p.z - summit) < 25 && abs(p.x - summit) < 25) {
@@ -502,11 +533,20 @@ void move(V d) {
   }
   V q = g.p + d;
   float y = floorAt(q), diff = y - floor;
+  if (feet && diff > 0 && grade > .95f && q.z < 350 && !(g.opened & picks)) {
+    bool ice = false;
+    cragFloor(q, -1e6f, &ice);
+    if (ice && y > terrainAt(g.p))
+      return;
+  }
+  // A box top is a landing, never a slope that can be walked up.
+  if (feet && diff > .24f && y > terrainAt(q) + .05f)
+    return;
   if (feet && floor > terrainAt(g.p) + .4f && diff < -.35f)
     feet = false;
-  if (feet && abs(diff) > d.len() * 11.431f + .001f)
+  if (feet && abs(diff) > .24f && abs(diff) > d.len() * 11.431f + .001f)
     return;
-  if (feet)
+  if (feet || (g.vy <= 0 && y > q.y && y - q.y <= .16f))
     q.y = y;
   if (divide::valid(q))
     g.p = q;
@@ -517,9 +557,25 @@ void pose(float dt) {
   float k = grade >= .999f && grade < 11.432f && abs(g.vy) < .02f
                 ? clamp(.42f + atan(grade) * .38f, 0.f, 1.f)
                 : 0;
-  if (k > 0)
-    uphill = grad.unit();
+  if (g.grip.mode || g.p.y > terrainAt(g.p) + .24f)
+    k = 0;
+  if (k > 0) {
+    V n = grad.unit();
+    if (slopePose < .05f)
+      uphill = n;
+    else
+      uphill = uphill.yaw(
+          clamp(atan2(n.x * uphill.z - n.z * uphill.x, n.dot(uphill)), -dt * 6,
+                dt * 6));
+  }
   slopePose += (k - slopePose) * min(1.f, dt * 10);
+}
+float bodyYaw() {
+  if (g.grip.mode)
+    return atan2(g.grip.normal.x, g.grip.normal.z);
+  if (slopePose > .05f)
+    return atan2(uphill.x, uphill.z);
+  return g.angle;
 }
 V hold(V foot, float height) {
   V a = foot, b = foot + uphill * 1.15f;
@@ -539,7 +595,11 @@ void start() {
   g.ascent.flags = (1u << 20) | anchorage;
   g.p = village() - Z * 23;
   g.p.y = floorAt(g.p);
+  g.outfit.owned[0] =
+      1u << 2; // Nordic knit. Sport shades are in the rental locker.
   slopePose = 0;
+  taking = -1;
+  takeLeft = doorTurn = 0;
   for (int k = 0; k < 4; k++) {
     V p = k == 3 ? point(2, -5, 25) : point(k, k == 1 ? 6 : -6, -6);
     if(k==0)p=point(0,-7,-17);
@@ -603,12 +663,24 @@ string promptText() {
     return "";
   if (!g.grip.mode && rescueLadder())
     return "E / CLIMB GANTRY";
+  if (g.grip.mode == 1)
+    return "JUMP / PUSH OFF     USE / DROP";
+  if (taking >= 0)
+    return "";
+  if (int i = fixtureNear(); i >= 0)
+    return fixtureHint(i);
   if (int i = serviceNear(); i >= 0)
     return services[i].prompt;
   if (openingUse())
     return string("E / ") + errand()->label;
   if ((g.ascent.flags & motor) && nearDock())
     return "E / RIDE CARRIER";
+  if (g.p.z < 350 && !(g.opened & picks)) {
+    bool ice = false;
+    cragFloor(g.p + Z.yaw(g.angle) * .65f, -1e6f, &ice);
+    if (ice)
+      return "BLUE ICE / AXES IN RENTAL LOCKER";
+  }
   if (finalReady() && !g.grip.mode) {
     if (nearCut())
       return "E / ISOLATE JAMMER";

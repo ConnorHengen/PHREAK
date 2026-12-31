@@ -55,7 +55,8 @@ void followPlayer() {
   float clear = 0;
   for (int i = 1; i <= 40; i++) {
     V q = eye + boom * (i / 40.f);
-    if (!g.ride && (!valid(q) || q.y < ground(q) + .19f))
+    if (!g.ride && (divide::active() ? !divide::cameraClear(q)
+                                     : (!valid(q) || q.y < ground(q) + .19f)))
       break;
     clear = i / 40.f;
   }
@@ -63,7 +64,9 @@ void followPlayer() {
   cam = eye + boom * boomReach;
   // Keep the avatar in frame at a wall by raising the shoulder pivot.
   float clearance = (cam - eye).len();
-  cam = cam + Y * (.81f * clamp(1.f - clearance / 1.18f, 0.f, 1.f));
+  V lift = Y * (.81f * clamp(1.f - clearance / 1.18f, 0.f, 1.f));
+  if (!divide::active() || divide::cameraClear(cam + lift))
+    cam = cam + lift;
   V focusPoint =
       targeting.selected >= 0 ? targeting.point() : eye + axis * 10.f;
   V aim = (focusPoint - cam).unit();

@@ -38,7 +38,9 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     state.facing = atan2(cam.x - e.p.x, cam.z - e.p.z);
   bool swimming = hero && immersed(e.p),
        useHands =
-           hero && ((divide::active()&&divide::slopePose>.05f)||handTime > 0 || hacking || cut || heldCargo >= 0 ||
+           hero && ((divide::active() &&
+                     (divide::slopePose > .05f || divide::taking >= 0)) ||
+                    handTime > 0 || hacking || cut || heldCargo >= 0 ||
                     g.grip.mode || g.ride || swimming || g.sip || g.dropTime);
   auto world = [&](V p) {
     if (hero) {
@@ -209,6 +211,10 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         else if (heldCargo < 0)
           p.y = .91f;
         V wrist = rig[side < 0 ? 9 : 17].point(pivot[side < 0 ? 9 : 17]);
+        if (divide::active() && divide::taking >= 0 && side > 0) {
+          reach(rig, side, divide::itemPath(divide::taking), state.facing);
+          continue;
+        }
         if (divide::active() && divide::slopePose > .05f) {
           V h = divide::hold(e.p + X.yaw(state.facing) * (side * .23f),
                              1.27f + .24f * side * sin(e.phase));
@@ -242,11 +248,13 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     id = 710;
     alpine::avatar(rig, g.outfit.worn, true);
     V hand = rig[17].point(pivot[17]), axis = Z.pitch(g.look).yaw(g.angle);
-    if (g.grip.mode == 4)
+    if (g.grip.mode == 4 || (divide::active() && divide::slopePose > .25f &&
+                             (g.opened & divide::picks)))
       for (int k : {9, 17}) {
         V a = rig[k].point(pivot[k]), b = a + Y * .36f;
         pipe(a - Y * .085f, b, .023, 39);
-        pipe(b - g.grip.normal * .07f, b + g.grip.normal * .19f, .032, 6);
+        V wall = g.grip.mode == 4 ? g.grip.normal : divide::uphill;
+        pipe(b - wall * .07f, b + wall * .19f, .032, 6);
       }
     if (g.sip)
       packageModel(hand - Y * .038f, g.snack, g.sip < 1.7f ? -.8f : 0,
@@ -276,8 +284,10 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
                           : g.weapon == 1 ? .48f
                                           : .68f),
            g.weapon == 2 ? .061 : .036, 9);
-      if (flash > 0)
-        pipe(hand + axis * .31, hand + axis * .83, .068, 63, 3);
+      muzzleBurst(hand + axis * (g.weapon == 0   ? .31f
+                                 : g.weapon == 1 ? .48f
+                                                 : .68f),
+                  axis, up, g.weapon);
     }
 
     id = 0;

@@ -193,10 +193,38 @@ namespace divide {
 void use() {
   if(riding())return;
   if(!g.grip.mode&&rescueLadder()){mountLadder({rescueFoot(),rescueTop()});return;}
+  if (taking >= 0 || g.dropTime)
+    return;
+  if (int i = fixtureNear(); i >= 0) {
+    if (i == 1) {
+      if (int item = lockerItem(); item >= 0) {
+        taking = item;
+        takeLeft = handTime = .7f;
+      } else if (!brokenUnit(i))
+        g.opened ^= door;
+      sound(193, .19, .31);
+    } else if (brokenUnit(i))
+      announce("OUT OF SERVICE");
+    else if (i == 0) {
+      g.opened ^= muted;
+      sound(520, .09, .25);
+    } else if (!g.credits || g.sales[3] >= 30)
+      announce(g.credits ? "SOLD OUT" : "ONE DOLLAR REQUIRED");
+    else {
+      --g.credits;
+      ++g.sales[3];
+      g.snack = 2;
+      g.dropTime = 1;
+      g.chute = village() + unitsAt[2] - Z * .52f;
+      sound(175, .21, .54);
+    }
+    return;
+  }
   if (int i = serviceNear(); i >= 0) {
     if (i == 0) {
-      g.outfit.owned[3] |= 1u << 2;
-      saveGame();
+      taking = 0;
+      takeLeft = handTime = .7f;
+      return;
     }
     if (i == 1)
       g.cold = 0;

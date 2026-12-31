@@ -51,7 +51,12 @@ void dispenseModel() {
     return;
   float t = 1 - g.dropTime;
   V p = g.chute + V{0, .36f - .22f * min(1.f, t * t * 6), -.09f - .14f * t};
-  if (t > .62f)
+  if (t > .62f && divide::active()) {
+    float u = (t - .62f) / .38f;
+    V dest = g.p + Y * (1.25f - u * .36f) + Z.yaw(g.angle) * .42f +
+             X.yaw(g.angle) * .26f;
+    p = p + (dest - p) * u;
+  } else if (t > .62f)
     p = p + (cam + cameraAxis * .38f - Y * .23f - p) * ((t - .62f) / .38f);
   packageModel(p, g.snack, 0, 0);
 }

@@ -48,8 +48,11 @@ void mountLadder(Ladder l) {
   g.p = l.bottom;
   if (down)
     g.p.y = l.top.y - .17f;
-  g.vy = jumpBuffer = g.angle = 0;
-  g.look = down ? -.6f : .44f;
+  g.vy = jumpBuffer = 0;
+  if (!divide::active() || !thirdPerson) {
+    g.angle = 0;
+    g.look = down ? -.6f : .44f;
+  }
   targeting = {};
   sound(194, .12, .26);
 }
@@ -72,9 +75,32 @@ void plantAxes() {
                {g.p.x, n * hollow::rise, 14 * n + .73f}});
   g.grip.mode = 4;
 }
+float ladderCooldown = 0;
+V ladderImpulse{};
+bool catchRungs(Ladder l, V approach) {
+  V q = g.p - l.bottom;
+  if (q.y < .03f || g.p.y > l.top.y - .18f || abs(q.x) > .49f || q.z < -.5f ||
+      q.z > .38f || approach.z < .25f || ladderCooldown > 0)
+    return false;
+  float h = g.p.y;
+  mountLadder(l);
+  g.p.y = h;
+  return true;
+}
+void jumpGrab(V approach) {
+  using namespace divide;
+  if (catchRungs({rescueFoot(), rescueTop()}, approach))
+    return;
+  for (int i = 0; i < 3; i++)
+    if (catchRungs({lower(i), upper(i)}, approach))
+      return;
+  if (finalReady() && cleared())
+    catchRungs({ladderFoot(), roof()}, approach);
+}
 void gripTick(float push, float dt, float side = 0) {
   auto &r = g.grip;
-  g.angle = atan2(r.normal.x, r.normal.z);
+  if (!divide::active() || !thirdPerson)
+    g.angle = atan2(r.normal.x, r.normal.z);
   if (r.mode == 4) {
     float prev = g.p.y;
     g.p.y = clamp(prev + push * dt * 1.27f, r.base.y, r.top.y - 1.45f);
@@ -127,6 +153,13 @@ void gripTick(float push, float dt, float side = 0) {
     return;
   }
   if (r.mode == 1) {
+    if (divide::active() && jumpBuffer && g.p.y < r.top.y - .38f) {
+      ladderImpulse = X * (side * 3.f) - r.normal * 4.f;
+      ladderCooldown = .38f;
+      releaseGrip();
+      g.vy = 5.6f;
+      return;
+    }
     float old = g.p.y;
     g.p.y += push * dt * 2.25f;
     if (int((old - r.base.y) * 3) != int((g.p.y - r.base.y) * 3))

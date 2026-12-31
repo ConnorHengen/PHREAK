@@ -99,123 +99,128 @@ void arrivalDeck() {
 #include "range_draw.hpp"
 #include "divide_draw.hpp"
 void world() {
- if(divide::active()&&!kits::baking){divide::draw();}else{
-  if ((!g.level || g.ascent.remote) && !kits::baking) {
-    id = 0;
-    range3d::draw();
-    if (g.ascent.remote || cam.z < -80)
-      return;
-  }
-  if (!kits::baking && ridge::entry()) {
-    id = 0;
-    ridge::draw();
-    if (cam.x > 125)
-      return;
-  }
-  id = 0;
-  drawingCabin = true;
-  passages();
-  drawingCabin = false;
-  plazaWorld();
-  runway();
-  mall();
-  westCinema();
-  bottling();
-  aquaticHall();
-  dispenseModel();
-  furnishings();
-  drawTape();
-  cabinets();
-  mentor();
-  annex();
-  if (g.level)
-    habitat();
-  else {
-    arrivalDeck();
-    id = 30;
-    for (float side : {-1.f, 1.f}) {
-      V a{side * 1.67f, g.lift + .85f, 34};
-      box(a - V{.07f, .05f, .245f}, {.14, .63, .49}, 9);
-      quad(a - X * (side * .075f) - Z * (side * .22f), Z * (side * .44f),
-           Y * .52f, 230, g.stage ? 1.65f : .6f);
-      for (int k : {0, 1}) {
-        V light =
-            a - X * (side * .083f) + Y * (k ? .13f : .39f) + Z * (side * .17f);
-        pipe(light, light + Y * .04f, .022f, g.stage == (k ? 3 : 1) ? 94 : 9,
-             2);
-      }
-    }
-    box({-2, g.lift - .32f, 32}, {4, .32, 4}, 5, 1.5, 2);
-    for (float x : {-2.f, 1.9f}) {
-      pipe({x, g.lift + 1, 32}, {x, g.lift + 1, 36}, .06, 6);
-      for (int z : {32, 34, 36})
-        pipe({x, g.lift, float(z)}, {x, g.lift + 1, float(z)}, .045, 6);
-    }
-    id = 0;
-    freightHall();
-    for (float x : {-7.f, 7.f}) {
-      for (int j = 0; j < 8; j++)
-        glass(j + (x > 0 ? 8 : 0), {x * .998f, 3, -1 + j * 2.5f}, Z * 2.49f,
-              Y * 3);
-    }
-    yard();
-    quad({-7, 8, -1}, X * 14, Z * 33, 7, .7, 3);
-    for (int i = 1; i < 32; i += 5) {
-      box({-7, 7.4f, float(i)}, {14, .6, .25}, 4, 1, 2);
-      lamp(54 + i / 5, {-1.5, 7.30f, float(i)}, {3, .09, .38});
-    }
-    for (int i = 0; i < 5; i++) {
-      float x = 3.5f + i % 2 * 1.7f, z = 5 + i * 2.7f;
-      id = 50 + i;
-      pipe({x, 0, z}, {x, 4, z}, .76, 7);
-      for (float h : {.2f, 2.f, 3.7f})
-        pipe({x, h, z}, {x, h + .12f, z}, .79, 6);
-      pipe({x, 4, z}, {x, 8, z}, .2, 4);
+  if (divide::active() && !kits::baking) {
+    divide::draw();
+    dispenseModel();
+  } else {
+    if ((!g.level || g.ascent.remote) && !kits::baking) {
       id = 0;
+      range3d::draw();
+      if (g.ascent.remote || cam.z < -80)
+        return;
     }
-    for (int i = 0; i < 9; i++) {
-      float x = -22.f + i * 5;
-      box({x, 0, 60}, {5, 12.f + i % 4, 6}, 2, 1, 3);
-      quad({x, 8, 59.99}, X * 5, Y * 4, 13, 1, 2);
+    if (!kits::baking && ridge::entry()) {
+      id = 0;
+      ridge::draw();
+      if (cam.x > 125)
+        return;
     }
-    for (float x : {-4.f, 4.f}) {
-      pipe({x, 7, 46}, {x, 19, 46}, .15, 4);
-      for (int i = 0; i < 7; i++)
-        pipe({x - 1, 13.f + i * .8f, 46}, {x + 1, 13.f + i * .8f, 46}, .06, 9);
-    }
-    // The relay feeds two exhaust fans above the lift bay.
-    for (float side : {-1.f, 1.f}) {
-      V hub{side * 4.f, 6.2f, 31.84f};
-      pipe(hub, hub + Z * .13f, 1.1f, 9, .48f);
-      for (int i = 0; i < 6; i++) {
-        float angle = i * pi / 3 + (g.stage ? clockTime * side * 3 : 0);
-        V blade = X.roll(angle), edge = Y.roll(angle);
-        quad(hub - Z * .02f - edge * .14f, blade * 1.02f, edge * .28f, 7, 1.7f);
-      }
-      pipe(hub - Z * .12f, hub, .23f, 4);
-      box(hub + V{-.35, -1.38, 0}, {.7, .12, .1}, g.stage ? 15 : 12, 2);
-    }
-    terminal(panel, true);
-    terminal(exitPort, false);
-    for (int i = 0; i < 5; i++)
-      if (!(g.loot >> i & 1)) {
-        V p = items[i] + Y * (.28f + .06f * sin(clockTime * 3));
-        box(p - V{.26, 0, .15}, {.52, .32, .3}, i % 2 ? 11 : 6, 1.6);
-        if (i % 2) {
-          quad(p + V{-.14, .11, -.16}, X * .28, Y * .09, 12, 2);
-          quad(p + V{-.045, .02, -.161}, X * .09, Y * .28, 12, 2);
+    id = 0;
+    drawingCabin = true;
+    passages();
+    drawingCabin = false;
+    plazaWorld();
+    runway();
+    mall();
+    westCinema();
+    bottling();
+    aquaticHall();
+    dispenseModel();
+    furnishings();
+    drawTape();
+    cabinets();
+    mentor();
+    annex();
+    if (g.level)
+      habitat();
+    else {
+      arrivalDeck();
+      id = 30;
+      for (float side : {-1.f, 1.f}) {
+        V a{side * 1.67f, g.lift + .85f, 34};
+        box(a - V{.07f, .05f, .245f}, {.14, .63, .49}, 9);
+        quad(a - X * (side * .075f) - Z * (side * .22f), Z * (side * .44f),
+             Y * .52f, 230, g.stage ? 1.65f : .6f);
+        for (int k : {0, 1}) {
+          V light = a - X * (side * .083f) + Y * (k ? .13f : .39f) +
+                    Z * (side * .17f);
+          pipe(light, light + Y * .04f, .022f, g.stage == (k ? 3 : 1) ? 94 : 9,
+               2);
         }
       }
-  }
-  galleryWorld();
-  sentries();
-  drawUnits();
-  tracks();
-  weaponDrops();
-  drawLocals();
-  for (int i = 0; i < 4; i++)
-    guard(g.guards[i], i);
-  lab();
+      box({-2, g.lift - .32f, 32}, {4, .32, 4}, 5, 1.5, 2);
+      for (float x : {-2.f, 1.9f}) {
+        pipe({x, g.lift + 1, 32}, {x, g.lift + 1, 36}, .06, 6);
+        for (int z : {32, 34, 36})
+          pipe({x, g.lift, float(z)}, {x, g.lift + 1, float(z)}, .045, 6);
+      }
+      id = 0;
+      freightHall();
+      for (float x : {-7.f, 7.f}) {
+        for (int j = 0; j < 8; j++)
+          glass(j + (x > 0 ? 8 : 0), {x * .998f, 3, -1 + j * 2.5f}, Z * 2.49f,
+                Y * 3);
+      }
+      yard();
+      quad({-7, 8, -1}, X * 14, Z * 33, 7, .7, 3);
+      for (int i = 1; i < 32; i += 5) {
+        box({-7, 7.4f, float(i)}, {14, .6, .25}, 4, 1, 2);
+        lamp(54 + i / 5, {-1.5, 7.30f, float(i)}, {3, .09, .38});
+      }
+      for (int i = 0; i < 5; i++) {
+        float x = 3.5f + i % 2 * 1.7f, z = 5 + i * 2.7f;
+        id = 50 + i;
+        pipe({x, 0, z}, {x, 4, z}, .76, 7);
+        for (float h : {.2f, 2.f, 3.7f})
+          pipe({x, h, z}, {x, h + .12f, z}, .79, 6);
+        pipe({x, 4, z}, {x, 8, z}, .2, 4);
+        id = 0;
+      }
+      for (int i = 0; i < 9; i++) {
+        float x = -22.f + i * 5;
+        box({x, 0, 60}, {5, 12.f + i % 4, 6}, 2, 1, 3);
+        quad({x, 8, 59.99}, X * 5, Y * 4, 13, 1, 2);
+      }
+      for (float x : {-4.f, 4.f}) {
+        pipe({x, 7, 46}, {x, 19, 46}, .15, 4);
+        for (int i = 0; i < 7; i++)
+          pipe({x - 1, 13.f + i * .8f, 46}, {x + 1, 13.f + i * .8f, 46}, .06,
+               9);
+      }
+      // The relay feeds two exhaust fans above the lift bay.
+      for (float side : {-1.f, 1.f}) {
+        V hub{side * 4.f, 6.2f, 31.84f};
+        pipe(hub, hub + Z * .13f, 1.1f, 9, .48f);
+        for (int i = 0; i < 6; i++) {
+          float angle = i * pi / 3 + (g.stage ? clockTime * side * 3 : 0);
+          V blade = X.roll(angle), edge = Y.roll(angle);
+          quad(hub - Z * .02f - edge * .14f, blade * 1.02f, edge * .28f, 7,
+               1.7f);
+        }
+        pipe(hub - Z * .12f, hub, .23f, 4);
+        box(hub + V{-.35, -1.38, 0}, {.7, .12, .1}, g.stage ? 15 : 12, 2);
+      }
+      terminal(panel, true);
+      terminal(exitPort, false);
+      for (int i = 0; i < 5; i++)
+        if (!(g.loot >> i & 1)) {
+          V p = items[i] + Y * (.28f + .06f * sin(clockTime * 3));
+          box(p - V{.26, 0, .15}, {.52, .32, .3}, i % 2 ? 11 : 6, 1.6);
+          if (i % 2) {
+            quad(p + V{-.14, .11, -.16}, X * .28, Y * .09, 12, 2);
+            quad(p + V{-.045, .02, -.161}, X * .09, Y * .28, 12, 2);
+          }
+        }
+    }
+    galleryWorld();
+    sentries();
+    drawUnits();
+    tracks();
+    weaponDrops();
+    drawLocals();
+    for (int i = 0; i < 4; i++)
+      guard(g.guards[i], i);
+    lab();
   }
   for (auto &st : g.stains)
     if (st.size > 0) {

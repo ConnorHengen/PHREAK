@@ -150,3 +150,51 @@ int serviceNear() {
       return i;
   return -1;
 }
+
+// Saved alongside the existing cabinet and destruction bits.
+constexpr unsigned door = 1u << 28, muted = 1u << 29;
+constexpr unsigned damageBit(int i) { return 1u << (24 + i); }
+constexpr V unitsAt[] = {{22, 4, 33.36f}, {16.3f, 0, 24.39f}, {27, 4, 33.24f}};
+bool brokenUnit(int i) { return (g.smashed & damageBit(i)) != 0; }
+bool openLocker() { return brokenUnit(1) || (g.opened & door); }
+int taking = -1;
+float takeLeft = 0, doorTurn = 0;
+constexpr V items[] = {
+    {25, 1.16f, 19.32f}, {16.32f, 1.34f, 24.34f}, {16.32f, .72f, 24.35f}};
+bool itemOwned(int i) {
+  return i == 0   ? g.outfit.has(3, 2)
+         : i == 1 ? g.outfit.has(0, 0)
+                  : bool(g.opened & picks);
+}
+int fixtureNear() {
+  if (g.grip.mode || riding() || g.p.z > 336 || taking >= 0)
+    return -1;
+  V q = g.p - village();
+  for (int i = 0; i < 3; i++) {
+    V d = q - unitsAt[i];
+    if (abs(d.y) < .6f && abs(d.x) < 1.38f && d.z < 0 && d.z > -2.2f)
+      return i;
+  }
+  return -1;
+}
+int lockerItem() {
+  if (!openLocker())
+    return -1;
+  return !itemOwned(2) ? 2 : !itemOwned(1) ? 1 : -1;
+}
+const char *fixtureHint(int i) {
+  if (i == 1) {
+    if (lockerItem() == 2)
+      return "E / TAKE ICE AXES";
+    if (lockerItem() == 1)
+      return "E / TAKE SPORT SHADES";
+    return brokenUnit(i)  ? "LOCKER EMPTY"
+           : openLocker() ? "E / CLOSE LOCKER"
+                          : "E / OPEN LOCKER";
+  }
+  if (brokenUnit(i))
+    return "OUT OF SERVICE";
+  if (i == 0)
+    return g.opened & muted ? "E / TURN TV ON" : "E / TURN TV OFF";
+  return g.sales[3] >= 30 ? "SOLD OUT" : "E / ENERGY BAR  $1";
+}

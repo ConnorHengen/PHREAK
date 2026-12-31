@@ -366,7 +366,18 @@ void rasterBand(const BatchFace &face, int low, int high) {
         if (t == 48) {
           intensity = .99f;
           if (powder::deep() && !viewmodel) {
-            float wx = u / .44f, wz = v / .44f;
+            V world = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
+                             upAxis * ((225 - y) / lens)) *
+                                z;
+            float wx = world.x, wz = world.z;
+            if (divide::active()) {
+              float a = wx * .049f + wz * .083f + world.y * .067f;
+              float b = wx * .083f - wz * .049f - world.y * .037f;
+              int ix = 1 + int((a - floor(a)) * 62),
+                  iy = 1 + int((b - floor(b)) * 62);
+              color = composite(color, arctic[iy * 256 + ix], .54f);
+              intensity *= .87f + .12f * abs(norm.y);
+            }
             if (auto tile = powder::lookup(wx, wz)) {
               float weight = 0, shade = 1;
               if (powder::sample(wx - tile->x, 1 - (wz - tile->z), weight,
@@ -516,6 +527,8 @@ void rasterBand(const BatchFace &face, int low, int high) {
       U src = shade(color, intensity * (1 - fog), fog);
       if (t >= 116 && t <= 118)
         src = color;
+      if (t == 223 && (id == 710 || viewmodel))
+        src = 0xffffdc73;
       if (t == 224)
         src = 0xff94faff;
       if (t == 64 || t == 65) {

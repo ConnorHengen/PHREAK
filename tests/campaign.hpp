@@ -192,6 +192,52 @@ int campaignTest() {
       V car=divide::cable(n/184.f);
       if (divide::terrainAt(car)>car.y-1.5f) return 664;
     }
+    {
+      auto old = g;
+      g.p = divide::rescueFoot() + Y * .54f;
+      jumpGrab(Z);
+      if (g.grip.mode != 1)
+        return 672;
+      g.angle = 2.6f;
+      gripTick(1, .01f);
+      if (abs(g.angle - 2.6f) > .001f || abs(divide::bodyYaw()) > .01f)
+        return 673;
+      jumpBuffer = .1f;
+      gripTick(0, .01f);
+      if (g.grip.mode || g.vy <= 0)
+        return 674;
+      ladderCooldown = 0;
+      g.p = baseCamp + V{25, 1.18f, 20};
+      if (!valid(g.p) || abs(ground(g.p) - baseCamp.y - 1.16f) > .03f)
+        return 675;
+      g.p = baseCamp + V{16.3f, 0, 23};
+      divide::use();
+      if (!divide::openLocker())
+        return 676;
+      divide::doorTurn = 1;
+      shoot(baseCamp + V{16.3f, 0, 22}, 0, -.18f, "rental-locker.png");
+      divide::doorTurn = 0;
+      for (int k = 0; k < 3; k++) {
+        auto at = baseCamp + divide::unitsAt[k];
+        impact({860 + k, 16, at + Y, Z * (-1.f)}, 1);
+        if (!divide::brokenUnit(k))
+          return 677 + k;
+      }
+      shoot(baseCamp + V{23, 4, 28}, .13f, .04f, "damaged-lounge.png");
+      g = old;
+      g.p = baseCamp + V{27, 4, 32};
+      divide::use();
+      if (g.credits != 1 || g.sales[3] != 1 || !g.dropTime)
+        return 680;
+      snackTick(1.1f);
+      if (g.bag[2] != 1)
+        return 681;
+      g.p = baseCamp + V{23, 4, 28};
+      flash = .09f;
+      shoot(g.p, .13f, .04f, "lounge-flash.png");
+      flash = 0;
+      g = old;
+    }
     V shutter=divide::village()+V{13.2f,4,4};
     if(valid(shutter))return 657;
     for(auto &e:divide::opening){

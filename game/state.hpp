@@ -143,6 +143,10 @@ bool active(){return g.ascent.flags & (1u<<20);}
 int room(V);
 float floorAt(V);
 extern float slopePose;
+float bodyYaw();
+extern int taking;
+V itemPath(int);
+constexpr unsigned picks = 1u << 27;
 extern V uphill;
 V hold(V,float);
 }

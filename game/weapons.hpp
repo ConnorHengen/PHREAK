@@ -31,6 +31,8 @@ void reload() {
 #include "cargo_actions.hpp"
 #include "patrol.hpp"
 void fire() {
+  if (divide::active() && (divide::taking >= 0 || divide::slopePose > .05f))
+    return;
   if (braced && crouch)
     return;
   if (heldCargo >= 0) {
@@ -59,7 +61,8 @@ void fire() {
   g.fear = 1;
   const auto &gun = guns[g.weapon];
   cool = gun.cycle;
-  flash = .054f;
+  flash = .09f;
+  flashPending = true;
   kick = gun.recoil;
   if (g.weapon == 6) {
     sound(1280, .23, .04, 0, .8);
@@ -93,6 +96,15 @@ void fire() {
 float ground(V);
 #include "lab_actions.hpp"
 void impact(Hit hit, int overrideDamage) {
+  if (divide::active() && hit.target >= 860 && hit.target <= 862) {
+    int i = hit.target - 860;
+    if (!divide::brokenUnit(i)) {
+      g.smashed |= divide::damageBit(i);
+      fixtureBurst(hit.p, hit.n, true);
+      soundAt(hit.p, 340, .32, .48);
+    }
+    return;
+  }
   if (g.cave.active) {
     auto &c = g.cave;
     if (hit.target != 803 || c.retreat > 0 || c.cleared ||

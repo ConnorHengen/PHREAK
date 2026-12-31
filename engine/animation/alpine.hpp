@@ -128,14 +128,15 @@ float reloadPose() {
   return motion.reload[i] + (motion.reload[i + 1] - motion.reload[i]) * (u - i);
 }
 void tick(float dt) {
-  float turn = clamp(remainder(g.angle - lastTurn, 2 * pi) / dt, -6.f, 6.f);
-  lastTurn = g.angle;
+  float facing = divide::active() ? divide::bodyYaw() : g.angle;
+  float turn = clamp(remainder(facing - lastTurn, 2 * pi) / dt, -6.f, 6.f);
+  lastTurn = facing;
   static V prev{};
   V velocity = (g.p - prev) * (1 / max(dt, .001f));
   prev = g.p;
   if (velocity.len() > 16)
     velocity = {};
-  V local = velocity.yaw(-g.angle);
+  V local = velocity.yaw(-facing);
   auto approach = [&](float &weight, bool active) {
     weight += clamp(float(active) - weight, -dt * 8, dt * 9);
   };
