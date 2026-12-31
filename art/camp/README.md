@@ -29,3 +29,11 @@ The campaign check records mira-profile.png in the build folder using the in-gam
 The Mira loader requires a unit-length NORMAL for each position. Export smooth vertex normals across UV seams using export.py. The game rotates them with both bone influences, clips them at the near plane and interpolates them in perspective before evaluating light. The animated ponytail shares a ring between successive sections and uses radial normals. Its triangles are separate from the GLB budget.
 
 Run `python3 art/camp/portrait.py` to rebuild the 384 × 256 face sheet. The six swatches occupy tiles 26 through 31. They replace the old fabric lookups on the head and neck, leaving clothing UVs and saved outfit IDs intact. The skin tint follows the projected UVs on the face, so check the brow and cheeks after any UV changes. Check both gear.png and mira-profile.png after editing. The gear view averages four subpixel samples and the gameplay view renders once.
+
+## South Lodge
+
+In Anchorage.blend the east wing occupies station X 10–29 and Z 14–34. Blender uses negative Y for station Z. The ground floor has a through route from the rental hall to the service exit facing the lower cable dock. The west ramp rises four metres over twelve metres and turns onto the landing at Z 30. Enter the mess from the landing and pass between the wind screens to reach the radio terrace.
+
+Keep assets/divide/lodge.txt synchronized with wall, rail and furniture edits. Each row is a solid lower XYZ and upper XYZ in station metres. The deck and ramp walking surfaces are in divide::floorAt. The four use points are in game/anchorage.hpp. Moving a fixture requires updating bake.py and rebaking both station light volumes. The east volume samples three points per metre from local (9, .045, 8). It stores direct fixture visibility and approximate sky fill.
+
+The exchange test walks up the ramp, checks the four use points and records the lodge views. For manual review, follow the path east of the mast after leaving the winch, enter the rental hall and collect the boots, then take the outside ramp to the stove and radio. Return through the plant room toward the cable dock.

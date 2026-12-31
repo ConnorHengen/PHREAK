@@ -37,3 +37,26 @@ for height in range(32):
                     energy+=power*(1-r2/49)**2/(1.65+r2)
             out.append(min(255,round(energy*160)))
 Path('assets/divide/clinic.light').write_bytes(out)
+
+# East wing uses the same storage layout at three samples per metre.
+lower=[(Vector((x,-z-.1,3.23)),3.15) for x in (15.5,19.5,23.5,27)
+       for z in (14.4,18,21.6,25,29,33.45)]
+upper=[(Vector((22.4,-z,6.08)),6.4) for z in (25.4,30.2)]
+upper += [(Vector((x,-z,7.38)),2.8) for x in (17,20,23,26) for z in (25,29,32)]
+upper.append((Vector((26.76,-29,4.85)),1.25))
+out=bytearray()
+for height in range(32):
+    for depth in range(96):
+        for col in range(64):
+            x,z,y=9+col/3,8+depth/3,height/3+.045
+            p=Vector((x,-z,y))
+            wall=min(x-14,29-x,z-(22 if y>=4 else 14),34-z,7.8-y)
+            sky=min(1,max(0,(1.1-wall)*.75))
+            energy=.43+.57*sky
+            for q,power in (lower if y<4 else upper):
+                ray=q-p
+                r2=ray.length_squared
+                if r2<32 and scene.ray_cast(p,ray,sqrt(r2))[0] is None:
+                    energy+=power*(1-r2/32)**2/(1.65+r2)
+            out.append(min(255,round(energy*160)))
+Path('assets/divide/lodge.light').write_bytes(out)

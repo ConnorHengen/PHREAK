@@ -80,6 +80,8 @@ bool reach(int n) { return n >= 0 && (target(n) - g.p).len() < 1.85f; }
 #include "anchorage.hpp"
 bool sheltered(V p) {
   V l = p - village();
+  if (inLodge(l) && (l.y < 3.8f || (l.z > 22 && l.y < 8)))
+    return true;
   if ((abs(l.x + 16) < 6 && abs(l.z - 5) < 8 && l.y < 5) || riding())
     return true;
   V q = p - site(1);
@@ -263,6 +265,13 @@ struct Solid {
 vector<Solid> model[3];
 // The suspended decks and the incline occupy the same horizontal coordinates.
 float floorAt(V p) {
+  if (p.z >= 314 && p.z <= 334) {
+    V q = p - village();
+    if (q.x >= 10 && q.x < 14 && q.z >= 18)
+      return village().y + min(4.f, (q.z - 18) / 3);
+    if (inLodge(q) && q.y >= 3.68f)
+      return village().y + 4;
+  }
   if (p.z < 320 && rescueDeck(p))
     return village().y + 4;
   if (abs(p.z - summit) < 7 && upperDeck(p - crown()))
@@ -304,8 +313,20 @@ float farHeight(float x, float z) {
   };
   return row(j) + (v - j) * (row(j + 1) - row(j));
 }
+struct LodgeHull {
+  V lo, hi;
+};
+vector<LodgeHull> lodgeHulls;
 vector<Block> villageHulls;
 bool build() {
+  ifstream lodge("assets/divide/lodge.txt");
+  lodgeHulls.clear();
+  LodgeHull box{};
+  while (lodge >> box.lo.x >> box.lo.y >> box.lo.z >> box.hi.x >> box.hi.y >>
+         box.hi.z)
+    lodgeHulls.push_back(box);
+  if (!lodge.eof() || lodgeHulls.empty())
+    return false;
   ifstream campPlan("assets/divide/anchorage.txt");
   villageHulls.clear();
   Block hut{};
@@ -373,6 +394,14 @@ bool valid(V p) {
     if (q.y > 2 && q.y < 3.72f && q.x >= 10 && q.x <= 21 && q.z >= -3 &&
         q.z <= 9)
       return false;
+    if (q.x > 9 && q.x < 30 && q.z > 13 && q.z < 35) {
+      if (inLodge(q) && q.y > 2.04f && q.y < 3.68f)
+        return false;
+      for (const auto &b : lodgeHulls)
+        if (q.y + 1.70f > b.lo.y && q.y < b.hi.y && q.x > b.lo.x - .22f &&
+            q.x < b.hi.x + .22f && q.z > b.lo.z - .22f && q.z < b.hi.z + .22f)
+          return false;
+    }
     for (auto b : villageHulls)
       if (q.y < b.h && abs(q.x - b.x) < b.w * .5f + .22f &&
           abs(q.z - b.z) < b.d * .5f + .22f)
@@ -570,6 +599,8 @@ string promptText() {
     return "";
   if (!g.grip.mode && rescueLadder())
     return "E / CLIMB GANTRY";
+  if (int i = serviceNear(); i >= 0)
+    return services[i].prompt;
   if (openingUse())
     return string("E / ") + errand()->label;
   if ((g.ascent.flags & motor) && nearDock())

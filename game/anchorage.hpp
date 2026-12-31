@@ -98,8 +98,10 @@ float anchorageHeight(float x, float z, float h) {
       float edge = max(across,along*.74f+across*.45f);
       return rise*blend(1-edge)*(.84f+.16f*sin(.74f*u+.19f*v));
     };
-    return base + (spur(-43,-7,.18f,17,34,24)+spur(46,3,-.21f,18,27,32)
-                   +spur(-29,28,-.32f,16,12,12))*blend((344-z)/10);
+    return base + (spur(-43, -7, .18f, 17, 34, 24) +
+                   spur(46, 3, -.21f, 18, 27, 32) * blend((u - 30) / 8) +
+                   spur(-29, 28, -.32f, 16, 12, 12)) *
+                      blend((344 - z) / 10);
   }
   float t = clamp((z - 344) / 184, 0.f, 1.f);
   // Two interlocking rock spurs and the incised ice channel below the haul rope.
@@ -124,4 +126,32 @@ float anchorageHeight(float x, float z, float h) {
   float width=34-cut*(14+6*sin(.064f*z));
   float edge=blend((width+38-dx)/38);
   return h+(bed-h)*edge*blend((552-z)/18);
+}
+
+// East wing. Positions relative to the lower cable station's survey origin.
+bool inLodge(V q) { return q.x >= 14 && q.x <= 29 && q.z >= 14 && q.z <= 34; }
+struct Service {
+  V at;
+  const char *prompt, *response;
+};
+constexpr Service services[] = {
+    {{24, 0, 19},
+     "E / COLLECT RENTAL BOOTS",
+     "RENTAL 03 / BOOTS ADDED TO GEAR"},
+    {{26, 4, 29}, "E / WARM UP", "CORE TEMPERATURE RESTORED"},
+    {{25, 4, 16},
+     "E / MONITOR RESCUE BAND",
+     "BASE TO HIGH CAMP / SIX SIGNALS. NO VOICE CONTACT."},
+    {{19, 0, 32},
+     "E / READ SERVICE LOG",
+     "BRAKE SEIZED / SPARE CELL MOVED TO MEDICAL 01"}};
+int serviceNear() {
+  if (g.grip.mode || riding() || g.p.z > 336)
+    return -1;
+  V q = g.p - village();
+  for (int i = 0; i < 4; ++i)
+    if ((i || !(g.outfit.owned[3] & (1u << 2))) &&
+        (q - services[i].at).len() < 1.8f)
+      return i;
+  return -1;
 }

@@ -77,7 +77,8 @@ void stream() {
       float fade = clamp((42.f - max(abs(cam.x - p.x), abs(cam.z - p.z))) / 12,
                          0.f, 1.f);
       bool clinic = p.x >= 1994 && p.x <= 2006 && p.z >= 294 && p.z <= 313;
-      if (!clinic && fade > 0 && room(p) < 0 && !onDeck(p))
+      bool lodge = p.x >= 2026 && p.x <= 2045 && p.z >= 314 && p.z <= 334;
+      if (!clinic && !lodge && fade > 0 && room(p) < 0 && !onDeck(p))
         h += fade * .16f * powder::depthAt(p) * (1 - powder::sink(p.x, p.z));
       return h;
     };
@@ -128,7 +129,12 @@ struct StationFace {
   int tile;
   float light;
 };
-using Building = vector<StationFace>;
+struct StationMesh {
+  vector<StationFace> triangles;
+  V center{};
+  float radius = 0;
+};
+using Building = vector<StationMesh>;
 Building readStation(int i) {
   const char *paths[] = {
       "assets/divide/intake.glb",  "assets/divide/exchange.glb",
@@ -152,6 +158,8 @@ Building readStation(int i) {
       continue;
     float m[16];
     cgltf_node_transform_world(&node, m);
+    StationMesh mesh;
+    V lo{1e6f, 1e6f, 1e6f}, hi = lo * (-1.f);
     for (size_t j = 0; j < node.mesh->primitives_count; j++) {
       auto &pr = node.mesh->primitives[j];
       auto pos = cgltf_find_accessor(&pr, cgltf_attribute_type_position, 0);
@@ -177,8 +185,17 @@ Building readStation(int i) {
           };
           f.p[c] = {{coord(0), coord(1), coord(2)}, b[0], b[1]};
         }
-        out.push_back(f);
+        for (auto &v : f.p) {
+          lo = {min(lo.x, v.p.x), min(lo.y, v.p.y), min(lo.z, v.p.z)};
+          hi = {max(hi.x, v.p.x), max(hi.y, v.p.y), max(hi.z, v.p.z)};
+        }
+        mesh.triangles.push_back(f);
       }
+    }
+    if (!mesh.triangles.empty()) {
+      mesh.center = (lo + hi) * .5f;
+      mesh.radius = (hi - lo).len() * .5f;
+      out.push_back(std::move(mesh));
     }
   }
   return out;
@@ -211,13 +228,17 @@ struct Station {
     }
     if (d > 150 || !fabrication::visible(base + Y * 14, i == 11 ? 65 : 40))
       return;
-    for (auto &f : faces) {
-      auto p = [&](int n) {
-        auto v = f.p[n];
-        v.p = v.p + base;
-        return v;
-      };
-      tri(p(0), p(1), p(2), f.tile, f.light);
+    for (auto &mesh : faces) {
+      if (!fabrication::visible(base + mesh.center, mesh.radius))
+        continue;
+      for (auto &f : mesh.triangles) {
+        auto p = [&](int n) {
+          auto v = f.p[n];
+          v.p = v.p + base;
+          return v;
+        };
+        tri(p(0), p(1), p(2), f.tile, f.light);
+      }
     }
   }
 } stations[15];

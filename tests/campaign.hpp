@@ -137,6 +137,46 @@ int campaignTest() {
     };
     shoot(g.p, 0, .22, "divide-start.png");
     if(!divide::introduction()||!valid(g.p))return 650;
+    V baseCamp = divide::village();
+    g.p = baseCamp + V{12, 0, 17};
+    g.vy = 0;
+    for (int j = 0; j < 150; ++j)
+      divide::move(Z * .1f);
+    if (abs(g.p.y - baseCamp.y - 4) > .02f)
+      return 665;
+    for (int j = 0; j < 75; ++j)
+      divide::move(V{.1f, 0, 0});
+    if (g.p.x - baseCamp.x < 19 || !divide::sheltered(g.p))
+      return 666;
+    // Start at the upper landing and reach each service by walking.
+    auto walkTo = [&](float x, float z) {
+      V target = baseCamp + V{x, 0, z};
+      for (int step = 0; step < 300; ++step) {
+        V d = target - g.p;
+        d.y = 0;
+        if (d.len() < .06f)
+          return true;
+        divide::move(d.unit() * .1f);
+      }
+      return false;
+    };
+    if (!walkTo(19.5f, 28) || !walkTo(26, 28) || !walkTo(26, 29) ||
+        divide::serviceNear() != 1)
+      return 667;
+    if (!walkTo(26, 28) || !walkTo(19.5f, 28) || !walkTo(19.5f, 16) ||
+        !walkTo(25, 16) || divide::serviceNear() != 2 || divide::sheltered(g.p))
+      return 668;
+    g.p = baseCamp + V{19.5f, 0, 12};
+    if (!walkTo(19.5f, 19) || !walkTo(24, 19) || divide::serviceNear() != 0)
+      return 669;
+    if (!walkTo(19.5f, 19) || !walkTo(19.5f, 32) ||
+        divide::serviceNear() != 3 || !walkTo(19.5f, 36))
+      return 670;
+    shoot(baseCamp + V{7, 0, 10}, .88f, .24f, "south-arrival.png");
+    shoot(baseCamp + V{19, 0, 27}, .82f, 0, "plant-room.png");
+    shoot(baseCamp + V{18, 0, 19}, 1.5f, 0, "rental.png");
+    shoot(baseCamp + V{17, 4, 31}, 2.05f, 0, "south-lodge.png");
+    shoot(baseCamp + V{19, 4, 20}, 2.1f, .12f, "terrace.png");
     shoot(divide::village()+V{-16,0,-7},0,.1f,"anchorage-clinic.png");
     shoot(divide::village()+V{-16,0,1},-.63f,-.09f,"triage.png");
     if (clinic::gain(divide::village()+V{-17,3,5}) <=

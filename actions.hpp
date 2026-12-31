@@ -193,6 +193,17 @@ namespace divide {
 void use() {
   if(riding())return;
   if(!g.grip.mode&&rescueLadder()){mountLadder({rescueFoot(),rescueTop()});return;}
+  if (int i = serviceNear(); i >= 0) {
+    if (i == 0) {
+      g.outfit.owned[3] |= 1u << 2;
+      saveGame();
+    }
+    if (i == 1)
+      g.cold = 0;
+    sound(i == 2 ? 760 : 320, .18, .38);
+    announce(services[i].response);
+    return;
+  }
   if(openingUse()){
     auto e=errand();
     g.ascent.flags|=e->flag;
