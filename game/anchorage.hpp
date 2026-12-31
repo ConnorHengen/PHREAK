@@ -102,7 +102,26 @@ float anchorageHeight(float x, float z, float h) {
                    +spur(-29,28,-.32f,16,12,12))*blend((344-z)/10);
   }
   float t = clamp((z - 344) / 184, 0.f, 1.f);
-  float bed = (z >= 524 ? dock(true).y : z <= 348 ? village().y : cable(t).y) - (43 + 7 * sin(.09f * z)) * blend((z - 352) / 37) *
-                               blend((519 - z) / 46);
-  return h + (bed - h) * blend((72 - dx) / 38) * blend((552 - z) / 18);
+  // Two interlocking rock spurs and the incised ice channel below the haul rope.
+  // Only the landing aprons are level. Cross sections rejoin the survey on both banks.
+  float u=x-2016;
+  float cut=blend((z-348)/39)*blend((524-z)/52);
+  float bend=9*sin((z-344)*.036f)-5*sin((z-348)*.084f);
+  float side=u-bend;
+  float shoulder=blend((abs(side)-5)/35);
+  float rib=abs(sin(.14f*u+.067f*z+1.4f*sin(.04f*z)));
+  float east=33*blend(1-abs(z-419+.58f*u)/42);
+  float west=46*blend(1-abs(z-473-.71f*u)/53);
+  float apron=blend((z-348)/176);
+  float grade=dock(false).y+(dock(true).y-dock(false).y)*apron;
+  float bed=grade+cut*(-49-13*cos(.066f*z)+shoulder*(34+(side>0?east:west))
+                     +rib*(3+9*shoulder)+2*sin(.72f*u+.38f*z));
+  // Keep the loading lip below the sloping cabin until the final docking point.
+  if (z>452 && z<528 && dx<15) {
+    float clearance=cable(t).y-5*blend((528-z)/12);
+    bed-=max(0.f,bed-clearance)*blend((15-dx)/12);
+  }
+  float width=34-cut*(14+6*sin(.064f*z));
+  float edge=blend((width+38-dx)/38);
+  return h+(bed-h)*edge*blend((552-z)/18);
 }

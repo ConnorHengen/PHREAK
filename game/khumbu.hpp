@@ -7,6 +7,7 @@ float summit();
 } // namespace ridge
 // Terrain3D RF export, 1024 samples square. Local x east, z north.
 // The south approach is registered separately from the interior surveys.
+extern unsigned char fieldMaps[3][512*512*3];
 namespace khumbu {
 constexpr int size = 1024;
 constexpr float metres = 33.75f;
@@ -61,7 +62,7 @@ void draw() {
     bool mountain = divide::active();
     for (float d = mountain ? 1.5f : 22; d < 1170 && bottom > 0;
          d +=
-         mountain ? clamp(d * .027f, .095f, 1.25f) : max(.68f, d * .003f)) {
+         mountain ? clamp(d * .021f, .065f, 1.25f) : max(.68f, d * .003f)) {
       float u = cx + d * ray.x, v = cy - d * ray.z;
       if (u < 2 || v < 2 || u >= size - 3 || v >= size - 3)
         break;
@@ -117,9 +118,22 @@ void draw() {
           mountain && span > 1 && d - lastDepth < max(.2f, d * .04f);
       while (bottom > y) {
         --bottom;
-        pixels[bottom * W + x] =
-            continuous ? composite(col, previous, float(bottom - y) / span)
-                       : col;
+        float f = float(bottom-y)/span;
+        U pixel = continuous ? composite(col, previous, f) : col;
+        if (mountain && d<24) {
+          // A near-vertical cliff can span dozens of pixels between depth samples.
+          // Project each row onto the rock rather than stretching the crest colour.
+          float distance = (continuous ? d+(lastDepth-d)*f : d)*metres;
+          float screenY = (225-bottom)/lens;
+          float altitude = eye + distance*(sp+screenY*cp)/max(.1f,cp-screenY*sp);
+          float along=abs(ray.z)>abs(ray.x)?cam.x+distance*ray.x:cam.z+distance*ray.z;
+          int tx=int(15*along+3*altitude)&511;
+          int ty=int(15*altitude-2*along)&255;
+          int sample=fieldMaps[0][3*((256+ty)*512+tx)+1];
+          float gain=1+clamp((24-d)*.08f,0.f,1.f)*(1-.72f*snow)*(sample-84)*.006f;
+          pixel=shade(pixel,gain);
+        }
+        pixels[bottom*W+x]=pixel;
       }
       previous = col;
       lastDepth = d;

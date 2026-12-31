@@ -150,6 +150,7 @@ V tankAt(int i) { return g.level == 2 ? V{2, 0, 20} : vats[i]; }
 U trimSheet[512*512];
 unsigned char fieldMaps[3][512*512*3];
 unsigned char surfaceMaps[512 * 512 * 3];
+#include "engine/renderer/clinic.hpp"
 #include "engine/renderer/raster.hpp"
 struct Vertex {
   V p;
@@ -596,6 +597,10 @@ int main(int argc, char **argv) {
   }
   if (!load() || !score.load() || !relief::load()) {
     fprintf(stderr, "Error reading game assets\n");
+    return 1;
+  }
+  if (!clinic::load(divide::village().y)) {
+    fprintf(stderr,"Missing or invalid clinic lighting volume\n");
     return 1;
   }
   if (!divide::build()) { fprintf(stderr, "Invalid station hulls\n"); return 1; }

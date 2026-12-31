@@ -421,6 +421,10 @@ void rasterBand(const BatchFace &face, int low, int high) {
             intensity *= min(1.f, .36f + delta.dot(delta) * 1.8f);
           }
       }
+      if (!viewmodel && cam.z>250 && cam.z<345 && z<45 && t!=16 && t!=63) {
+        V p=cam+(cameraAxis+rightAxis*((x-400)/lens)+upAxis*((225-y)/lens))*z;
+        intensity*=clinic::gain(p);
+      }
       if (abs(norm.y) > .65f && !viewmodel && !marking && id == 0 && t != 153) {
         float uScreen = (x - 400) / lens, vScreen = (225 - y) / lens;
         intensity *= lighting::active.sample(

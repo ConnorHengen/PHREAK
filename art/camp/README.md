@@ -5,6 +5,7 @@ Start from the three Blender 4.3 scenes below. Run from the repository root. The
 ```sh
 blender -b art/camp/Expedition.blend --python-exit-code 1 -P art/camp/export.py
 blender -b art/divide/Anchorage.blend --python-exit-code 1 -P art/camp/stations.py
+blender -b art/divide/Anchorage.blend --python-exit-code 1 -P art/camp/bake.py
 blender -b art/divide/Stations.blend --python-exit-code 1 -P art/camp/stations.py
 cmake --build build --target refresh_assets
 ```
@@ -18,3 +19,7 @@ The station exporter publishes the Lower basin, Rescue shutter, Upper drive, Car
 Run `python3 art/camp/materials.py` with NumPy and Pillow to bake the 512-square field sheets and 128-square thermal swatch. Tile 254 uses the top strip for clinic enamel. Tile 255 uses the bottom strip for rock. Height slopes supply normal detail and a multiscale horizon sample supplies local occlusion. The ORM channels store occlusion, roughness and metalness. These maps describe the surface, not indirect light between buildings. The thermal swatch replaces fabric slot 15 at load.
 
 For review start a new game, enter Medical 01, cross the yard to Hoist 02, reach the operator and ride the carrier. Approach the freight from both sides and watch the guard pass the open intake door. The automated capture places the camera at landmarks and cannot substitute for a manual traversal or frame-time measurement.
+
+The clinic uses a 64 × 96 × 32 single-channel irradiance volume with 25 cm spacing. Rebuild clinic.light after moving obstructions or fixtures. If you move a lamp, move the matching light sample in bake.py. Samples use the Lower basin collection and are stored in station coordinates, so the same field lights vehicles, props and the player. The volume contains static visibility and falloff. Moving objects receive light without casting new baked shadows.
+
+The campaign check records mira-profile.png in the build folder using the in-game wardrobe renderer. Check the eye line, chin, hair part and shoulder seams there, then test headwear on the gear screen. The permanent mesh contains the face, scalp, neck and hands. Clothing, headwear and the simulated ponytail are separate.

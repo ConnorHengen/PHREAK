@@ -139,6 +139,12 @@ int campaignTest() {
     if(!divide::introduction()||!valid(g.p))return 650;
     shoot(divide::village()+V{-16,0,-7},0,.1f,"anchorage-clinic.png");
     shoot(divide::village()+V{-16,0,1},-.63f,-.09f,"triage.png");
+    if (clinic::gain(divide::village()+V{-17,3,5}) <=
+        clinic::gain(divide::village()+V{-21,.5f,5})) return 663;
+    for(int n=20;n<=164;++n){
+      V car=divide::cable(n/184.f);
+      if (divide::terrainAt(car)>car.y-1.5f) return 664;
+    }
     V shutter=divide::village()+V{13.2f,4,4};
     if(valid(shutter))return 657;
     for(auto &e:divide::opening){
@@ -913,6 +919,19 @@ int campaignTest() {
     field::page = 2;
     field::draw();
     record("gear.png");
+    {
+      auto savedCam=cam;
+      float oldYaw=yaw,oldPitch=pitch,oldLens=lens;
+      cam={0,1.663f,-1.2f};
+      yaw=pitch=0;
+      lens=1110;
+      fill_n(depth,N,0);
+      fill_n(pixels,N,0xff263347);
+      alpine::showcase(pi+.36f);
+      record("mira-profile.png");
+      cam=savedCam;
+      yaw=oldYaw; pitch=oldPitch; lens=oldLens;
+    }
     for (int hat : {2, 10}) {
       g.outfit.worn[0] = hat;
       field::draw();
