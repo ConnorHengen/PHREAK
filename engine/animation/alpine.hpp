@@ -174,7 +174,7 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
       gpu::skinTriangle(&part[k]);
     int swatch=int(p[0].u)+4*int(p[0].v);
     int material=234+swatch;
-    if(i==0 && part[k].joint==5){
+    if(i==0 && (part[k].joint==5 || part[k].joint==4)){
       switch(swatch){
       case 12: material=26; break; // skin
       case 13: material=27; break; // hair

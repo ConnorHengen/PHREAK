@@ -23,12 +23,12 @@ skin-=brush(4,165,120,29)*[44,38,36]
 # Broad longitudinal highlights with a small amount of strand texture.
 t=u+.042*np.sin(v*4+u*6)
 ribbon=.46*np.sin(11*t)+.19*np.cos(23*t)+.07*np.cos(76*t)+.06*np.sin(177*t)
-gloss=.23*np.exp(-((v-.32-.12*np.sin(t*4))/.13)**2)
-hair=np.array([191,133,55])+(ribbon+gloss)[...,None]*[65,72,50]
+gloss=.32*np.exp(-((v-.32-.12*np.sin(t*4))/.13)**2)
+hair=np.array([177,119,47])+(ribbon+gloss)[...,None]*[65,72,50]
 def wash(base,light):
     return np.array(base)+np.sin(v*np.pi)[...,None]*light
-lash=wash([36,19,23],[12,6,4])
-lip=wash([116,42,41],[53,20,20])
+lash=wash([55,29,23],[12,6,4])
+lip=wash([134,56,44],[53,20,20])
 iris=wash([22,43,68],[24,51,59])
 white=wash([174,160,149],[61,60,59])
 image=np.vstack([np.hstack([skin,hair,lash]),np.hstack([lip,iris,white])])
