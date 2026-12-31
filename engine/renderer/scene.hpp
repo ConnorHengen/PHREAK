@@ -56,6 +56,7 @@ void materials() {
   for (int i : {168, 169, 176, 177, 178, 179, 180, 181, 182, 183, 200, 201})
     enabled[i] = false;
   pack(230, 4, utility, 256, 2, 128, 1);
+  pack(66, 14, shellMaps[0], 512, 4, 128, 2);
   pack(234, 16, fabric, 512, 4, 128, 3);
   enabled[223] = false;
 }

@@ -198,7 +198,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
             v = (a.v * k + b.v * i + c.v * j) * z;
       int tx = t % 4 * 64 + 2 + int((u - floor(u)) * 60),
           ty = t / 4 * 64 + 2 + int((v - floor(v)) * 60);
-      float intensity = light, coverage = 1;
+      float intensity = light, coverage = 1, shellGloss = 0;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
       if(t>=26 && t<=31){
@@ -355,6 +355,15 @@ void rasterBand(const BatchFace &face, int low, int high) {
         int tx = 1 + int((u - floor(u)) * 62),
             ty = 1 + int((v - floor(v)) * 62);
         color = detail[((t - 80) / 4 * 64 + ty) * 256 + (t - 80) % 4 * 64 + tx];
+      } else if (t >= 66) {
+        int tile=t-66;
+        int at=(128*(tile/4)+2+int((v-floor(v))*124))*512+
+               128*(tile%4)+2+int((u-floor(u))*124);
+        color=shellMaps[0][at];
+        U nm=shellMaps[1][at], orm=shellMaps[2][at];
+        float relief=(float((nm>>8)&255)-float((nm>>16)&255))/512.f;
+        intensity*=((orm>>16)&255)/255.f*(1.f+relief);
+        shellGloss=(1.f-((orm>>8)&255)/255.f)*(.65f+(orm&255)/255.f);
       } else if (t >= 64) {
         if (!powder::sample(u, v, coverage, intensity, snow))
           continue;
@@ -515,6 +524,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
         float glint=max(0.f,n.dot({-.23f,.32f,-.919f}));
         float g2=glint*glint, g4=g2*g2, g8=g4*g4, g16=g8*g8;
         float strength=(t==26 || t==246)?.10f:t==27?.24f:t==249?.84f:.49f;
+        if(t>=66 && t<80) strength=shellGloss;
         intensity*=.59f+.69f*key+.52f*rim*rim+strength*g16*g8;
       } else if (!viewmodel && t != 64 && t != 65)
         intensity = optics::response(t, u, v, index, color, norm,

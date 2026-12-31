@@ -32,6 +32,18 @@ bool load() {
   for(int k=0;k<w*h;k++)
     portraitTiles[k]=rgb(face[3*k],face[3*k+1],face[3*k+2]);
   stbi_image_free(face);
+  const char* maps[]={"assets/divide/shell.png","assets/divide/shell-normal.png",
+                      "assets/divide/shell-orm.png"};
+  for(int m=0;m<3;++m){
+    auto pixels=stbi_load(maps[m],&w,&h,&n,3);
+    if(!pixels || w!=512 || h!=512){
+      stbi_image_free(pixels);
+      return false;
+    }
+    for(int j=0;j<w*h;++j)
+      shellMaps[m][j]=rgb(pixels[3*j],pixels[3*j+1],pixels[3*j+2]);
+    stbi_image_free(pixels);
+  }
   auto data = stbi_load("assets/alpine.png", &w, &h, &n, 3);
   if (!data || w != 512 || h != 512)
     return false;
@@ -175,6 +187,11 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
       gpu::skinTriangle(&part[k]);
     int swatch=int(p[0].u)+4*int(p[0].v);
     int material=234+swatch;
+    if(i>=25 && i<=36 && swatch>=0 && swatch<12) material=66+swatch;
+    if(i==1 || i==2){
+      if(swatch==14) material=78;
+      else if(swatch==0) material=79;
+    }
     if(i==0 && (part[k].joint==5 || part[k].joint==4)){
       switch(swatch){
       case 12: material=26; break; // skin
@@ -257,7 +274,7 @@ void bake() {
     float angle = (i >= 48 ? 0.f : pi) + .42f;
     int row = i / 12;
     float middle[] = {1.69f, 1.13f, .565f, .16f, 1.25f},
-          size[] = {.56f, 1.15f, 1.08f, .63f, .85f};
+          size[] = {i==0?.32f:.56f, 1.15f, 1.08f, .63f, .85f};
     // Perspective projection using the same rigid bind pose as the live
     // preview.
     viewmodel = false;

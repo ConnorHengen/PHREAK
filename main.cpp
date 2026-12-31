@@ -55,6 +55,7 @@ struct V {
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
 float cool, yaw, pitch, clockTime, bob, kick, hurt, reloadTime, flash, stridePose;
 unsigned char *glyphs;
+U shellMaps[3][512*512];
 U fabric[512*512], portraitTiles[384*256];
 U utility[256 * 256];
 U nightline[512 * 288];
