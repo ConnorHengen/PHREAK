@@ -23,3 +23,9 @@ For review start a new game, enter Medical 01, cross the yard to Hoist 02, reach
 The clinic uses a 64 × 96 × 32 single-channel irradiance volume with 25 cm spacing. Rebuild clinic.light after moving obstructions or fixtures. If you move a lamp, move the matching light sample in bake.py. Samples use the Lower basin collection and are stored in station coordinates, so the same field lights vehicles, props and the player. The volume contains static visibility and falloff. Moving objects receive light without casting new baked shadows.
 
 The campaign check records mira-profile.png in the build folder using the in-game wardrobe renderer. Check the eye line, chin, hair part and shoulder seams there, then test headwear on the gear screen. The permanent mesh contains the face, scalp, neck and hands. Clothing, headwear and the simulated ponytail are separate.
+
+### Smooth character shading
+
+The Mira loader requires a unit-length NORMAL for each position. Export smooth vertex normals across UV seams using export.py. The game rotates them with both bone influences, clips them at the near plane and interpolates them in perspective before evaluating light. The animated ponytail shares a ring between successive sections and uses radial normals. Its triangles are separate from the GLB budget.
+
+Run `python3 art/camp/portrait.py` to rebuild the 384 × 256 face sheet. The six swatches occupy tiles 26 through 31. They replace the old fabric lookups on the head only, leaving clothing UVs and saved outfit IDs intact. The skin tint follows the projected UVs on the face, so check the brow and cheeks after any UV changes. Check both gear.png and mira-profile.png after editing. The gear view averages four subpixel samples and the gameplay view renders once.

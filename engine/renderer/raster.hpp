@@ -1,6 +1,7 @@
 struct Point {
   V p;
   float u, v;
+  V normal{};
 };
 int id;
 bool playing = false;
@@ -112,7 +113,7 @@ void raster(Point a, Point b, Point c, int t, float light, V norm) {
   auto project = [](Point q) {
     float w = 1 / q.p.z;
     return Point{
-        {400 + lens * q.p.x * w, 225 - lens * q.p.y * w, w}, q.u * w, q.v * w};
+        {400 + lens * q.p.x * w, 225 - lens * q.p.y * w, w}, q.u * w, q.v * w, q.normal*w};
   };
   a = project(a);
   b = project(b);
@@ -154,6 +155,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
       right = min(W - 1, int(max({p.x, b.p.x, c.p.x})));
   int top = max(0, int(min({p.y, b.p.y, c.p.y}))),
       bottom = min(H - 1, int(max({p.y, b.p.y, c.p.y})));
+  const bool smooth = a.normal.dot(a.normal)>0;
   const float fogDensity = gpu::frame.constants.projection.w;
   bool exterior = fogDensity > .0004f || fogDensity < .0003f;
   for (int y = max(top, low); y <= min(bottom, high); y++) {
@@ -199,7 +201,12 @@ void rasterBand(const BatchFace &face, int low, int high) {
       float intensity = light, coverage = 1;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if (t==254 || t==255) {
+      if(t>=26 && t<=31){
+        int tile=t-26;
+        int sx=tile%3*128+1+int(126*(u-floor(u)));
+        int sy=tile/3*128+1+int(126*(v-floor(v)));
+        color=portraitTiles[sy*384+sx];
+      } else if (t==254 || t==255) {
         int offset=optics::fieldOffset(t,u,v);
         auto c=fieldMaps[0]+offset;
         color=rgb(c[0],c[1],c[2]);
@@ -487,7 +494,18 @@ void rasterBand(const BatchFace &face, int low, int high) {
         if (wz > 87 && wz < 94 && abs(wx) < 14)
           intensity *= .74f;
       }
-      if (!viewmodel && t != 64 && t != 65)
+      if (smooth) {
+        // Normals are divided by depth during projection. Normalization cancels
+        // the common perspective denominator after barycentric interpolation.
+        V n=(a.normal*k+b.normal*i+c.normal*j).unit();
+        if(n.z>0)n=n*(-1);
+        float key=max(0.f,n.dot({-.43f,.59f,-.68f}));
+        float rim=max(0.f,n.dot({.83f,.52f,.19f}));
+        float glint=max(0.f,n.dot({-.23f,.32f,-.919f}));
+        float g2=glint*glint, g4=g2*g2, g8=g4*g4, g16=g8*g8;
+        float strength=(t==26 || t==246)?.10f:t==27?.24f:t==249?.84f:.49f;
+        intensity*=.59f+.69f*key+.52f*rim*rim+strength*g16*g8;
+      } else if (!viewmodel && t != 64 && t != 65)
         intensity = optics::response(t, u, v, index, color, norm,
                                      (cameraAxis * (-1) +
                                       rightAxis * ((400 - x) / lens) +
@@ -572,13 +590,16 @@ void tri(Point a, Point b, Point c, int t, float light) {
     return;
   }
   V n = (b.p - a.p).cross(c.p - a.p).unit();
-  if (!viewmodel)
+  if (!viewmodel && a.normal.dot(a.normal)==0)
     light *= .65f + .42f * abs(n.dot(V{.36f, .87f, -.32f}));
   Point in[] = {a, b, c}, out[5];
   int count = 0;
   for (auto &q : in)
-    if (!viewmodel)
+    if (!viewmodel) {
       q.p = (q.p - cam).yaw(-yaw).pitch(-pitch);
+      if(q.normal.dot(q.normal)>0)
+        q.normal=q.normal.yaw(-yaw).pitch(-pitch);
+    }
   ++gpu::frame.count;
   auto outsidePlane = [&](V p) {
     int mask = p.z < .045f;
@@ -606,7 +627,7 @@ void tri(Point a, Point b, Point c, int t, float light) {
     if (A != B) {
       float h = (.045f - l.p.z) / (r.p.z - l.p.z);
       out[count++] = {l.p + (r.p - l.p) * h, l.u + (r.u - l.u) * h,
-                      l.v + (r.v - l.v) * h};
+                      l.v + (r.v - l.v) * h, l.normal+(r.normal-l.normal)*h};
     }
   }
   for (int i = 2; i < count; i++)

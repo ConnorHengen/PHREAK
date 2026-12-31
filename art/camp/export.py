@@ -27,7 +27,7 @@ def publish(asset,out):
         mesh=obj.data
         tris=mesh.loop_triangles
         assert 0<len(tris)<=1500,(name,len(tris))
-        points=[];uvs=[];ids=[];weights=[];indices=[];lookup={}
+        points=[];normals=[];uvs=[];ids=[];weights=[];indices=[];lookup={}
         for tri in tris:
             for loop in tri.loops:
                 v=mesh.vertices[mesh.loops[loop].vertex_index]
@@ -41,11 +41,20 @@ def publish(asset,out):
                     total=sum(w for w,j in influences)
                     weights.append(([w/total for w,j in influences]+[0]*4)[:4])
                     ids.append(([j for w,j in influences]+[0]*4)[:4])
+                    # Keep a shared normal on both sides of a UV seam.
+                    normal=v.normal.normalized()
+                    if normal.length_squared<.5:
+                        normal=tri.normal.normalized()
+                    if normal.length_squared<.5:
+                        normal.z=1
+                    normals.append((normal.x,normal.z,-normal.y))
                     x,y,z=v.co
                     points.append((x,z,-y));uvs.append((u,1-t))
                 indices.append(lookup[key])
         attrs=dict(POSITION=pack(points,'VEC3'),TEXCOORD_0=pack(uvs,'VEC2'),
                    JOINTS_0=pack(ids,'VEC4','u1'),WEIGHTS_0=pack(weights,'VEC4'))
+        if asset=='mira':
+            attrs['NORMAL']=pack(normals,'VEC3')
         entry['primitives']=[dict(attributes=attrs,indices=pack(indices,'SCALAR','<u2'),material=0)]
     template['buffers'][0]['byteLength']=len(data)
     meta=json.dumps(template,separators=(',',':')).encode()

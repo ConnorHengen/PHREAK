@@ -124,18 +124,26 @@ void turntable(float angle) {
   copy_n(pixels, N, bg);
   V old = cam;
   float a = yaw, b = pitch, l = lens;
-  fill_n(depth, N, 0);
-  cam = {0, .945, -3.4};
+  // Four quarter-pixel offsets soften hair wisps and thin clothing seams.
+  static unsigned sums[220*H][3];
+  for(auto &s:sums)fill_n(s,3,0u);
   yaw = pitch = 0;
-  lens = 490;
+  lens = 508;
   id = 0;
-  alpine::showcase(angle);
-  for (int y = 0; y < H; y++) {
-    for (int x = 0; x < 220; x++) {
-      int k = y * W + x + 290;
-      if (depth[k] > 0)
-        bg[y * W + x + 30] = pixels[k];
+  for(float dx:{-.25f,.25f}) for(float dy:{-.25f,.25f}){
+    fill_n(depth,N,0);
+    cam={dx*3.4f/lens,.932f+dy*3.4f/lens,-3.4f};
+    alpine::showcase(angle);
+    for(int y=0;y<H;y++)for(int x=0;x<220;x++){
+      int k=y*W+x+290;
+      U c=depth[k]>0?pixels[k]:bg[y*W+x+30];
+      auto &s=sums[y*220+x];
+      s[0]+=c>>16&255; s[1]+=c>>8&255; s[2]+=c&255;
     }
+  }
+  for(int y=0;y<H;y++)for(int x=0;x<220;x++){
+    auto &s=sums[y*220+x];
+    bg[y*W+x+30]=rgb(s[0]/4,s[1]/4,s[2]/4);
   }
   copy_n(bg, N, pixels);
   cam = old;

@@ -24,6 +24,14 @@ void tune() {
 bool load() {
   tune();
   int w, h, n;
+  auto face=stbi_load("assets/divide/mira-face.png",&w,&h,&n,3);
+  if(!face || w!=384 || h!=256){
+    stbi_image_free(face);
+    return false;
+  }
+  for(int k=0;k<w*h;k++)
+    portraitTiles[k]=rgb(face[3*k],face[3*k+1],face[3*k+2]);
+  stbi_image_free(face);
   auto data = stbi_load("assets/alpine.png", &w, &h, &n, 3);
   if (!data || w != 512 || h != 512)
     return false;
@@ -56,9 +64,10 @@ bool load() {
     auto &pr = m->meshes[i].primitives[0];
     auto pos = cgltf_find_accessor(&pr, cgltf_attribute_type_position, 0),
          uv = cgltf_find_accessor(&pr, cgltf_attribute_type_texcoord, 0),
+         normals = cgltf_find_accessor(&pr,cgltf_attribute_type_normal,0),
          weights = cgltf_find_accessor(&pr,cgltf_attribute_type_weights,0),
          j = cgltf_find_accessor(&pr, cgltf_attribute_type_joints, 0);
-    if (!pos || !uv || !j)
+    if (!pos || !uv || !j || !normals || normals->count!=pos->count)
       return false;
     size_t count = pr.indices ? pr.indices->count : pos->count;
     if (!count || count > 4500 || count % 3 || pr.type != cgltf_primitive_type_triangles)
@@ -77,6 +86,10 @@ bool load() {
         return false;
       Vertex vertex{{a[0],a[1],a[2]},b[0],b[1],0};
       if (!skinWeights(vertex,weights,k,c)) return false;
+      float n[3];
+      if(!cgltf_accessor_read_float(normals,k,n,3)) return false;
+      vertex.normal={n[0],n[1],n[2]};
+      if(!(abs(vertex.normal.len()-1)<.01f)) return false;
       pieces[i].push_back(vertex);
     }
   }
@@ -153,15 +166,25 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
       auto v = part[k + j];
       if (knit)
         v.p.y = min(v.p.y, 1.681f);
-      p[j] = {v.pose(rig), v.u * 4, v.v * 4};
+      p[j] = {v.pose(rig), v.u * 4, v.v * 4, v.posedNormal(rig)};
       if (actor)
         id = 100 + actorIndex * 32 + v.joint;
     }
-    V n = (p[1].p - p[0].p).cross(p[2].p - p[0].p).unit();
     if (!knit)
       gpu::skinTriangle(&part[k]);
-    tri(p[0], p[1], p[2], 234 + int(p[0].u) + 4 * int(p[0].v),
-        1.04f + .4f * abs(n.z) + .21f * abs(n.x));
+    int swatch=int(p[0].u)+4*int(p[0].v);
+    int material=234+swatch;
+    if(i==0 && part[k].joint==5){
+      switch(swatch){
+      case 12: material=26; break; // skin
+      case 13: material=27; break; // hair
+      case 0: material=28; break;  // brows and lashes
+      case 3: material=29; break;  // lips
+      case 8: material=30; break;  // iris
+      case 11: material=31; break;
+      }
+    }
+    tri(p[0],p[1],p[2],material,1.f);
   }
 }
 void avatar(const Basis *rig, const int *worn, bool live) {
@@ -175,12 +198,30 @@ void avatar(const Basis *rig, const int *worn, bool live) {
     return;
   V a =
       rig[5].point({0, worn[0] >= 2 && worn[0] <= 6 ? 1.625f : 1.681f, -.158});
+  Point previous[11];
+  V across=rig[5].x;
   for (int j = 0; j < 7; j++) {
     float t = j / 6.f;
     V d = {live ? sway.offset * t * 1.82f : 0.f, -.34f - t,
            -.96f + t * .76f - (live ? trail.offset * t * 1.65f : 0)};
     V b = a + (rig[5].point(d.unit() * .074f) - rig[5].o);
-    pipe(a, b, .056f - .005f * j, j == 1 ? 39 : 247, 1.32);
+    // Transport the section frame along the simulated strand to avoid twisting.
+    V axis=(b-a).unit(), front=axis.cross(across).unit();
+    across=front.cross(axis).unit();
+    Point next[11];
+    constexpr float widths[]={.037f,.034f,.041f,.062f,.063f,.052f,.037f,.005f};
+    for(int k=0;k<=10;k++){
+      float angle=2*pi*k/10;
+      V n=across*cos(angle)+front*sin(angle);
+      if(!j)previous[k]={a+n*widths[0],.1f+.08f*k,.05f,n};
+      next[k]={b+n*widths[j+1],.1f+.08f*k,.05f+.125f*(j+1),n};
+      if(k){
+        int material=j==1?234:27;
+        tri(previous[k-1],previous[k],next[k],material,1.f);
+        tri(previous[k-1],next[k],next[k-1],material,1.f);
+      }
+    }
+    copy_n(next,11,previous);
     a = b;
   }
 }
@@ -190,10 +231,12 @@ void showcase(float angle, int single = -1) {
   for (int b = 0; b < 22; b++) {
     int s = b >= 14 ? 1 : -1, first = s < 0 ? 6 : 14;
     auto place = [&](V p) {
+      if(b==5)
+        p=pivot[5]+(p-pivot[5]).pitch(.12f).yaw(-.18f);
       if (b >= first && b < first + 4)
-        p = pivot[first + 1] + (p - pivot[first + 1]).roll(-s * 1.37f);
+        p = pivot[first + 1] + (p - pivot[first + 1]).roll(-s * 1.395f);
       if (b >= first + 4)
-        p.x *= 1.18f;
+        p.x *= 1.07f;
       return p.yaw(angle);
     };
     V a = place({});

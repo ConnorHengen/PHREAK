@@ -55,7 +55,7 @@ struct V {
 V X{1}, Y{0, 1}, Z{0, 0, 1}, cam;
 float cool, yaw, pitch, clockTime, bob, kick, hurt, reloadTime, flash, stridePose;
 unsigned char *glyphs;
-U fabric[512*512];
+U fabric[512*512], portraitTiles[384*256];
 U utility[256 * 256];
 U nightline[512 * 288];
 U deck[256 * 64], cashAtlas[128 * 192];
@@ -158,6 +158,14 @@ struct Vertex {
   int joint;
   int other = 0;
   float blend = 0;
+  V normal{};
+  V posedNormal(const Basis *rig) const {
+    auto rotate = [&](int j) {
+      return rig[j].x*normal.x + rig[j].y*normal.y + rig[j].z*normal.z;
+    };
+    V n=rotate(joint);
+    return blend ? (n+(rotate(other)-n)*blend).unit() : n;
+  }
   V pose(const Basis *rig) const {
     V a = rig[joint].point(p);
     return blend ? a + (rig[other].point(p) - a) * blend : a;

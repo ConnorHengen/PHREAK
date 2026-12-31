@@ -35,6 +35,7 @@ void materials() {
   tiles.resize(atlasSide * atlasSide);
   pack(0, 16, atlas, 256, 4, 64, 2);
   pack(22, 4, dock, 256, 2, 128, 1);
+  pack(26, 6, portraitTiles, 384, 3, 128, 1);
   pack(32, 12, patrol, 512, 4, 128, 2);
   pack(48, 16, arctic, 256, 4, 64, 1);
   enabled[56] = false;
