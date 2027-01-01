@@ -431,6 +431,7 @@ void saveGame(bool notify = true) {
   for (int i = 0; i < 10; ++i)
     if (visits.has(i))
       f.write((char *)&visits.rooms[i], sizeof g);
+  if(divide::active())powder::saveTracks(f);
   if (!f || notify) announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
 void menu(int n) {
@@ -555,6 +556,8 @@ void restore() {
     handTime = cut = 0;
     divide::taking = -1;
     divide::avalanche={};
+    divide::depositing=-1;
+    alpine::movement={};
     targeting = {};
     resetFreight();
     prepared = false;
@@ -569,7 +572,8 @@ void restore() {
     powder::clear();
     visits = restored;
     g = tmp;
-    for (auto &f : g.prints)
+    if(divide::active())powder::loadTracks(f);
+    else for (auto &f : g.prints)
       if (f.life > 0 && (f.side == 0 || f.side == 1) && abs(f.p.x) < 10300 &&
           abs(f.p.z) < 500 && isfinite(f.angle))
         stampSnow(f.p, f.angle, f.side, false);
@@ -583,7 +587,6 @@ void restore() {
     for (auto &d : drops)
       d = {};
     divide::taking = -1;
-    divide::avalanche={};
     divide::takeLeft = 0;
     divide::doorTurn = divide::openLocker() ? 1 : 0;
     handTime = 0;

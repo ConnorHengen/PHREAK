@@ -58,7 +58,66 @@ struct Tile {
 };
 Tile tiles[512], *active;
 unsigned serial;
+float coating=0,falling=0;
+// Integrate snowfall independently of rendering. Amortize settlement across
+// the cache so a blizzard never rewrites all 512 snow volumes on one frame.
+void settleWeather(float dt,float storm,bool exposed) {
+  coating=clamp(coating+dt*(exposed?.016f*storm:-.094f),0.f,1.f);
+  falling+=dt*(.45f+storm*.65f);
+  constexpr float interval=2.f/512;
+  static unsigned cursor=0;
+  while(falling>=interval){
+    falling-=interval;
+    Tile &t=tiles[cursor++%512];
+    if(t.level<0)continue;
+    bool live=false;
+    for(auto &row:t.bed)for(float &h:row){
+      h*=.954f;
+      live|=abs(h)>.012f;
+    }
+    for(int k=0;k<S*S;++k){
+      t.relief[k]=int(t.relief[k]*.966f);
+      t.nx[k]=int(t.nx[k]*.966f);
+      t.nz[k]=int(t.nz[k]*.966f);
+      live|=t.relief[k]!=0;
+    }
+    for(auto &row:t.volume.surface)for(float &h:row)h*=.95f;
+    if(!live)t.level=-1;
+  }
+}
+// Optional save trailer. Only the long-lived furrows need to survive a
+// checkpoint. Keep the resolution of the displacement grid at tile borders.
+void saveTracks(ostream &out){
+  out.write("SN01",4);
+  unsigned char frost=(unsigned char)(coating*255);
+  out.put(char(frost));
+  for(auto &t:tiles)if(t.level==g.level && t.disturbed){
+    out.write((char*)&t.x,sizeof t.x);
+    out.write((char*)&t.z,sizeof t.z);
+    for(auto &row:t.bed)for(float h:row)out.put(char(int(h*120)+64));
+  }
+}
+void loadTracks(istream &in){
+  char magic[4];
+  if(!in.read(magic,4) || string(magic,4)!="SN01")return;
+  int frost=in.get();
+  if(frost<0)return;
+  coating=frost/255.f;
+  for(auto &t:tiles){
+    int x,z;
+    if(!in.read((char*)&x,sizeof x)||!in.read((char*)&z,sizeof z))break;
+    if(x<0||x>10000||z<0||z>10000)return;
+    t={};
+    for(auto &row:t.bed)for(float &h:row){
+      int v=in.get();
+      if(v<0)return;
+      h=clamp((v-64)/120.f,-.25f,.9f);
+    }
+    t.x=x;t.z=z;t.disturbed=true;t.level=g.level;t.stamp=++serial;
+  }
+}
 void clear() {
+  coating=falling=0;
   for (auto &t : tiles)
     t.level = -1;
 }

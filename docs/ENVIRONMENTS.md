@@ -190,4 +190,12 @@ Run the exchange test for approach, axe, shelter, summit and hazard checks.
 
 The terrain mesh is the firm bed under a loose snow layer. Exposed mountain ground carries roughly 25–70 cm of powder depending on location. A swept contact writes signed height changes to a 6.25 cm lattice independently of the footstep cadence. Boot compression and tread normals add detail within the path. Previously compacted ground offers less resistance than fresh powder. This is a deformable heightfield, with a local mass model for boot contacts. The side banks are an approximation, not a particle simulation of the entire mountain.
 
-The cache holds 512 one-metre tiles. Fine displacement fades from eight to eleven metres around the camera. Old tracks disappear on eviction or reload. Run the exchange test to capture powder-walk.png, snow-track.png and snow-bank.png in the build directory. The test walks using the movement controller and checks for a continuous depression, raised edges and undisturbed snow beyond the path.
+The cache holds 512 one-metre tiles. Fine displacement fades from eight to eleven metres around the camera. Weather gradually fills tracks. Checkpoints preserve the current furrows in an optional SN01 trailer after the room data. Each metre uses 289 signed displacement samples encoded as bytes plus its coordinates. Fine tread normals are transient. Evicted tiles are lost. Run the exchange test to capture powder-walk.png, snow-track.png and snow-bank.png in the build directory. The test walks using the movement controller and checks for a continuous depression, raised edges and undisturbed snow beyond the path.
+
+### Expedition movement and weather
+
+Keep sprint and forward held when landing at moderate speed on a clear, nearly level stretch to roll. The character needs two metres of clearance and takes half the usual damage. Aiming, carrying cargo or crouching prevents the roll. Very high falls still do full damage. Back away over a ledge while facing it to attempt a catch. Move sideways to shimmy and press jump to mantle.
+
+The controller drives ordinary gait from distance travelled. Mantles use timed vertical and horizontal curves. Rolls use a programmed velocity curve and skeletal tuck. These actions do not extract root motion from authored animation clips. The camera retracts immediately at obstructions and eases back out. Grip framing and landing compression have independent smoothing.
+
+Snow builds on exposed surfaces of the avatar and melts in shelter. The two avalanche chutes accumulate collision ridges as the debris settles. The completed avalanche flags reproduce those ridges when revisiting the area. The low crossings are outside the central debris tongue.

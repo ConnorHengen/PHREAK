@@ -40,12 +40,17 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   bool swimming = hero && immersed(e.p),
        useHands =
            hero && ((divide::active() &&
-                     (divide::slopePose > .05f || divide::taking >= 0)) ||
+                     (divide::slopePose > .05f || divide::taking >= 0 || alpine::movement.roll>0)) ||
                     handTime > 0 || hacking || cut || heldCargo >= 0 ||
                     g.grip.mode || g.ride || swimming || g.sip || g.dropTime);
   auto world = [&](V p) {
     if (hero) {
       if(divide::active()){
+        auto &m=alpine::movement;
+        float brace=.25f*sin(m.stumble*pi)+.11f*alpine::gait*m.snow;
+        p.y-=brace*clamp(p.y,0.f,1.f);
+        p.z+=brace*max(0.f,p.y-.65f);
+        p.x+=.055f*alpine::gait*gaitAxis.dot(X.yaw(state.facing))*max(0.f,p.y-.7f);
         p.z+=divide::edgeLean*(.065f+.025f*sin(clockTime*5))*max(0.f,p.y-.8f);
         if(g.grip.mode==2)p.z-=.27f*divide::swingTime*sin((.72f-divide::swingTime)*10)*max(0.f,1.45f-p.y);
       }
@@ -237,7 +242,9 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
           V ledge{side * .24f, 1.65f + .04f * side * sin((g.p.x + g.p.z) * 9),
                   .35f};
           float pull = clamp(g.grip.progress, 0.f, 1.f);
-          V mantle{side * .23f, 1.65f - .78f * pull, .35f - .22f * pull};
+          // Hold the lip while the root rises, releasing after the hips clear.
+          V mantle{side*.23f,clamp(g.grip.top.y-g.p.y+.035f,.67f,1.69f),
+                   .37f-.25f*pull};
           V axe{side * .24f,
                 1.67f + .24f * side * sin(g.p.y * alpine::motion.rung), .35f};
           float total = mix[1] + mix[2] + mix[3] + mix[4] + mix[5];
@@ -263,6 +270,48 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     reach(rig, -1, left + (feed - left) * t, state.facing);
   }
   if(hero && !poseOnly && divide::active())characterBlend.apply(rig,e.p,state.facing);
+  if(hero && divide::active() && alpine::movement.roll>0){
+    auto &m=alpine::movement;
+    // Fold the spine and knees around their joints, then carry the
+    // resulting pose through the shoulder roll without scaling the body.
+    float t=1-m.roll;
+    float tuck=clamp(min(t,1-t)*4.f,0.f,1.f);
+    float bearing=atan2(m.rollAxis.x,m.rollAxis.z);
+    auto rotate=[&](Basis &b,V centre,float angle){
+      auto spin=[&](V v){return v.yaw(-bearing).pitch(angle).yaw(bearing);};
+      b.o=centre+spin(b.o-centre);
+      b.x=spin(b.x);b.y=spin(b.y);b.z=spin(b.z);
+    };
+    V hip=e.p+Y*.92f;
+    for(int side:{-1,1}){
+      int i=side<0?10:18;
+      V foot=hip+X.yaw(bearing)*(side*.16f)-Y*.29f-m.rollAxis*.03f;
+      V ankle=rig[i+2].point(pivot[i+2]);
+      ankle=ankle+(foot-ankle)*tuck;
+      V start=rig[i].point(pivot[i]);
+      V knee=hinge(start,ankle,.43f,.40f,m.rollAxis);
+      V r=X.yaw(bearing);
+      for(int j=0;j<2;j++){
+        V a=j?knee:start,y=(a-(j?ankle:knee)).unit(),z=r.cross(y).unit();
+        rig[i+j]=jointFrame(a,pivot[i+j],y.cross(z),y,z);
+      }
+      rig[i+2]=rig[i+3]=jointFrame(ankle,pivot[i+2],r,Y,m.rollAxis);
+    }
+    for(int i:{1,2,3,4,5,6,7,8,9,14,15,16,17})
+      rotate(rig[i],hip,-1.05f*tuck);
+    rotate(rig[5],rig[5].point(pivot[5]),-.72f*tuck);
+    for(int side:{-1,1}){
+      int hand=side<0?9:17;
+      V wrist=rig[hand].point(pivot[hand]);
+      V target=hip+m.rollAxis*.22f+X.yaw(bearing)*(side*.19f);
+      reach(rig,side,wrist+(target-wrist)*tuck,bearing);
+    }
+    V centre=hip+m.rollAxis*(.27f*tuck);
+    for(auto &b:rig){
+      rotate(b,centre,-2*pi*t*t*(3-2*t));
+      b.o=b.o-Y*(.39f*tuck);
+    }
+  }
   if (poseOnly)
     return;
   gpu::skeleton(rig);

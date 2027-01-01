@@ -31,7 +31,7 @@ void reload() {
 #include "cargo_actions.hpp"
 #include "patrol.hpp"
 void fire() {
-  if (divide::active() && (divide::taking >= 0 || divide::slopePose > .05f))
+  if (divide::active() && (divide::taking >= 0 || divide::slopePose > .05f || alpine::movement.roll>0))
     return;
   if (braced && crouch)
     return;

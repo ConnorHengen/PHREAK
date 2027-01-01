@@ -38,7 +38,10 @@ struct Avalanche {
     age += dt;
     if (age < 0)
       return false;
+    depositing=zone;
+    depositProgress=blend((age-3.5f)/2.5f);
     if (age >= 6) {
+      depositing=-1;
       g.ascent.flags |= flag(zone);
       zone = -1;
       return false;

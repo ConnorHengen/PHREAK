@@ -45,9 +45,10 @@ void tickTake(float dt) {
   }
 }
 } // namespace divide
-void update(float dt, Pad::Stick move = pad.move()) {
+void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK)) {
   if (divide::active()) {
     g.journeySeconds += dt;
+    powder::settleWeather(dt,spindrift(g.p),outside(g.p));
     int previous = g.localTeam;
     divide::deploy();
     if (previous != g.localTeam) {
@@ -296,7 +297,7 @@ void update(float dt, Pad::Stick move = pad.move()) {
   if (dir.len() > 1)
     dir = dir.unit();
   bool sprint =
-      k[SDL_SCANCODE_LSHIFT] || pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK);
+      k[SDL_SCANCODE_LSHIFT] || runHeld;
   if(divide::active()&&divide::riding()){
     jumpBuffer=0;
     float before = g.ascent.car[0];
@@ -314,7 +315,7 @@ void update(float dt, Pad::Stick move = pad.move()) {
   } else if (g.grip.mode) {
     gripTick(dir.z, dt, dir.x);
   } else {
-    if (slideRequest) {
+    if (slideRequest && !alpine::movement.roll) {
       slideRequest = false;
       if (!slideRest && !braced && !immersed(g.p) && !g.transit &&
           g.stage != 2 && abs(g.vy) < .01f && heldCargo < 0 &&
@@ -341,6 +342,24 @@ void update(float dt, Pad::Stick move = pad.move()) {
       float loose = 1 - powder::sink(probe.x, probe.z);
       if(!divide::active() || abs(g.p.y-divide::terrainAt(g.p))<.08f)
         motion = motion * (1 - (divide::active()?.68f:.36f) * powder::depthAt(probe) * loose);
+    }
+    auto &m=alpine::movement;
+    if(divide::active()){
+      bool grounded=abs(g.vy)<.01f && abs(ground(g.p)-g.p.y)<.09f;
+      float deep=0;
+      if(grounded && outside(g.p) && abs(g.p.y-divide::terrainAt(g.p))<.08f){
+        V front=g.p+(motion.len()>.0001f?motion.unit():gaitAxis)*.44f;
+        deep=clamp(powder::depthAt(front)*(1-powder::sink(front.x,front.z))*1.7f,0.f,1.f);
+      }
+      m.snow+=(deep-m.snow)*(1-exp(-dt*8));
+      if(grounded){
+        m.air=motion*(1/max(.0001f,dt));
+        if(m.roll>0)motion=m.rollAxis*(dt*(1.4f+2.8f*m.tuck()));
+        else motion=motion*(1-.62f*m.stumble);
+      }else if(!ladderCooldown && !immersed(g.p)){
+        if(dt>0)m.air=m.air+(motion*(1/dt)-m.air)*(1-exp(-dt*3.8f));
+        motion=m.air*dt;
+      }
     }
     if (slideLeft > 0) {
       if (jumpBuffer || immersed(g.p)) {
@@ -384,9 +403,9 @@ void update(float dt, Pad::Stick move = pad.move()) {
       ladderCooldown = max(0.f, ladderCooldown - dt);
       motion = motion * .25f + ladderImpulse * dt;
     }
-    if (divide::active() && abs(g.vy) > .02f)
+    if (divide::active() && !alpine::movement.roll && abs(g.vy) > .02f)
       jumpGrab(dir.yaw(moveYaw));
-    if (divide::active() && !g.grip.mode && motion.len() > .0001f &&
+    if (divide::active() && !m.roll && !g.grip.mode && motion.len() > .0001f &&
         !ladderCooldown) {
       V axis = motion.unit();
       if (planted && !sprint && !jumpBuffer && !slideLeft && !immersed(g.p)) {
@@ -413,6 +432,14 @@ void update(float dt, Pad::Stick move = pad.move()) {
       }
     }
     if(!pushingEdge)divide::edgePush=0;
+    // A short downward sweep catches a lip when the player steps backwards
+    // off a platform while still facing it. Sprint and deliberate drops bypass it.
+    if(divide::active() && !g.grip.mode && !ladderCooldown && !sprint &&
+       !slideLeft && dir.z<-.5f && g.vy<0 && g.vy>-8.5f){
+      V face=Z.yaw(g.angle);
+      V lip=g.p+face*.67f+Y*1.85f;
+      tryLedge(face,ground(lip));
+    }
     motion.z += beltSpeed(g.p) * dt;
     bool wet = immersed(g.p);
     if (wet) {
@@ -472,9 +499,22 @@ void update(float dt, Pad::Stick move = pad.move()) {
               ground(g.p) + ((deepWater(g.p) || shallows(g.p)) ? .035f : 0.f)) {
         if (g.vy < -6 && !immersed(g.p))
           footfall(outside(g.p), true);
+        bool roll=divide::active() && g.vy < -8.4f && g.vy > -14.f &&
+                  !immersed(g.p) && !crouch && sprint && dir.z>.6f &&
+                  !aim && !slideLeft && !handTime && heldCargo<0;
+        if(roll){
+          V axis=Z.yaw(moveYaw);
+          for(float ahead:{.45f,.95f,1.5f,2.f}){
+            V q=g.p+axis*ahead;
+            if(!valid(q)||abs(ground(q)-ground(g.p))>.29f)roll=false;
+          }
+          if(roll){m.roll=1;m.rollAxis=axis;jumpBuffer=0;}
+        }
+        if(divide::active() && !roll && g.vy < -7.25f && !immersed(g.p))
+          m.stumble=clamp((-g.vy-7.f)/4,.2f,1.f);
         if(divide::active() && g.vy < -9.f && !deepWater(g.p) && !immersed(g.p)){
           int damage = min(100, int((g.vy*g.vy - 81)*.46f)+1);
-          g.hp -= damage;
+          g.hp -= roll ? max(1,damage/2) : damage;
           hurt = max(hurt,.85f);
           pad.pulse(4);
           sound(68,.3f,.76f);
@@ -511,7 +551,8 @@ void update(float dt, Pad::Stick move = pad.move()) {
                                  : .27f) -
                        gaitLength) *
                       min(1.f, dt * 12);
-        bob += actual.len() * (sprint ? 1.92f : 2.54f);
+        bob += actual.len() * (sprint ? 1.92f : 2.54f)*(1+.20f*m.snow);
+        gaitLength*=1-.95f*m.snow*dt;
         stridePose = actual.len() > .001f ? bob : 0;
         if (int(prev / pi) != int(bob / pi)) {
           bool snow = outside(g.p);
@@ -528,7 +569,8 @@ void update(float dt, Pad::Stick move = pad.move()) {
             stampSnow(pos, bearing, foot, sprint);
           }
         }
-        if (jumpBuffer > 0 && g.stage != 2) {
+        if (jumpBuffer > 0 && g.stage != 2 && !m.roll) {
+          if(divide::active() && dt>0)m.air=actual*(1/dt);
           // Clear the 1.22 m pool lip even at the trough of the swell.
           bool swimming = immersed(g.p);
           g.vy = swimming ? 7.55f : 6.85f;

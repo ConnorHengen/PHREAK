@@ -218,9 +218,11 @@ void gripTick(float push, float dt, float side = 0) {
     if (jumpBuffer) {
       jumpBuffer = 0;
       r.mode = 3;
+      r.progress=0;
     }
   } else {
-    float t = min(1.f, r.progress += dt * 2.44f);
+    float rate=divide::active() ? 1.f/(.31f+.21f*max(0.f,r.top.y-r.base.y)) : 2.44f;
+    float t = min(1.f, r.progress += dt * rate);
     auto ease = [](float u) {
       u = clamp(u, 0.f, 1.f);
       return u * u * (3 - 2 * u);
@@ -260,7 +262,7 @@ void tryLedge(V d, float h) {
     return;
   V n = d.unit(), dest = g.p + n * .67f;
   dest.y = h;
-  if (n.dot(Z.yaw(g.angle)) < .56f || !valid(dest) ||
+  if ((!divide::active() && n.dot(Z.yaw(g.angle)) < .56f) || !valid(dest) ||
       abs(ground(dest) - h) > .06f)
     return;
   V hold = g.p;
@@ -270,6 +272,10 @@ void tryLedge(V d, float h) {
   detachCover();
   crouch = false;
   g.grip = {2, hold, dest, n};
+  if(divide::active()){
+    divide::swingTime=.72f;
+    alpine::movement.air={};
+  }
   g.p = hold;
   g.vy = jumpBuffer = 0;
   targeting = {};

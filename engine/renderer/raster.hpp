@@ -536,10 +536,12 @@ void rasterBand(const BatchFace &face, int low, int high) {
         float g2=glint*glint, g4=g2*g2, g8=g4*g4, g16=g8*g8;
         float strength=(t==26 || t==246)?.10f:t==27?.24f:t==249?.84f:.49f;
         if(t>=66 && t<80) strength=shellGloss;
-        if(divide::active() && g.cold>.22f && !viewmodel &&
-           ((t>=234 && t<246) || (t>=66 && t<78))){
-          float snowLine=max(0.f,n.y*.88f+.16f);
-          color=composite(color,0xffd9e9ff,(g.cold-.22f)*snowLine*.64f);
+        bool coated=divide::active() && id==710 && !viewmodel && powder::coating>.01f &&
+                  (t==27 || (t>=234 && t<=249) || (t>=66 && t<78));
+        if(coated){
+          float flecks=.8f+.2f*sin(u*148+sin(v*101)*5);
+          float snowLine=clamp(n.y*.91f+.19f,0.f,1.f);
+          color=composite(color,0xffe3f1ff,powder::coating*snowLine*flecks);
         }
         intensity*=.59f+.69f*key+.52f*rim*rim+strength*g16*g8;
       } else if (!viewmodel && t != 64 && t != 65)
@@ -568,7 +570,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
       }
       if (gpu::capture) {
         auto &hit = gpu::frame.visible[index];
-        hit.tag = tag;
+        hit.tag = (id==710 && powder::coating>.01f && smooth) ? 0 : tag;
         hit.light = intensity;
         hit.deferred = 0;
         gpu::previous[index] = src;

@@ -97,7 +97,7 @@ void stream() {
       bool lodge = p.x >= 2026 && p.x <= 2045 && p.z >= 314 && p.z <= 334;
       if (!clinic && !lodge && fade > 0 && room(p) < 0 && !onDeck(p))
         h += fade * powder::depthAt(p);
-      return h;
+      return h+runout(p.x,p.z);
     };
     auto vertex = [&](int i, int j) {
       int sx = j == 0 ? south : j == 16 ? north : step;
@@ -156,10 +156,10 @@ void stream() {
         // Use the same world-space displacement on both sides of every seam.
         if (step == 1 && powder::lookup(a.x, a.z) && !sheltered(a) &&
             abs(a.x - cam.x) < 12 && abs(a.z - cam.z) < 12 &&
-            abs(tile.grid[j][i] - terrainAt(a)) < .08f && room(a) < 0) {
+            abs(tile.grid[j][i]+runout(a.x,a.z) - terrainAt(a)) < .08f && room(a) < 0) {
           constexpr int cuts = powder::cuts;
           auto snowHeight=[&](int x,int z,V v){
-            return max(0.f,v.y-tile.grid[z][x]);
+            return max(0.f,v.y-tile.grid[z][x]-runout(v.x,v.z));
           };
           float ha=snowHeight(i,j,a),hb=snowHeight(i+1,j,b),
                 hc=snowHeight(i+1,j+1,c),he=snowHeight(i,j+1,e);

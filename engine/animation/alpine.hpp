@@ -115,7 +115,12 @@ struct Strand {
     offset = clamp(offset + speed * dt, -.89f, .89f);
   }
 };
-Strand sway, trail;
+Strand sway, trail, pack;
+struct Movement {
+  V air{},rollAxis{};
+  float snow=0, roll=0, stumble=0, camera=0, grip=0;
+  float tuck() const {return sin(pi*roll);}
+} movement;
 float lastTurn;
 // Crossfade hand targets independently of locomotion. Avoid restarting
 // the transition on secondary passes (reflections and aiming).
@@ -162,6 +167,12 @@ void tick(float dt) {
     gripMix[mode]+=(float(g.grip.mode==mode)-gripMix[mode])*(1-exp(-dt*14.f));
   approach(swim, immersed(g.p) && g.vy <= 0);
   approach(airborne, abs(g.vy) > .1f && !g.grip.mode && !g.ride);
+  auto &m=movement;
+  m.roll=max(0.f,m.roll-dt/.64f);
+  m.stumble=max(0.f,m.stumble-dt/.46f);
+  m.grip+=(float(g.grip.mode!=0)-m.grip)*(1-exp(-dt*10));
+  m.camera+=(.16f*sin(m.stumble*pi)+.27f*m.tuck()-m.camera)*(1-exp(-dt*14));
+  pack.tick(-local.y*3.f+sin(2*stridePose)*gait*7.f,dt);
   sway.tick(turn * 9 - local.x * 6 + sin(stridePose) * 31, dt);
   trail.tick(clamp(-g.vy * 7, -44.f, 44.f) + abs(local.z) * 7 +
                  (stridePose ? 11 * cos(stridePose * 2) : 0),
@@ -214,8 +225,16 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
 void avatar(const Basis *rig, const int *worn, bool live) {
   piece(0, rig, false, worn[0]);
   for (int i = 0; i < 5; i++)
-    if (worn[i] >= 0)
-      piece(1 + i * 12 + worn[i], rig);
+    if (worn[i] >= 0) {
+      if(i==4 && live){
+        Basis straps[22];
+        copy_n(rig,22,straps);
+        for(auto &b:straps)b.o=b.o+b.y*clamp(pack.offset*.25f,-.035f,.035f);
+        gpu::skeleton(straps);
+        piece(1+i*12+worn[i],straps);
+        gpu::skeleton(rig);
+      } else piece(1+i*12+worn[i],rig);
+    }
     else if (i >= 1 && i <= 3)
       piece(60 + i, rig);
   if (worn[0] == 10)
@@ -226,7 +245,7 @@ void avatar(const Basis *rig, const int *worn, bool live) {
   V across=rig[5].x;
   for (int j = 0; j < 7; j++) {
     float t = j / 6.f;
-    V d = {live ? sway.offset * t * 1.82f : 0.f, -.42f - t,
+    V d = {live ? (sway.offset * 1.82f + movement.snow*.17f*sin(clockTime*3))*t : 0.f, -.42f - t,
            -.92f + t * .88f - (live ? trail.offset * t * 1.65f : 0)};
     V b = a + (rig[5].point(d.unit() * .068f) - rig[5].o);
     // Transport the section frame along the simulated strand to avoid twisting.

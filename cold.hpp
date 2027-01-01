@@ -54,6 +54,44 @@ void snowfall() {
     float gust=.5f+.5f*sin(clockTime*1.18f+cam.z*.033f);
     float wind=clockTime*(2.f+clamp((cam.z-320)/300,0.f,5.f))
                -1.4f*cos(clockTime*1.18f+cam.z*.033f);
+    // Low drifting spindrift crosses the ground in gusts. Depth is
+    // inverse distance, so the closest objects stay legible in whiteouts.
+    if(storm>1.35f){
+      float veil=clamp((storm-1.35f)*.31f,0.f,.8f)*(.35f+.65f*gust);
+      for(int y=0;y<H;y+=2){
+        float sheet=.55f+.45f*sin(y*.054f+wind*.67f);
+        for(int x=0;x<W;x+=2){
+          float a=veil*(.63f+.37f*sheet)*clamp(1-depth[y*W+x]*4,0.f,1.f);
+          for(int k:{0,1,W,W+1}){
+            int index=y*W+x+k;
+            if(depth[index]<.25f)pixels[index]=shade(pixels[index],1-a,a);
+          }
+        }
+      }
+    }
+    // The wind carries low plumes across the slope. Project each plume
+    // into the depth buffer so it disappears behind rocks and the player.
+    if(storm>1.1f){
+      for(int j=0;j<18;j++){
+        V p=cam+cameraAxis*(4.f+(j%7)*2.2f);
+        p.x=floor(p.x/24)*24+fmod(24.f+wind*1.6f+j*7.73f,24.f);
+        p.z=floor(p.z/6)*6+fmod(j*2.64f,6.f);
+        p.y=divide::terrainAt(p)+.48f;
+        V v=p-cam;
+        float z=v.dot(cameraAxis);
+        if(z<3 || z>22)continue;
+        int cx=400+int(lens*v.dot(rightAxis)/z),cy=225-int(lens*v.dot(upAxis)/z);
+        float w=1.85f*lens/z,h=.29f*lens/z;
+        float opacity=.19f*gust*clamp((storm-1.f)*.55f,0.f,1.f);
+        for(int y=max(0,int(cy-h));y<min(H,int(cy+h));++y)
+          for(int x=max(0,int(cx-w));x<min(W,int(cx+w));++x){
+            int k=y*W+x;
+            float u=(x-cx)/w,v=(y-cy)/h;
+            float a=max(0.f,1-u*u-v*v)*opacity;
+            if(depth[k]*z<1)pixels[k]=shade(pixels[k],1-a,a);
+          }
+      }
+    }
     auto wrap=[](float a,float size){return a-size*floor(a/size+.5f);};
     for(int i=0;i<int(1400+storm*1300);i++){
       int layer=i%3;

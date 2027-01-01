@@ -264,11 +264,25 @@ float raw(float x, float z) {
 // The fine mesh and collision queries share the same two triangles per cell.
 bool loadCrags();
 float cragFloor(V p, float bed, bool *ice = nullptr);
+// The slide leaves a high central tongue and a low crossing to either
+// side. Apply it after streaming so worker threads never touch live flags.
+inline int depositing=-1;
+inline float depositProgress=0;
+float runout(float x,float z){
+  int k=z<1200?0:1;
+  float u=x-sites[k*2].x,v=z-sites[k*2].z+74;
+  if(abs(v)>13 || abs(u)>16)return 0;
+  float amount=(g.ascent.flags & (1u<<(30+k)))?1.f:k==depositing?depositProgress:0.f;
+  float crest=v-1.5f*sin(u*.38f);
+  return amount*blend((16-abs(u))/9)*blend((11-abs(crest))/8)*
+         (2.75f+.38f*sin(u*.91f+v*.57f));
+}
 float terrainAt(V p) {
   float x = floor(p.x), z = floor(p.z), a = p.x - x, b = p.z - z;
-  float h = raw(x, z), k = raw(x + 1, z + 1);
-  float bed = a > b ? h * (1 - a) + raw(x + 1, z) * (a - b) + k * b
-               : h * (1 - b) + raw(x, z + 1) * (b - a) + k * a;
+  auto bedAt=[](float u,float v){return raw(u,v)+runout(u,v);};
+  float h = bedAt(x, z), k = bedAt(x + 1, z + 1);
+  float bed = a > b ? h * (1 - a) + bedAt(x + 1, z) * (a - b) + k * b
+               : h * (1 - b) + bedAt(x, z + 1) * (b - a) + k * a;
   return p.z < 350 && p.z > 240 && abs(p.x-2016)<80 ? cragFloor(p,bed) : bed;
 }
 struct Solid {
@@ -612,6 +626,9 @@ namespace divide {
 #include "avalanche.hpp"
 void start() {
   avalanche={};
+  alpine::movement={};
+  depositing=-1;
+  powder::clear();
   g.ascent.flags = (1u << 20) | anchorage;
   g.p = village() - Z * 23;
   g.p.y = floorAt(g.p);

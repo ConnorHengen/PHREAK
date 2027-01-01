@@ -46,8 +46,11 @@ void followPlayer() {
   float focus = zoom;
   V boom = X.yaw(yaw) * ((.69f - .17f * focus) * shoulder) -
            axis * (3.12f - 1.48f * focus) + Y * (.55f - .31f * focus);
-  if(divide::active() && g.grip.mode)
-    boom=boom-X.yaw(yaw)*(.31f*shoulder)+Y*.23f;
+  if(divide::active()){
+    auto &m=alpine::movement;
+    boom=boom+(Y*.23f-X.yaw(yaw)*(.31f*shoulder))*m.grip;
+    boom=boom-Y*m.camera-axis*(.18f*m.tuck());
+  }
   if (g.ride) {
     float t = min(1.f, g.rideTime / (g.ride == 3 ? 2.10f : 2.75f));
     t = t * (.35f + .65f * t);
@@ -61,6 +64,14 @@ void followPlayer() {
                                      : (!valid(q) || q.y < ground(q) + .19f)))
       break;
     clear = i / 40.f;
+  }
+  if(divide::active() && clear<1 && clear>0){
+    float blocked=clear+.025f;
+    for(int j=0;j<4;j++){
+      float probe=(clear+blocked)*.5f;
+      if(divide::cameraClear(eye+boom*probe))clear=probe;
+      else blocked=probe;
+    }
   }
   boomReach = g.ride ? 1.f : min(boomReach, clear);
   cam = eye + boom * boomReach;

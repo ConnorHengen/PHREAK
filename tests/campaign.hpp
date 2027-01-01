@@ -173,6 +173,18 @@ int campaignTest() {
            powder::sink(start.x+.7f,z)!=0)return 714;
       }
       shoot(start+V{1,0,1.4f},-.87f,-.78f,"snow-bank.png");
+      stringstream checkpoint;
+      powder::saveTracks(checkpoint);
+      powder::clear();
+      powder::loadTracks(checkpoint);
+      powder::indexTiles();
+      float packed=powder::sink(start.x,start.z+1);
+      if(packed<.55f)return 715;
+      powder::settleWeather(24.f,3.f,true);
+      if(powder::sink(start.x,start.z+1)>packed*.45f || powder::coating<.9f)return 716;
+      shoot(start,0,-.65f,"snow-refill.png");
+      powder::settleWeather(12.f,0,false);
+      if(powder::coating>.01f)return 717;
       g=saved;
       bob=oldBob;
       stridePose=0;
@@ -187,6 +199,24 @@ int campaignTest() {
       g.vy=-12.f;
       update(.01f);
       if(g.hp>=hp || g.vy!=0)return 713;
+      int damage=hp-g.hp;
+      g=initial;
+      g.p.y+=.04f;
+      g.vy=-12.f;
+      update(.01f,{0,-1},true);
+      if(!alpine::movement.roll || hp-g.hp>=damage)return 719;
+      thirdPerson=true;
+      for(int frame=0;frame<68;++frame){
+        update(.01f,{0,-1},true);
+        if(frame==29){
+          g.look=-.27f;
+          scene();
+          record("shoulder-roll.png");
+        }
+      }
+      if(alpine::movement.roll || g.p.z-initial.p.z<1.f)return 720;
+      alpine::movement={};
+      powder::clear();
       g=initial;
       hurt=0;
       thirdPerson=true;
@@ -201,6 +231,8 @@ int campaignTest() {
         g.p.y = ground(g.p);
         if (!slide.trigger() || slide.advance(.5f))
           return 696;
+        V runout=divide::sites[i*2]-Z*74;
+        float before=divide::terrainAt(runout);
         int hits = 0;
         for (int j = 0; j < 550; j++) {
           if (j == 214) {
@@ -211,6 +243,8 @@ int campaignTest() {
           }
           hits += slide.advance(1.f / 60);
         }
+        if(divide::terrainAt(runout)<before+2.f ||
+           divide::runout(runout.x+17,runout.z)!=0)return 718;
         if (hits != 1 || slide.zone != -1 ||
             !(g.ascent.flags & slide.flag(i)) || slide.trigger())
           return 697;
