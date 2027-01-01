@@ -168,6 +168,13 @@ int campaignTest() {
     };
     shoot(g.p, 0, .22, "divide-start.png");
     {
+      float time=clockTime,cold=g.cold;
+      clockTime=94.f;scene();record("clear-pass.png");
+      clockTime=19.f;scene();record("storm-pass.png");
+      g.cold=.89f;frost();record("frozen-pass.png");
+      g.cold=cold;clockTime=time;
+    }
+    {
       V start=g.p;
       auto saved=g;
       float oldBob=bob;
@@ -534,7 +541,7 @@ int campaignTest() {
     }
     if(mesh.size()>4500 || mesh.size()<3600)return 660;
     for(auto &piece:alpine::pieces)
-      if(piece.empty() || piece.size()>4500)return 661;
+      if(piece.empty() || piece.size()>6000)return 661;
     for(auto &b:divide::freight){
       auto p=divide::dock(true)+V{b.x,0,b.z};
       if(valid(p)||abs(divide::coverTop(p)-p.y-b.h)>.01f)return 662;

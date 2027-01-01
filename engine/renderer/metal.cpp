@@ -50,7 +50,7 @@ fragment float4 surfaceColor(Out o [[stage_in]],constant Globals& g [[buffer(1)]
    }
    col*=1.f+g.source.w*(1.f-d2/49.f)/(1.f+.25f*d2)*(1.f-1.31f*shadow);
  }
- float fog=min(.96f,g.projection.w/(o.pos.w*o.pos.w));
+ float fog=min(.97f,g.projection.w/(o.pos.w*o.pos.w+g.projection.w));
  col=mix(col,float3(142,163,168)/255.f,fog);
  if(g.projection.z>0)col=floor(saturate(col)*255.f/8.f)*(8.f/255.f);
  return float4(col,1);

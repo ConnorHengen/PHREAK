@@ -10,7 +10,7 @@ blender -b art/divide/Stations.blend --python-exit-code 1 -P art/camp/stations.p
 cmake --build build --target refresh_assets
 ```
 
-The character scene shows the thermal base, operator and warden. Reveal the other meshes in the Outliner. Hide overlapping layers while editing. The offset between the three figures is for inspection. Character exports use mesh-local bind positions, so apply mesh edits in Edit Mode. Preserve the object names, atlas UV islands, 22 named joints and rest transforms. Apply geometry modifiers before publishing and keep the armature modifier. Normalize weights to one or two influences per vertex. The selected weight with greatest influence drives hit regions. Mixed triangles are skinned on the CPU before submission. The JSON files define the slot order and bind transforms. The exporter checks every mesh against the 1,500 triangle ceiling.
+The character scene shows the thermal base, operator and warden. Reveal the other meshes in the Outliner. Hide overlapping layers while editing. The offset between the three figures is for inspection. Character exports use mesh-local bind positions, so apply mesh edits in Edit Mode. Preserve the object names, atlas UV islands, 22 named joints and rest transforms. Apply geometry modifiers before publishing and keep the armature modifier. Normalize weights to one or two influences per vertex. The selected weight with greatest influence drives hit regions. Mixed triangles are skinned on the CPU before submission. The JSON files define the slot order and bind transforms. The exporter checks every mesh against the 2,000 triangle ceiling for Mira and equipment (1,500 for other actors).
 
 The 1,479–1,480 triangle expedition figures include their outfits. Independent handheld props, dynamic hair and game effects are outside these mesh counts. The first migration welded and reduced the earlier bind meshes in Blender and assigned transition weights. The saved scenes are the source for subsequent edits. Older C++ mesh compilers generate an incompatible layout.
 
@@ -72,7 +72,7 @@ progress is transient. Loading a checkpoint discards any unfinished reach.
 After exporting Mira, rebuild the game and refresh the build assets. Run
 `./phreak --icons` inside the build directory and copy the numbered gear PNGs
 0 through 59 from its assets/icons directory to the source assets/icons.
-Keep each piece at or below 1,500 triangles with unit normals and normalized joint
+Keep each player piece at or below 2,000 triangles with unit normals and normalized joint
 weights. The campaign test exercises every field case and records
 `depot-reach.png`.
 

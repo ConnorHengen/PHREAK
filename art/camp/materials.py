@@ -73,5 +73,5 @@ for key,a,b in zip(['field','field-normal','field-orm'],panel,rock):
 v,u=np.mgrid[:128,:128]
 edge=np.minimum(abs(u-28),abs(u-98))
 weave=1.7*np.sin((u+v)*np.pi/2)+cloth_rng.normal(0,1.4,u.shape)
-cloth=weave+6*np.cos(u*np.pi/32)-9*(edge<=2)+16*(edge==1)*(v%4<3)
-Image.fromarray(np.clip(np.array([64,55,78])+cloth[...,None],0,255).astype('uint8')).save(out/'thermal.png')
+cloth=weave+3*np.cos(u*np.pi/32)-9*(edge<=2)+16*(edge==1)*(v%4<3)
+Image.fromarray(np.clip(np.array([61,52,73])+cloth[...,None],0,255).astype('uint8')).save(out/'thermal.png')

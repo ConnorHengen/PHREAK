@@ -54,7 +54,7 @@ def publish(asset,out):
         if name == "Thermal tights" or name.startswith("Trousers_"):
             check_inseam(mesh, name)
         tris=mesh.loop_triangles
-        assert 0<len(tris)<=1500,(name,len(tris))
+        assert 0<len(tris)<=(2000 if asset=="mira" and not name.startswith("Rope_team") and name not in ("Medic","Surveyor","Operator","Porter","Guide","Scout","Hunter") else 1500),(name,len(tris))
         points=[];normals=[];uvs=[];ids=[];weights=[];indices=[];lookup={}
         for tri in tris:
             for loop in tri.loops:

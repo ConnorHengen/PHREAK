@@ -51,7 +51,7 @@ float4 ps(Out o):SV_Target{
    }
    col*=1.f+source.w*(1.f-d2/49.f)/(1.f+.25f*d2)*(1.f-1.31f*shadow);
  }
- float fog=min(.96,projection.w/(o.pos.w*o.pos.w));
+ float fog=min(.97f,projection.w/(o.pos.w*o.pos.w+projection.w));
  col=lerp(col,float3(142,163,168)/255.,fog);
  if(projection.z>0)col=floor(saturate(col)*255./8.)*(8./255.);
  return float4(col,1);

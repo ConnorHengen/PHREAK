@@ -545,15 +545,24 @@ void rasterBand(const BatchFace &face, int low, int high) {
           float snowLine=clamp(n.y*.91f+.19f,0.f,1.f);
           color=composite(color,0xffe3f1ff,powder::coating*snowLine*flecks);
         }
-        intensity*=.59f+.69f*key+.52f*rim*rim+strength*g16*g8;
+        // Broad studio key and restrained edge light. Keep skin out of the
+        // hard white specular response used for glass.
+        float satin=(t==249 || t==27) ? .19f*g8 : 0.f;
+        intensity*=.48f+.59f*key+.32f*rim*rim+strength*g16*g8+satin;
       } else if (!viewmodel && t != 64 && t != 65)
         intensity = optics::response(t, u, v, index, color, norm,
                                      (cameraAxis * (-1) +
                                       rightAxis * ((400 - x) / lens) +
                                       upAxis * ((y - 225) / lens)),
                                      intensity);
-      float fog = min(
-          .96f, z * z * fogDensity);
+      if(divide::active() && !viewmodel && t!=223 && t!=224 && t!=63){
+        // Compress highlight luminance before the RGB8 write, keeping hue.
+        float peak=max({color>>16&255u,color>>8&255u,color&255u})*intensity;
+        if(peak>185.f) intensity*=(185.f+66.f*(peak-185.f)/(peak-119.f))/peak;
+        if(!smooth) intensity*=.94f-.15f*clamp(fogDensity*510.f,0.f,1.f);
+      }
+      float optical=z*z*fogDensity;
+      float fog=min(.97f,optical/(1.f+optical));
       U src = shade(color, intensity * (1 - fog), fog);
       if (t >= 116 && t <= 118)
         src = color;

@@ -82,7 +82,7 @@ bool load() {
     if (!pos || !uv || !j || !normals || normals->count!=pos->count)
       return false;
     size_t count = pr.indices ? pr.indices->count : pos->count;
-    if (!count || count > 4500 || count % 3 || pr.type != cgltf_primitive_type_triangles)
+    if (!count || count > ((i<64 || i>=76)?6000:4500) || count % 3 || pr.type != cgltf_primitive_type_triangles)
       return false;
     for (size_t index = 0; index < count; index++) {
       size_t k =
