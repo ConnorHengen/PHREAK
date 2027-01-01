@@ -156,13 +156,26 @@ int campaignTest() {
     shoot(g.p, 0, .22, "divide-start.png");
     {
       V start=g.p;
-      thirdPerson=false;
-      for(int j=0;j<7;j++){
-        V p=start+Z*(.75f+j*.48f)+X*(j%2?.11f:-.11f);
-        p.y=ground(p);
-        stampSnow(p,0,j%2,true);
+      auto saved=g;
+      float oldBob=bob;
+      for(int j=0;j<165;++j){
+        update(.01f,{0,-1});
+        if(j%8==0) powder::indexTiles();
       }
+      g.look=-.34f;
+      scene();
+      record("powder-walk.png");
+      thirdPerson=false;
       shoot(start,0,-.65f,"snow-track.png");
+      for(int j=1;j<=32;++j){
+        float z=start.z+j*.1f;
+        if(powder::sink(start.x,z)<.6f || min(powder::sink(start.x+.36f,z),powder::sink(start.x-.36f,z))>=0 ||
+           powder::sink(start.x+.7f,z)!=0)return 714;
+      }
+      shoot(start+V{1,0,1.4f},-.87f,-.78f,"snow-bank.png");
+      g=saved;
+      bob=oldBob;
+      stridePose=0;
       powder::clear();
       auto initial=g;
       int hp=g.hp;

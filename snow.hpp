@@ -2,7 +2,21 @@
 namespace powder {
 #include "engine/snow_volume.hpp"
 constexpr int R = 64, S = R + 2;
+// Duplicate boundary vertices so both sides of a metre seam receive
+// exactly the same swept contact, including the displaced shoulder.
+constexpr int cuts = 16;
 struct Tile {
+  float bed[cuts+1][cuts+1]{};
+  bool disturbed=false;
+  float pathDepth(float xWorld,float zWorld) const {
+    float u=(xWorld-x)*cuts,v=(zWorld-z)*cuts;
+    int i=clamp(int(u),0,cuts-1),j=clamp(int(v),0,cuts-1);
+    auto line=[&](int row){
+      auto &h=bed[row];
+      return h[i]+(h[i+1]-h[i])*(u-i);
+    };
+    return line(j)+(line(j+1)-line(j))*(v-j);
+  }
   SnowVolume volume;
   int x, z, level = -1;
   float height, slope;
@@ -48,14 +62,15 @@ void clear() {
   for (auto &t : tiles)
     t.level = -1;
 }
-void press(V p, float angle, int side, float slope, float strength) {
-  for (int z = int(floor(p.z - .37f)); z <= floor(p.z + .37f); z++)
-    for (int x = int(floor(p.x - .37f)); x <= floor(p.x + .37f); x++) {
+template<class Apply>
+void visit(V p, float slope, float radius, Apply apply) {
+  for (int z = int(floor(p.z - radius)); z <= floor(p.z + radius); z++)
+    for (int x = int(floor(p.x - radius)); x <= floor(p.x + radius); x++) {
       float y = p.y + slope * (z - p.z);
       Tile *best = tiles;
       for (auto &t : tiles) {
         if (t.level == g.level && t.x == x && t.z == z &&
-            abs(t.height - y) < .09f) {
+            (divide::active() || abs(t.height - y) < .09f)) {
           best = &t;
           break;
         }
@@ -63,7 +78,7 @@ void press(V p, float angle, int side, float slope, float strength) {
           best = &t;
       }
       if (best->level != g.level || best->x != x || best->z != z ||
-          abs(best->height - y) >= .09f) {
+          (!divide::active() && abs(best->height - y) >= .09f)) {
         *best = {};
         best->level = g.level;
         best->x = x;
@@ -72,8 +87,42 @@ void press(V p, float angle, int side, float slope, float strength) {
         best->slope = slope;
       }
       best->stamp = ++serial;
-      best->imprint(p, angle, side, strength);
+      apply(*best);
     }
+}
+void press(V p, float angle, int side, float slope, float strength) {
+  visit(p,slope,.37f,[&](Tile &t){t.imprint(p, angle, side, strength);});
+}
+// Sweep the entire path, independently of footfall events. Positive values
+// are compressed depth fractions. Negative values bank powder at the edges.
+void plough(V a,V b,float radius) {
+  V d=b-a;
+  d.y=0;
+  float distance2=d.dot(d);
+  if(distance2>1.f)return; // teleports and respawns
+  float span=radius+.23f;
+  visit((a+b)*.5f,0,span+.5f*sqrt(distance2),[&](Tile &tile){
+    int x0=max(0,int(floor((min(a.x,b.x)-span-tile.x)*cuts)));
+    int x1=min(cuts,int(ceil((max(a.x,b.x)+span-tile.x)*cuts)));
+    int z0=max(0,int(floor((min(a.z,b.z)-span-tile.z)*cuts)));
+    int z1=min(cuts,int(ceil((max(a.z,b.z)+span-tile.z)*cuts)));
+    for(int j=z0;j<=z1;j++)for(int i=x0;i<=x1;i++){
+      V q={tile.x+float(i)/cuts-a.x,0,tile.z+float(j)/cuts-a.z};
+      float t=clamp(q.dot(d)/max(distance2,.000001f),0.f,1.f);
+      float r=(q-d*t).len();
+      // Wind-packed clumps break up the edge. Use global sample positions
+      // so the shape stays fixed when the walker turns or backtracks.
+      float x=tile.x+float(i)/cuts,z=tile.z+float(j)/cuts;
+      r+=.017f*sin(x*16+z*8)+.012f*sin(z*23-x*6);
+      if(r>=span)continue;
+      float &value=tile.bed[j][i];
+      float u=clamp((r-radius+.10f)/.18f,0.f,1.f);
+      float pressure=(.73f+.065f*sin(x*11-z*5))*(1-u*u*(3-2*u));
+      if(pressure>0)value=max(value,pressure);
+      else if(value<=0)value=min(value,-.23f*sin(pi*(r-radius-.08f)/.15f));
+      tile.disturbed=true;
+    }
+  });
 }
 bool sample(float u, float v, float &coverage, float &light, const Tile *tile) {
   int k = (1 + clamp(int((1 - v) * R), 0, R - 1)) * S + 1 +
@@ -113,12 +162,19 @@ float sink(float x, float z) {
     return 0;
   int a = 1 + clamp(int((x - t->x) * R), 0, R - 1),
       b = 1 + clamp(int((z - t->z) * R), 0, R - 1);
-  if(divide::active())return clamp(2.5f*t->volume.compression(x-t->x,z-t->z)-t->relief[b*S+a]/300.f,-.35f,1.f);
+  if(divide::active()){
+    float path=t->pathDepth(x,z);
+    float boot=2.5f*t->volume.compression(x-t->x,z-t->z)-t->relief[b*S+a]/300.f;
+    return clamp(path+boot*(1-max(0.f,path)),-.3f,.97f);
+  }
   return clamp(-t->relief[b * S + a] / 90.f, 0.f, 1.f);
 }
 float depthAt(V p) {
   float base = g.level == 1 ? .23f : g.level == 3 ? .46f : .34f;
-  if(divide::active())base=.32f+.32f*clamp((p.z-300)/1600,0.f,1.f);
+  if(divide::active()){
+    float drift=.075f*sin(p.x*.42f+p.z*.24f)+.06f*sin(p.z*.79f-p.x*.17f);
+    return .385f+drift+.18f*clamp((p.z-300)/1600,0.f,1.f);
+  }
   return base * (.88f + .27f * sin(p.x * .78f + p.z * .41f) +
                  .19f * sin(p.z * 1.18f - p.x * .4f));
 }

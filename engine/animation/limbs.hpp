@@ -1,3 +1,5 @@
+namespace divide { float terrainAt(V); }
+bool outside(V);
 // Bind axes are +Y up for legs and +/-X along each arm.
 Basis jointFrame(V joint, V bind, V x, V y, V z) {
   return {joint - x * bind.x - y * bind.y - z * bind.z, x, y, z};
@@ -33,6 +35,11 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
     float floorY = ground(foot);
     foot.y = e.p.y + (.10f + .15f * lift) * scale +
              clamp(floorY - e.p.y, -.21f, .24f);
+    if(hero && divide::active() && lift>0 && outside(e.p) &&
+       abs(e.p.y-divide::terrainAt(e.p))<.08f){
+      float loose=clamp(1-powder::sink(foot.x,foot.z),0.f,1.f);
+      foot.y+=lift*min(.19f,powder::depthAt(foot)*.42f)*loose;
+    }
     V stance = foot;
     if (hero && (alpine::airborne || g.ride || alpine::swim || slideLeft)) {
       foot = e.p + r * (side * .14f) + Y * .14f;

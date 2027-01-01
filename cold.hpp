@@ -1,3 +1,4 @@
+namespace divide { float terrainAt(V); }
 void stampSnow(V p, float angle, int side, bool running) {
   float slope = !divide::active() && g.level ? (section(p.z + .1f).y - section(p.z - .1f).y) * 5 : 0;
   powder::press(p, angle, side, slope,
@@ -12,6 +13,8 @@ void stepTrack(int walker, V a, V b) {
   float len = d.len();
   if (len < .0001f || len > .4f)
     return;
+  if(divide::active() && abs(b.y-divide::terrainAt(b))<.09f)
+    powder::plough(a,b,.18f);
   distance[walker] += len;
   if (distance[walker] < .56f)
     return;

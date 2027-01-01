@@ -96,7 +96,7 @@ void stream() {
       bool clinic = p.x >= 1994 && p.x <= 2006 && p.z >= 294 && p.z <= 313;
       bool lodge = p.x >= 2026 && p.x <= 2045 && p.z >= 314 && p.z <= 334;
       if (!clinic && !lodge && fade > 0 && room(p) < 0 && !onDeck(p))
-        h += fade * min(.16f, .32f * powder::depthAt(p));
+        h += fade * powder::depthAt(p);
       return h;
     };
     auto vertex = [&](int i, int j) {
@@ -153,23 +153,25 @@ void stream() {
       for (int i = 0; i < 16; i += step) {
         V a = vertex(i, j), b = vertex(i + step, j),
           c = vertex(i + step, j + step), e = vertex(i, j + step);
-        // Only refine tracked cells. Shared borders stay pinned to the
-        // coarse triangle edges so the neighbouring cells need no skirts.
+        // Use the same world-space displacement on both sides of every seam.
         if (step == 1 && powder::lookup(a.x, a.z) && !sheltered(a) &&
             abs(a.x - cam.x) < 12 && abs(a.z - cam.z) < 12 &&
-            abs(a.y - terrainAt(a)) < .24f && room(a) < 0) {
-          constexpr int cuts = 16;
+            abs(tile.grid[j][i] - terrainAt(a)) < .08f && room(a) < 0) {
+          constexpr int cuts = powder::cuts;
+          auto snowHeight=[&](int x,int z,V v){
+            return max(0.f,v.y-tile.grid[z][x]);
+          };
+          float ha=snowHeight(i,j,a),hb=snowHeight(i+1,j,b),
+                hc=snowHeight(i+1,j+1,c),he=snowHeight(i,j+1,e);
           V prev[cuts + 1];
-          float fade =
-              blend((12 - max(abs(a.x - cam.x), abs(a.z - cam.z))) / 4);
           for (int row = 0; row <= cuts; row++) {
             V left{}, diag{};
             for (int col = 0; col <= cuts; col++) {
               float u = float(col) / cuts, v = float(row) / cuts;
               V p = a + (b - a) * u + (e - a) * v + (a + c - b - e) * min(u, v);
-              if (row && col && row < cuts && col < cuts)
-                p.y -=
-                    fade * min(.19f, .46f * powder::depthAt(p)) * powder::sink(p.x, p.z);
+              float fade=blend((11-max(abs(p.x-cam.x),abs(p.z-cam.z)))/3);
+              float blanket=ha+(hb-ha)*u+(he-ha)*v+(ha+hc-hb-he)*min(u,v);
+              p.y-=fade*blanket*powder::sink(p.x,p.z);
               if (row && col) {
                 float track=fade*powder::sink(p.x-.5f/cuts,p.z-.5f/cuts);
                 face(diag, prev[col], p,track);

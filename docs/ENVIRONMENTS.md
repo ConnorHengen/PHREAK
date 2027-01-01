@@ -185,3 +185,9 @@ simulations. The districts remain separate local coordinate systems.
 The route logic lives in game/expedition.hpp, the visible structures in
 game/refuges.hpp and the interaction and hazard logic in actions.hpp.
 Run the exchange test for approach, axe, shelter, summit and hazard checks.
+
+### Deformable mountain snow
+
+The terrain mesh is the firm bed under a loose snow layer. Exposed mountain ground carries roughly 25–70 cm of powder depending on location. A swept contact writes signed height changes to a 6.25 cm lattice independently of the footstep cadence. Boot compression and tread normals add detail within the path. Previously compacted ground offers less resistance than fresh powder. This is a deformable heightfield, with a local mass model for boot contacts. The side banks are an approximation, not a particle simulation of the entire mountain.
+
+The cache holds 512 one-metre tiles. Fine displacement fades from eight to eleven metres around the camera. Old tracks disappear on eviction or reload. Run the exchange test to capture powder-walk.png, snow-track.png and snow-bank.png in the build directory. The test walks using the movement controller and checks for a continuous depression, raised edges and undisturbed snow beyond the path.

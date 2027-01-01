@@ -45,7 +45,7 @@ void tickTake(float dt) {
   }
 }
 } // namespace divide
-void update(float dt) {
+void update(float dt, Pad::Stick move = pad.move()) {
   if (divide::active()) {
     g.journeySeconds += dt;
     int previous = g.localTeam;
@@ -277,7 +277,7 @@ void update(float dt) {
     g.shutter = min(4.f, g.shutter + 2 * dt);
   const auto *k = SDL_GetKeyboardState(nullptr);
   auto down = [&](SDL_Scancode s) { return int(k[s]); };
-  auto move = pad.move(), look = pad.look();
+  auto look = pad.look();
   bool aim = pad.axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > .3f ||
              down(SDL_SCANCODE_LCTRL);
   if (divide::active() && (divide::slopePose > .05f || g.grip.mode))
@@ -335,8 +335,12 @@ void update(float dt) {
                                          : aim    ? 2.7f
                                                   : 4));
     if (powder::deep() && outside(g.p) && abs(g.vy) < .01f) {
-      float loose = 1 - powder::sink(g.p.x, g.p.z);
-      motion = motion * (1 - .36f * powder::depthAt(g.p) * loose);
+      V probe=g.p;
+      if(divide::active() && motion.len()>.0001f)
+        probe=probe+motion.unit()*.43f;
+      float loose = 1 - powder::sink(probe.x, probe.z);
+      if(!divide::active() || abs(g.p.y-divide::terrainAt(g.p))<.08f)
+        motion = motion * (1 - (divide::active()?.68f:.36f) * powder::depthAt(probe) * loose);
     }
     if (slideLeft > 0) {
       if (jumpBuffer || immersed(g.p)) {
@@ -476,6 +480,7 @@ void update(float dt) {
           sound(68,.3f,.76f);
           if(g.hp<=0){session=false;menu(4);return;}
         }
+        bool landing=g.vy < -3.f;
         g.p.y = ground(g.p);
         g.vy = 0;
         float prev = bob;
@@ -483,6 +488,24 @@ void update(float dt) {
         actual.y = 0;
         if (actual.len() > .0001f)
           gaitAxis = actual.unit();
+        if(divide::active() && (actual.len()>.0001f || landing) &&
+           outside(g.p) && !immersed(g.p) && abs(g.p.y-divide::terrainAt(g.p))<.08f){
+          float pace=sprint?1.92f:2.54f;
+          V sway=gaitAxis.cross(Y)*(landing || slideLeft ? 0.f:.046f);
+          powder::plough(landing?g.p:stepStart+sway*sin(bob),
+                         g.p+sway*sin(bob+actual.len()*pace),
+                         landing?.34f:slideLeft?.32f:.212f);
+          if(landing || int(bob*3)!=int((bob+actual.len()*pace)*3)){
+            V right=gaitAxis.cross(Y);
+            for(int k=0;k<(landing?18:6);k++){
+              float sign=k%2?1.f:-1.f;
+              V dir=landing?Z.yaw(k*2.4f):right*sign;
+              drops[nextDrop++%192]={g.p+dir*.21f+Y*(powder::depthAt(g.p)*.86f),
+                dir*(.65f+.18f*(k%4))+Y*(1.4f+.26f*(k%5))-gaitAxis*.44f,
+                .26f+.025f*(k%5),0xffd6ecffu};
+            }
+          }
+        }
         gaitLength += ((crouch   ? .18f
                         : sprint ? .43f
                                  : .27f) -

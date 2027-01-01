@@ -394,6 +394,11 @@ void rasterBand(const BatchFace &face, int low, int high) {
               intensity *= .86f + .12f * abs(norm.y)+.055f*(light-1);
             }
             if (auto tile = powder::lookup(wx, wz)) {
+              if(divide::active() && tile->disturbed && z<12){
+                float cut=tile->pathDepth(wx,wz)*clamp((12.f-z)*.25f,0.f,1.f);
+                intensity*=1-.39f*cut;
+                color=composite(color,0xff789fcbu,max(0.f,cut)*.32f);
+              }
               float weight = 0, shade = 1;
               if (powder::sample(wx - tile->x, 1 - (wz - tile->z), weight,
                                  shade, tile))
