@@ -249,14 +249,22 @@ void avatar(const Basis *rig, const int *worn, bool live) {
     a = b;
   }
 }
+float previewTime = 0;
 // Use a relaxed pose on the equipment turntable. No animation state changes.
 void showcase(float angle, int single = -1) {
   Basis pose[22]{};
   for (int b = 0; b < 22; b++) {
     int s = b >= 14 ? 1 : -1, first = s < 0 ? 6 : 14;
     auto place = [&](V p) {
-      if(b==5)
-        p=pivot[5]+(p-pivot[5]).pitch(.12f).yaw(-.18f);
+      float breath = sin(previewTime * 1.83f);
+      float shift = sin(previewTime * 1.19f);
+      if (b == 5)
+        p=pivot[5]+(p-pivot[5]).pitch(.12f+.021f*breath).yaw(-.18f+.085f*shift);
+      if (b < 10 || (b >= 14 && b < 18)) {
+        p.x += .012f*shift;
+        p.y += .008f*breath*clamp((p.y-.94f)*2,0.f,1.f);
+      } else
+        p.x += .012f*shift*clamp((p.y-.18f)/.74f,0.f,1.f);
       if (b >= first && b < first + 4)
         p = pivot[first + 1] + (p - pivot[first + 1]).roll(-s * 1.395f);
       if (b >= first + 4)

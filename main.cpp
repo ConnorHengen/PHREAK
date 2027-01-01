@@ -996,6 +996,7 @@ int main(int argc, char **argv) {
       continue;
     }
     if (!playing && screen == 5 && field::page == 2) {
+      alpine::previewTime += dt;
       float spin = pad.move().x;
       field::turn = remainder(field::turn + spin * dt * 3.4f, 2 * pi);
     }

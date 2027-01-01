@@ -154,6 +154,31 @@ int campaignTest() {
       record(name);
     };
     shoot(g.p, 0, .22, "divide-start.png");
+    {
+      V start=g.p;
+      thirdPerson=false;
+      for(int j=0;j<7;j++){
+        V p=start+Z*(.75f+j*.48f)+X*(j%2?.11f:-.11f);
+        p.y=ground(p);
+        stampSnow(p,0,j%2,true);
+      }
+      shoot(start,0,-.65f,"snow-track.png");
+      powder::clear();
+      auto initial=g;
+      int hp=g.hp;
+      g.p.y+=.04f;
+      g.vy=-6.9f;
+      update(.01f);
+      if(g.hp!=hp || g.vy!=0)return 712;
+      g.p.y+=.04f;
+      g.vy=-12.f;
+      update(.01f);
+      if(g.hp>=hp || g.vy!=0)return 713;
+      g=initial;
+      hurt=0;
+      thirdPerson=true;
+      g.look=.22f;
+    }
     if(!divide::introduction()||!valid(g.p))return 650;
     {
       auto initial = g;
@@ -199,18 +224,32 @@ int campaignTest() {
         float floor = ground(g.p);
         g.p.y = floor;
         if (!valid(g.p) ||
-            abs(ground(foot) - foot.y - (d < 6 ? 1.91f : .37f)) > .025f) {
+            abs(ground(foot) - foot.y - 1.91f) > .025f) {
           fprintf(stderr, "case %d invalid approach or lid\n", d);
           return 689;
         }
         if (divide::depotNear() != d)
           return 682;
-        if (d < 6) {
+        {
           divide::use();
           if (!divide::lockerOpen(d) || valid(foot))
             return 694;
           divide::lockerHinge[d] = 1;
         }
+        auto lookAtSlot = [&](V slot) {
+          V v=slot-g.p-Y*1.58f;
+          g.angle=atan2(v.x,v.z);
+          g.look=atan2(v.y,hypot(v.x,v.z));
+        };
+        if(d==0){
+          bool tp=thirdPerson;
+          thirdPerson=false;
+          shoot(foot-Z*2.12f,0,-.29f,"locker-stock.png");
+          thirdPerson=tp;
+          g.p=foot-Z*.8f;
+          g.p.y=ground(g.p);
+        }
+        lookAtSlot(divide::parcelAt(d));
         int before = g.bag[0];
         divide::use();
         divide::tickTake(.4f);
@@ -219,12 +258,12 @@ int campaignTest() {
         divide::tickTake(.31f);
         if (g.bag[0] <= before || divide::stocked(d))
           return 684;
-        if (d >= 9)
-          continue;
-        for (int id : divide::kitsAt[d]) {
+        if (d >= 9) { divide::use(); continue; }
+        for (int j=0;j<6;++j) {
+          int id=divide::kitsAt[d][d==0?j:5-j];
           if (id < 0)
             continue;
-          if (divide::nextPiece(d) != id)
+          if (d==0 && divide::nextPiece(d) != id)
             return 685;
           if (id == 13) {
             bool perspective = thirdPerson;
@@ -234,6 +273,7 @@ int campaignTest() {
             g.p = foot - Z * .8f;
             g.p.y = ground(g.p);
           }
+          lookAtSlot(divide::pieceAt(d,id));
           divide::use();
           divide::tickTake(.36f);
           if (divide::taking != divide::clothing + id ||
@@ -247,13 +287,12 @@ int campaignTest() {
           if (!g.outfit.has(id / 12, id % 12))
             return 687;
         }
-        if (d < 6) {
+        {
           divide::use();
           if (divide::lockerOpen(d))
             return 695;
           divide::lockerHinge[d]=0;
-        } else if (divide::depotNear() != -1)
-          return 688;
+        }
       }
       handTime = 0;
       g = initial;

@@ -79,7 +79,7 @@ void update(float dt) {
     {
       using namespace divide;
       doorTurn += clamp(float(openLocker()) - doorTurn, -4 * dt, 4 * dt);
-      for (int d = 0; d < 6; d++)
+      for (int d = 0; d < 11; d++)
         lockerHinge[d] +=
             clamp(float(lockerOpen(d)) - lockerHinge[d], -dt * 3.6f, dt * 3.6f);
       tickTake(dt);
@@ -373,6 +373,7 @@ void update(float dt) {
         announce("ROOFTOP   /   SIGNAL LOCKED");
       }
     }
+    bool pushingEdge=false;
     V stepStart = g.p;
     bool planted = abs(g.vy) < .001f && abs(ground(g.p) - g.p.y) < .011f;
     if (divide::active() && ladderCooldown > 0) {
@@ -388,7 +389,10 @@ void update(float dt) {
         V ahead = g.p + axis * .28f;
         if (ground(ahead) < g.p.y - 1.18f) {
           divide::edgeLean = min(1.f, divide::edgeLean + dt * 11);
-          motion = {};
+          pushingEdge=true;
+          divide::edgePush += dt;
+          if(divide::edgePush < .48f || crouch)
+            motion = {};
         }
       } else if (!planted) {
         for (float reach : {.4f, .56f, .67f}) {
@@ -404,6 +408,7 @@ void update(float dt) {
         }
       }
     }
+    if(!pushingEdge)divide::edgePush=0;
     motion.z += beltSpeed(g.p) * dt;
     bool wet = immersed(g.p);
     if (wet) {
@@ -463,6 +468,14 @@ void update(float dt) {
               ground(g.p) + ((deepWater(g.p) || shallows(g.p)) ? .035f : 0.f)) {
         if (g.vy < -6 && !immersed(g.p))
           footfall(outside(g.p), true);
+        if(divide::active() && g.vy < -9.f && !deepWater(g.p) && !immersed(g.p)){
+          int damage = min(100, int((g.vy*g.vy - 81)*.46f)+1);
+          g.hp -= damage;
+          hurt = max(hurt,.85f);
+          pad.pulse(4);
+          sound(68,.3f,.76f);
+          if(g.hp<=0){session=false;menu(4);return;}
+        }
         g.p.y = ground(g.p);
         g.vy = 0;
         float prev = bob;

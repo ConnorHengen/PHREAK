@@ -536,7 +536,7 @@ V destination() {
   return g.p.y < crown().y + 5.7f ? ladderFoot() : crown() + Y * 6;
 }
 float slopePose = 0;
-float lockerHinge[6]{};
+float lockerHinge[11]{};
 V uphill = Z;
 void move(V d) {
   if (d.len() < .00001f)
@@ -560,7 +560,7 @@ void move(V d) {
   // A box top is a landing, never a slope that can be walked up.
   if (feet && diff > .24f && y > terrainAt(q) + .05f)
     return;
-  if (feet && floor > terrainAt(g.p) + .4f && diff < -.35f)
+  if (feet && diff < -.35f && (floor > terrainAt(g.p) + .4f || diff < -1.18f))
     feet = false;
   if (feet && abs(diff) > .24f && abs(diff) > d.len() * 11.431f + .001f)
     return;
@@ -617,8 +617,8 @@ void start() {
   g.p.y = floorAt(g.p);
   g.outfit.owned[0] =
       1u << 2; // Nordic knit. Sport shades are in the rental locker.
-  slopePose = edgeLean = swingTime = 0;
-  fill_n(lockerHinge,6,0.f);
+  edgePush = slopePose = edgeLean = swingTime = 0;
+  fill_n(lockerHinge,11,0.f);
   taking = -1;
   takeLeft = doorTurn = 0;
   for (int k = 0; k < 4; k++) {
@@ -690,12 +690,12 @@ string promptText() {
   if (taking >= 0)
     return "";
   if (int d = depotNear(); d >= 0) {
-    if(d<6 && crouch && lockerOpen(d))return "E / CLOSE LOCKER";
+    if(crouch && lockerOpen(d))return "E / CLOSE LOCKER";
     if(!lockerOpen(d))return "E / OPEN LOCKER";
-    if(d<6 && (nextPiece(d)<0 && !stocked(d)))return "E / CLOSE LOCKER";
-    if (stocked(d))
+    if(!stocked(d) && (d>=9 || nextPiece(d)<0))return "E / CLOSE LOCKER";
+    int piece=selectedItem(d);
+    if (piece<0)
       return d >= 3 && d < 6 ? "E / TAKE AMMO AND SODA" : "E / TAKE SODA";
-    int piece=nextPiece(d);
     return string("E / TAKE ")+garment[piece/12][piece%12];
   }
   if (int i = fixtureNear(); i >= 0)

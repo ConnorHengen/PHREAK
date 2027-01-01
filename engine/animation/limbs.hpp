@@ -76,7 +76,18 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
         z = r.cross(y).unit();
       rig[i + j] = jointFrame(a, pivot[i + j], y.cross(z), y * scale, z);
     }
-    rig[i + 2] = rig[i + 3] = jointFrame(foot, pivot[i + 2], r, Y, f);
+    float pitch = 0;
+    if (hero) {
+      float grade = ground(foot + f * .14f) - ground(foot - f * .07f);
+      if (abs(grade) < .15f)
+        pitch = atan2(grade, .21f) * (1 - min(lift, 1.f));
+      pitch += lift * clamp(swing * 2.1f - .28f, -.78f, .36f);
+      pitch += (-.48f - pitch) * alpine::airborne;
+      pitch += (-.94f - pitch) * alpine::swim;
+      pitch += (-.13f - pitch) * alpine::climb;
+    }
+    V toe = f * cos(pitch) + Y * sin(pitch);
+    rig[i + 2] = rig[i + 3] = jointFrame(foot, pivot[i + 2], r, toe.cross(r), toe);
   }
 }
 void reach(Basis *rig, int side, V wrist, float angle) {

@@ -96,7 +96,7 @@ void stream() {
       bool clinic = p.x >= 1994 && p.x <= 2006 && p.z >= 294 && p.z <= 313;
       bool lodge = p.x >= 2026 && p.x <= 2045 && p.z >= 314 && p.z <= 334;
       if (!clinic && !lodge && fade > 0 && room(p) < 0 && !onDeck(p))
-        h += fade * .16f * powder::depthAt(p) * (1 - powder::sink(p.x, p.z));
+        h += fade * min(.16f, .32f * powder::depthAt(p));
       return h;
     };
     auto vertex = [&](int i, int j) {
@@ -114,7 +114,7 @@ void stream() {
       }
       return V{float(x + i), h, float(z + j)};
     };
-    auto face = [](V a, V b, V c) {
+    auto face = [](V a, V b, V c, float track=0.f) {
       V n = (b - a).cross(c - a).unit();
       bool inside = room((a + b + c) * (1.f / 3)) >= 0;
       if (inside)
@@ -143,6 +143,10 @@ void stream() {
       float drift = .055f * sin(a.x * .072f + a.z * .034f) +
                     .045f * sin(a.z * .133f - a.y * .16f);
       float shade = .8f + .45f * abs(n.y) + .22f * n.x + drift;
+      if(track!=0){
+        mat=48;
+        shade=clamp(.99f-.45f*track+.22f*n.x-.16f*n.z+drift,.39f,1.36f);
+      }
       tri(uv(a), uv(b), uv(c), mat, shade);
     };
     for (int j = 0; j < 16; j += step)
@@ -154,7 +158,7 @@ void stream() {
         if (step == 1 && powder::lookup(a.x, a.z) && !sheltered(a) &&
             abs(a.x - cam.x) < 12 && abs(a.z - cam.z) < 12 &&
             abs(a.y - terrainAt(a)) < .24f && room(a) < 0) {
-          constexpr int cuts = 12;
+          constexpr int cuts = 16;
           V prev[cuts + 1];
           float fade =
               blend((12 - max(abs(a.x - cam.x), abs(a.z - cam.z))) / 4);
@@ -165,10 +169,11 @@ void stream() {
               V p = a + (b - a) * u + (e - a) * v + (a + c - b - e) * min(u, v);
               if (row && col && row < cuts && col < cuts)
                 p.y -=
-                    fade * .15f * powder::depthAt(p) * powder::sink(p.x, p.z);
+                    fade * min(.19f, .46f * powder::depthAt(p)) * powder::sink(p.x, p.z);
               if (row && col) {
-                face(diag, prev[col], p);
-                face(diag, p, left);
+                float track=fade*powder::sink(p.x-.5f/cuts,p.z-.5f/cuts);
+                face(diag, prev[col], p,track);
+                face(diag, p, left,track);
               }
               if (row)
                 diag = prev[col];
@@ -455,20 +460,18 @@ void depotModels() {
   for (int d = 0; d < 11; d++) {
     if (!available(d))
       continue;
-    int i = d < 9 ? nextPiece(d) : -1;
     V foot = depotAt(d);
-    bool held = i >= 0 && taking == clothing + i;
-    if (!held && (foot - cam).len() > 34)
+    if ((foot - cam).len() > 34)
       continue;
-    if (d < 6) {
-      box(foot + V{-.37f, 0, .22f}, {.74f, 1.91f, .04f}, 124);
-      for (float x : {-.37f, .34f})
-        box(foot + V{x, 0, -.26f}, {.03f, 1.9f, .5f}, 127);
-      for (float y : {.01f, .30f, 1.54f, 1.87f})
-        box(foot + V{-.35f, y, -.255f}, {.7f, .035f, .48f}, 120);
-      pipe(foot + V{-.34f, 1.47f, 0}, foot + V{.34f, 1.47f, 0}, .018f, 123);
-      V a = foot + V{-.365f, .025f, -.27f},
-        w = X.yaw(lockerHinge[d] * 1.73f) * .73f, h = Y * 1.84f;
+    {
+      box(foot + V{-.5f,0,.24f}, {1,1.91f,.04f},124);
+      for(float x:{-.5f,.47f})
+        box(foot+V{x,0,-.26f},{.03f,1.91f,.5f},127);
+      for(float y:{.01f,.41f,1.54f,1.87f})
+        box(foot+V{-.47f,y,-.255f},{.94f,.035f,.495f},120);
+      pipe(foot+V{-.47f,1.47f,0},foot+V{.47f,1.47f,0},.018f,123);
+      V a=foot+V{-.495f,.025f,-.27f},
+        w=X.yaw(lockerHinge[d]*1.73f)*.99f,h=Y*1.84f;
       V normal = Y.cross(w).unit();
       quad(a, w, h, 124);
       quad(a + normal * .032f, w, h, 124);
@@ -481,18 +484,8 @@ void depotModels() {
       for (int j = 0; j < 6; j++)
         quad(a + w * .2f + normal * .036f + Y * (1.48f + .032f * j), w * .6f,
              Y * .013f, 126, .38f);
-      if (!lockerOpen(d) && lockerHinge[d] < .01f && !held)
+      if (!lockerOpen(d) && lockerHinge[d] < .01f)
         continue;
-      if (i >= 0 && (i / 12 == 1 || i / 12 == 2)) {
-        V hook = foot + Y * 1.46f;
-        for (float side : {-1.f, 1.f})
-          pipe(hook, hook + V{side * .234f, -.11f, 0}, .013f, 123);
-      }
-    } else {
-      // A low equipment case with reinforced ends and a recessed tray.
-      box(foot + V{-.42f, 0, -.25f}, {.84f, .33f, .5f}, 120);
-      for (float x : {-.43f, .37f})
-        box(foot + V{x, 0, -.26f}, {.06f, .37f, .52f}, 123);
     }
     if (stocked(d)) {
       V p = taking == parcel + d ? itemPath(taking) : parcelAt(d);
@@ -504,17 +497,30 @@ void depotModels() {
         pipe(p + V{.06f, .124f, .024f}, p + V{.125f, .124f, .024f}, .012f, 121);
       }
     }
-    if (i < 0)
-      continue;
-    V centre = held ? itemPath(taking) : pieceAt(d, i);
-    float s = (d < 6 ? 1.f : displayScale[i / 12]) *
-              (held ? clamp(takeLeft / .14f, .03f, 1.f) : 1.f);
-    Basis bind[22];
-    V up = i / 12 == 2 && d >= 6 ? Z : Y, forward = X.cross(up) * (-1);
-    for (auto &b : bind)
-      b = {centre - up * (centreY[i / 12] * s), X * (-s), up * s, forward * s};
-    int mesh = d<6 && i>=12 && i<36 ? 76+i-12 : i+1;
-    alpine::piece(mesh,bind);
+    if(d>=9)continue;
+    for(int i:kitsAt[d]){
+      if(i<0 || g.outfit.has(i/12,i%12))continue;
+      bool held = taking == clothing + i;
+      V at = pieceAt(d,i);
+      bool extra = i == kitsAt[d][5];
+      int row = i/12;
+      if(row==1 || row==2 || (extra && row!=0)){
+        V hook={at.x,foot.y+1.47f,at.z};
+        pipe(hook,hook+Z*(foot.z-at.z)+Y*.018f,.011f,123);
+        for(float sign:{-1.f,1.f})
+          pipe(hook,hook+V{sign*(extra?.083f:.154f),-.116f,0},.009f,123);
+      }
+      float scale=displayScale[row];
+      if(extra && row!=0) scale=row==3?.58f:row==4?.52f:.65f;
+      // Hang the spare garment edge-on between the two front hangers.
+      float angle=extra && row!=0 ? pi*.5f : row==4 ? 0.f : pi;
+      V centre=held?itemPath(taking):at;
+      if(held)scale*=clamp(takeLeft/.14f,.03f,1.f);
+      Basis bind[22];
+      for(auto &b:bind)
+        b={centre-Y*(centreY[row]*scale),X.yaw(angle)*scale,Y*scale,Z.yaw(angle)*scale};
+      alpine::piece(row==1 || row==2 ? 76+i-12 : i+1,bind);
+    }
   }
   for (int i = 0; i < 6; ++i)
     if (g.ammoDrops >> i & 1) {

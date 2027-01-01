@@ -83,3 +83,9 @@ In Gear, move the left stick horizontally to rotate the preview continuously. Th
 Run `EVEREST_FIT_CHECK=1 ctest --test-dir build -R exchange` after refreshing assets. The campaign test writes `fit-0-0.png` through `fit-12-3.png` in its working directory. The first number is the base outfit (0) or the matching set of five items (1–12). The second is the quarter turn. Inspect the inseam, waistband, zipper, cuffs and headwear from all sides. Mixed outfits and moving poses still need playtesting.
 
 Keep the main leg and pelvis surface connected in Blender. The exporter walks from the waist to both ankles and rejects open internal seams or inconsistent winding. Separate details such as pockets can remain disconnected.
+
+### Boot and locker checks
+
+Each boot uses two joints on its own side. Weight the sole to Foot and blend the cuff toward Leg above the ankle. Keep the toe rigid so it follows the animated foot pitch. In Gear, previewTime controls the breathing and weight shift independently of the turntable angle.
+
+In the expedition, open the depot door, point at an item and use it to stow just that item. Crouch and use to close a stocked locker. The six kit slot positions are fixed even after collecting gear. The campaign test saves locker-stock.png before the first pickup and exercises reverse collection order in subsequent depots.

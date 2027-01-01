@@ -201,16 +201,16 @@ void use() {
     return;
   if (!g.grip.mode) {
     if (int d = depotNear(); d >= 0) {
-      if(d<6 && (!lockerOpen(d) || (!stocked(d) && nextPiece(d)<0) || crouch)){
+      if(!lockerOpen(d) || (!stocked(d) && (d>=9 || nextPiece(d)<0)) || crouch){
         g.opened^=lockerBit(d);
         sound(196,.18,.36);
         saveGame(false);
         return;
       }
-      if (stocked(d))
+      int i = selectedItem(d);
+      if (i<0)
         beginTake(parcel + d, parcelAt(d));
       else {
-        int i = nextPiece(d);
         beginTake(clothing + i, pieceAt(d, i));
       }
       return;

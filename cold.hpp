@@ -1,5 +1,5 @@
 void stampSnow(V p, float angle, int side, bool running) {
-  float slope = g.level ? (section(p.z + .1f).y - section(p.z - .1f).y) * 5 : 0;
+  float slope = !divide::active() && g.level ? (section(p.z + .1f).y - section(p.z - .1f).y) * 5 : 0;
   powder::press(p, angle, side, slope,
                 (running ? 78 : 62) + min(5, g.level) * 8);
 }
@@ -45,6 +45,34 @@ void snowfall() {
   if (!outside(cam))
     return;
   float storm = divide::active() ? spindrift(cam) : 1 + min(g.level, 3);
+  if(divide::active()){
+    // Recycle world-space flakes in three camera-centred volumes. Each
+    // layer falls at its own speed and samples the same moving gust front.
+    float gust=.5f+.5f*sin(clockTime*1.18f+cam.z*.033f);
+    float wind=clockTime*(2.f+clamp((cam.z-320)/300,0.f,5.f))
+               -1.4f*cos(clockTime*1.18f+cam.z*.033f);
+    auto wrap=[](float a,float size){return a-size*floor(a/size+.5f);};
+    for(int i=0;i<int(1400+storm*1300);i++){
+      int layer=i%3;
+      float size=8+layer*10;
+      V p={wrap(i*13.327f+wind*(.77f+.023f*(i%19))-cam.x,size),
+           wrap(i*7.741f-clockTime*(1.2f+.12f*(i%13))-cam.y,size),
+           wrap(i*3.479f-clockTime*.41f-cam.z,size)};
+      float z=p.dot(cameraAxis);
+      if(z<.42f)continue;
+      float x=W*.5f+lens*p.dot(rightAxis)/z,y=H*.5f-lens*p.dot(upAxis)/z;
+      if(x<0||x>=W||y<0||y>=H)continue;
+      float opacity=clamp((size*.5f-p.len())*.48f,0.f,.7f)/(1+.46f*layer);
+      int streak=1+int((1+gust)*storm*2/(1+z));
+      for(int j=0;j<streak;j++){
+        int u=int(x+rightAxis.x*j),v=int(y+j*.48f);
+        if(u<0||u>=W||v>=H)break;
+        int k=v*W+u;
+        if(depth[k]*z<1) pixels[k]=shade(pixels[k],1-opacity,opacity);
+      }
+    }
+    return;
+  }
   float wind = clockTime * 94 + sin(clockTime * .65f) * 26;
   for (int i = 0; i < storm * 430; i++) {
     int y = (i * 137 + int(clockTime * (90 + i % 170))) % H;
