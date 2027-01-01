@@ -116,6 +116,7 @@ struct Strand {
   }
 };
 Strand sway, trail, pack;
+struct TailBend {float side=0, back=0;} bends[7];
 struct Movement {
   V air{},rollAxis{};
   float snow=0, roll=0, stumble=0, camera=0, grip=0;
@@ -177,6 +178,14 @@ void tick(float dt) {
   trail.tick(clamp(-g.vy * 7, -44.f, 44.f) + abs(local.z) * 7 +
                  (stridePose ? 11 * cos(stridePose * 2) : 0),
              dt);
+  // Propagate changes from the tie to the tip independently of render rate.
+  TailBend target{sway.offset,trail.offset};
+  for(auto &link:bends){
+    float follow=1-exp(-dt*32);
+    link.side+=(target.side-link.side)*follow;
+    link.back+=(target.back-link.back)*follow;
+    target=link;
+  }
 }
 int actorIndex;
 void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
@@ -245,8 +254,8 @@ void avatar(const Basis *rig, const int *worn, bool live) {
   V across=rig[5].x;
   for (int j = 0; j < 7; j++) {
     float t = j / 6.f;
-    V d = {live ? (sway.offset * 1.82f + movement.snow*.17f*sin(clockTime*3))*t : 0.f, -.42f - t,
-           -.92f + t * .88f - (live ? trail.offset * t * 1.65f : 0)};
+    V d = {live ? (bends[j].side * 1.82f + movement.snow*.17f*sin(clockTime*3))*t : 0.f, -.42f - t,
+           -.92f + t * .88f - (live ? bends[j].back * t * 1.65f : 0)};
     V b = a + (rig[5].point(d.unit() * .068f) - rig[5].o);
     // Transport the section frame along the simulated strand to avoid twisting.
     V axis=(b-a).unit(), front=axis.cross(across).unit();
@@ -270,7 +279,7 @@ void avatar(const Basis *rig, const int *worn, bool live) {
 }
 float previewTime = 0;
 // Use a relaxed pose on the equipment turntable. No animation state changes.
-void showcase(float angle, int single = -1) {
+void showcase(float angle, int single = -1,const int *preview=nullptr) {
   Basis pose[22]{};
   for (int b = 0; b < 22; b++) {
     int s = b >= 14 ? 1 : -1, first = s < 0 ? 6 : 14;
@@ -294,7 +303,7 @@ void showcase(float angle, int single = -1) {
     pose[b] = {a, place(X) - a, place(Y) - a, place(Z) - a};
   }
   if (single < 0)
-    avatar(pose, g.outfit.worn, false);
+    avatar(pose, preview ? preview : g.outfit.worn, false);
   else
     piece(single, pose);
 }

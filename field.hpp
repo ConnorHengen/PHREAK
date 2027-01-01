@@ -3,7 +3,7 @@
 namespace field {
 int page, cursor, district, row, cell;
 bool grid;
-float turn = 0;
+float turn = 0, zoom = 0;
 int gunSlot(int i) { return i < 3 ? i : i - 3; }
 bool weaponSlot(int i) { return i < 3 || i >= 6; }
 bool available(int i) {
@@ -33,12 +33,16 @@ void open() {
   page = 1;
   grid = false;
   row = cell = 0;
-  turn = 0;
+  turn = zoom = 0;
   district = ordinal();
   cursor = g.weapon < 3 ? g.weapon : g.weapon + 3;
   menu(5);
 }
 void key(SDL_Keycode k) {
+  if(page==2 && (k==SDLK_EQUALS || k==SDLK_MINUS)){
+    zoom=clamp(zoom+(k==SDLK_EQUALS?.25f:-.25f),0.f,1.f);
+    return;
+  }
   if (k == SDLK_ESCAPE && page == 2 && grid) {
     grid = false;
     return;
@@ -310,7 +314,12 @@ void draw() {
       float a = i * pi / 160;
       rect(135 + int(90 * cos(a)), 359 + int(10 * sin(a)), 5, 3, 0xffccccff);
     }
-    turntable(pi + .26f + turn + (row == 4 ? pi : 0));
+    int preview[5];
+    copy_n(g.outfit.worn,5,preview);
+    if(grid && g.outfit.has(row,cell)) preview[row]=cell;
+    constexpr float focus[]={1.665f,1.25f,.685f,.18f,1.245f};
+    turntable(pi + .26f + turn + (row == 4 ? pi : 0),preview,zoom,focus[row]);
+    type(43, 129, pad.active ? "RS ZOOM" : "+/- ZOOM", 12, cream);
     type(43, 94, pad.active ? "LEFT STICK" : "R", 13,
          cream);
     type(43, 111, "ROTATE", 12, cream);

@@ -1001,6 +1001,7 @@ int main(int argc, char **argv) {
     if (!playing && screen == 5 && field::page == 2) {
       alpine::previewTime += dt;
       float spin = pad.move().x;
+      field::zoom=clamp(field::zoom-pad.look().y*dt*1.4f,0.f,1.f);
       field::turn = remainder(field::turn + spin * dt * 3.4f, 2 * pi);
     }
     if (pad.shot() && playing)

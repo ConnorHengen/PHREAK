@@ -119,7 +119,7 @@ void type(int x, int y, string s, int height, U tint = 0xffffffff,
     pen += advance(c) * sx;
   }
 }
-void turntable(float angle) {
+void turntable(float angle,const int *preview,float zoom,float focus) {
   static U bg[N];
   copy_n(pixels, N, bg);
   V old = cam;
@@ -128,15 +128,16 @@ void turntable(float angle) {
   static unsigned sums[220*H][3];
   for(auto &s:sums)fill_n(s,3,0u);
   yaw = pitch = 0;
-  lens = 508;
+  lens = 508*(1+2*zoom);
+  float centre=.932f+(focus-.932f)*3*zoom/(1+2*zoom);
   id = 0;
   for(float dx:{-.25f,.25f}) for(float dy:{-.25f,.25f}){
     fill_n(depth,N,0);
-    cam={dx*3.4f/lens,.932f+dy*3.4f/lens,-3.4f};
-    alpine::showcase(angle);
+    cam={dx*3.4f/lens,centre+dy*3.4f/lens,-3.4f};
+    alpine::showcase(angle,-1,preview);
     for(int y=0;y<H;y++)for(int x=0;x<220;x++){
       int k=y*W+x+290;
-      U c=depth[k]>0?pixels[k]:bg[y*W+x+30];
+      U c=y>=87 && y<365 && depth[k]>0?pixels[k]:bg[y*W+x+30];
       auto &s=sums[y*220+x];
       s[0]+=c>>16&255; s[1]+=c>>8&255; s[2]+=c&255;
     }
