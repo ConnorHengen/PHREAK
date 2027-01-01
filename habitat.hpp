@@ -217,17 +217,6 @@ void weaponDrops() {
         p = divide::taking == divide::firearm + i
                 ? divide::itemPath(divide::taking)
                 : divide::gunAt(i);
-      if (gun >= 3) {
-        fieldGun(gun, p + Y * .1f, X, Y);
-        continue;
-      }
-      pipe(p, p + X * (gun ? .65f : .29f), .046f, 42, 1.8f);
-      pipe(p, p - Y * .15f, .036f, 33);
-      if (gun == 2) {
-        pipe(p + Y * .072f, p + Y * .072f + X * .65f, .04f, 42);
-        pipe(p - X * .24f, p, .067f, 43);
-      }
-      if (gun == 1)
-        box(p + V{.14, -.14, -.04}, {.08, .22, .08}, 33);
+      fieldGun(gun,p+Y*.1f,X,Y);
     }
 }

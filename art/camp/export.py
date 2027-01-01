@@ -81,8 +81,7 @@ def publish(asset,out):
                 indices.append(lookup[key])
         attrs=dict(POSITION=pack(points,'VEC3'),TEXCOORD_0=pack(uvs,'VEC2'),
                    JOINTS_0=pack(ids,'VEC4','u1'),WEIGHTS_0=pack(weights,'VEC4'))
-        if asset=='mira':
-            attrs['NORMAL']=pack(normals,'VEC3')
+        attrs['NORMAL']=pack(normals,'VEC3')
         entry['primitives']=[dict(attributes=attrs,indices=pack(indices,'SCALAR','<u2'),material=0)]
     template['buffers'][0]['byteLength']=len(data)
     meta=json.dumps(template,separators=(',',':')).encode()

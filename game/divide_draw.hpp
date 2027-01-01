@@ -534,6 +534,9 @@ void depotModels() {
       V p =
           taking == salvage + i ? itemPath(taking) : g.unit(i).base + Y * .12f;
       box(p - V{.06f, .1f, .035f}, {.12f, .19f, .07f}, 123);
+      for(float x:{-.045f,.045f})
+        box(p+V{x-.005f,-.095f,-.038f},{.01f,.174f,.076f},33);
+      box(p+V{-.064f,-.104f,-.04f},{.128f,.014f,.08f},4);
       for (float z : {-.017f, .017f})
         pipe(p + V{-.05f, .09f, z}, p + V{.05f, .09f, z}, .015f, 121);
     }
@@ -548,7 +551,12 @@ void rentalItems() {
     if (i == 2) {
       for (float d : {-.17f, .17f}) {
         V a = at + X * d * scale;
-        pipe(a, a + Y * .48f * scale, .026f * scale, 123);
+        if(scale<.001f) continue;
+        pipe(a, a + Y * .48f * scale, .019f * scale, 123);
+        for(int j=0;j<6;j++)
+          pipe(a+Y*(.023f*j*scale),a+Y*((.023f*j+.019f)*scale),.025f*scale,33);
+        pipe(a,a-X*.037f*scale,.026f*scale,110);
+        pipe(a+Y*.48f*scale+X*.14f*scale,a+Y*.417f*scale+X*.213f*scale,.015f*scale,4);
         pipe(a + Y * .46f * scale - X * .065f * scale,
              a + Y * .48f * scale + X * .14f * scale, .033f * scale, 120);
       }
@@ -624,8 +632,13 @@ void draw() {
   for (int k = 0; k < 4; k++)
     if (g.bills[k]) {
       V p = taking == wallet + k ? itemPath(taking) : moneyAt(k);
-      quad(p - rightAxis * .2, rightAxis * .4, upAxis * .24,
-           225 + clamp(g.bills[k], 1, 3), 1.25);
+      int notes=clamp(g.bills[k],1,3);
+      for(int j=0;j<notes;j++){
+        V right=rightAxis*cos(.12f*j)+upAxis*sin(.12f*j);
+        V up=upAxis*cos(.12f*j)-rightAxis*sin(.12f*j);
+        quad(p+rightAxis*(.027f*j)-cameraAxis*(.002f*j)-right*.108f-up*.052f,
+             right*.216f,up*.104f,225+notes,1.25f);
+      }
     }
   for (int k = 0; k < 4; k++)
     if ((g.guards[k].p - cam).len() < 90)

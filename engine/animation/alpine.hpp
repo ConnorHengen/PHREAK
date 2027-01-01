@@ -119,8 +119,8 @@ Strand sway, trail, pack;
 struct TailBend {float side=0, back=0;} bends[7];
 struct Movement {
   V air{},rollAxis{};
-  float fallTop=0;
-  bool descending=false;
+  float takeoffY=0;
+  bool inFlight=false;
   float snow=0, roll=0, stumble=0, camera=0, grip=0;
   float tuck() const {return sin(pi*roll);}
 } movement;

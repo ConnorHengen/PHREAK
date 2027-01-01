@@ -93,7 +93,7 @@ void glass(int x, int y, int w, int h, bool red = false, int slope = 5) {
 void type(int x, int y, string s, int height, U tint = 0xffffffff,
           int width = 800) {
   auto advance = [](char c) {
-    return c == ' ' ? 10 : strchr("I1./:'", c) ? 11 : strchr("MW", c) ? 26 : 20;
+    return c == ' ' ? 10 : strchr("I1./:'", c) ? 11 : strchr("MWQ", c) ? 26 : 20;
   };
   int len = 0;
   for (char c : s)
@@ -104,9 +104,9 @@ void type(int x, int y, string s, int height, U tint = 0xffffffff,
     if (c >= 128)
       continue;
     int glyph = c == '%' ? '%' : c;
-    for (int j = 0; j < height; j++)
+    for (int j = 0; j < height + (c == 'Q' ? height/4 : 0); j++)
       for (int i = 0; i < int(32 * sx); i++) {
-        int u = i / sx, v = 6 + j * 23 / height;
+        int u = i / sx, v = min(35,6 + j * 23 / height);
         float alpha =
             font[(glyph / 16 * 36 + v) * 576 + glyph % 16 * 36 + u] / 255.f;
         if (alpha < .03f)

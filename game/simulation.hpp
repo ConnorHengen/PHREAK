@@ -45,7 +45,7 @@ void tickTake(float dt) {
   }
 }
 } // namespace divide
-// Metres from the apex to the landing surface. Discard the last tick's
+// Metres from takeoff to the landing surface. Discard the last tick's
 // ground penetration so the safe limit is independent of step size.
 int landingDamage(float metres, bool roll) {
   if(metres<=3.f) return 0;
@@ -306,8 +306,8 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
     dir = dir.unit();
   bool sprint =
       k[SDL_SCANCODE_LSHIFT] || runHeld;
-  if(g.grip.mode || g.ascent.riding || divide::riding() || g.vy>=0 || immersed(g.p))
-    alpine::movement.descending=false;
+  if(g.grip.mode || g.ascent.riding || divide::riding() || g.vy==0 || immersed(g.p))
+    alpine::movement.inFlight=false;
   if(divide::active()&&divide::riding()){
     jumpBuffer=0;
     float before = g.ascent.car[0];
@@ -487,9 +487,11 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
         crouch = false;
         sound(145, .085, .45);
       }
-      if(!m.descending || g.vy>=0) m.fallTop=g.p.y;
+      // Keep the launch point through the ascent and apex. A jump back
+      // onto the launch floor cannot count as a fall.
+      if(!m.inFlight) m.takeoffY=g.p.y;
+      m.inFlight=true;
       g.vy -= 18 * dt;
-      m.descending=g.vy<0;
       g.p.y += g.vy * dt;
       if (g.vy > 0 && !fitsLanding(g.p)) {
         g.p.y = raisedFloor(g.p) - 2.04f;
@@ -509,8 +511,10 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
       if (g.vy <= 0 &&
           g.p.y <=
               ground(g.p) + ((deepWater(g.p) || shallows(g.p)) ? .035f : 0.f)) {
-        float drop=m.fallTop-ground(g.p);
-        m.descending=false;
+        // Bound stale height samples (moving platforms, repositioning) by
+        // the maximum free fall consistent with the landing speed.
+        float drop=min(m.takeoffY-ground(g.p),g.vy*g.vy/36.f);
+        m.inFlight=false;
         if (g.vy < -6 && !immersed(g.p))
           footfall(outside(g.p), true);
         bool roll=divide::active() && g.vy < -8.4f && g.vy > -14.f &&

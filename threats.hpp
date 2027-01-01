@@ -208,6 +208,19 @@ void drawUnits() {
     tube(visor - right * .19f, visor + right * .19f, .078, 9);
     quad(visor - right * .147f + front * .079f - up * .028f, right * .294f,
          up * .056f, glow, 2.45);
+    if (!flesh && (c-cam).len()<19.f) {
+      for(float side:{-1.f,1.f}){
+        V housing=visor+right*(side*.205f);
+        tube(housing-front*.093f,housing+front*.043f,.064f,4);
+        tube(housing+front*.043f,housing+front*.059f,.046f,33);
+        tube(housing+front*.059f,housing+front*.062f,.031f,glow);
+        float shoulder=side*(large?.475f:.302f);
+        for(int fin=0;fin<5;fin++){
+          float z=-.19f+.063f*fin;
+          tube(point(shoulder,.148f,z),point(shoulder*1.23f,.009f,z),.018f,33);
+        }
+      }
+    }
     if (large) {
       for (int side : {-1, 1}) {
         V mount = point(side * .48f, .09f, .25f);

@@ -264,7 +264,7 @@ Times cover host-side scene rendering through presentation, including any blocki
 
 ## Expedition landings and snow
 
-Fall damage uses vertical distance from the last airborne high point to the
+Fall damage uses net height lost from takeoff to the
 landing surface. Drops through 3 m are safe. A 4 m drop costs 9 HP, a 6 m
 drop costs 32 HP and 10 m or more costs 100 HP before mitigation. A successful
 shoulder roll halves damage, rounded down with a minimum of 1 HP for a

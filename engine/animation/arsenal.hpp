@@ -40,6 +40,42 @@ void fieldGun(int model, V origin, V forward, V up, float cycle = 0,
   };
   pipe(pt(0), pt(-.035, -.15), .04, 33);
   block(-.065, .195, -.033, .087, .085, 42);
+  // Receiver pins, guard and safety lever use the same local frame on
+  // the ground, in the shooter's hand and in the inventory render.
+  for(float z:{-.029f,.062f,.124f})
+    pipe(pt(z,.012f,-.045f),pt(z,.012f,.045f),.007f,4,1.52f);
+  block(.017,.096,-.089,.009,.024,33);
+  block(.087,.097,-.084,.057,.025,33);
+  pipe(pt(.052,-.033),pt(.042,-.07),.006,4);
+  block(-.042,.012,.028,.013,.014,110,-.044);
+  if(model<3){
+    float end=model==0?.31f:model==1?.48f:.68f;
+    tube(.17,end,.026,9);
+    tube(end-.044f,end,.033,33);
+    tube(end,end+.003f,.019,9,0,0,.38f);
+    block(end-.052,end-.031,.028,.031,.009,4);
+    for(int side:{-1,1})
+      block(-.056,-.025,.051,.028,.009,33,side*.024f);
+    if(!model){
+      block(-.062,.27,.025,.033,.069,9);
+      for(int i=0;i<6;i++)
+        block(-.05+i*.009,-.046+i*.009,.023,.036,.073,33);
+    }else{
+      block(-.285,-.05,-.024,.059,.052,33);
+      block(-.305,-.27,-.096,.145,.061,9);
+      if(model==1){
+        block(.116,.177,-.21f-.1f*reload,.19,.051,33);
+        for(int i=0;i<8;i++)
+          block(.18+i*.023,.196+i*.023,-.04,.082,.073,i%2?42:9);
+      }else{
+        tube(.15,.58,.022,33,-.049);
+        for(int i=0;i<9;i++)
+          tube(.21+i*.019,.225+i*.019,.045,43,-.049);
+      }
+    }
+    if(held)muzzleBurst(pt(end),forward,up,model);
+    return;
+  }
   if (model == 3) { // break-action service revolver
     tube(.055, .165, .071, 43);
     for (int i = 0; i < 6; i++) {

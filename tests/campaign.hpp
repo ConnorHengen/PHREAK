@@ -204,6 +204,13 @@ int campaignTest() {
       powder::clear();
       auto initial=g;
       int hp=g.hp;
+      for(int jump=0;jump<3;jump++){
+        jumpBuffer=.14f;
+        update(.01f,{},false);
+        if(g.vy<=0)return 731;
+        for(int frame=0;frame<120 && g.vy!=0;frame++)update(.01f,{},false);
+        if(g.hp!=hp || g.vy!=0 || abs(g.p.y-initial.p.y)>.05f)return 732;
+      }
       g.p.y+=.04f;
       g.vy=-6.9f;
       update(.01f);

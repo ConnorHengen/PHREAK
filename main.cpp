@@ -390,6 +390,7 @@ bool load() {
   auto p = attr(cgltf_attribute_type_position),
        uv = attr(cgltf_attribute_type_texcoord),
        j = attr(cgltf_attribute_type_joints), weights = attr(cgltf_attribute_type_weights);
+  auto normal=attr(cgltf_attribute_type_normal);
   if (!p || !uv || !j)
     return false;
   for (size_t i = 0; i < (pr.indices ? pr.indices->count : p->count); i++) {
@@ -400,6 +401,8 @@ bool load() {
     cgltf_accessor_read_float(j, k, c, 4);
     Vertex v{{a[0],a[1],a[2]},b[0],b[1],0};
     if (!skinWeights(v,weights,k,c)) { cgltf_free(m); return false; }
+    if(normal && cgltf_accessor_read_float(normal,k,a,3))
+      v.normal={a[0],a[1],a[2]};
     mesh.push_back(v);
   }
   cgltf_free(m);
@@ -449,6 +452,7 @@ void menu(int n) {
   selection = 0;
   playing = false;
   SDL_SetRelativeMouseMode(SDL_FALSE);
+  SDL_ShowCursor(SDL_DISABLE);
 }
 void resume() {
   playing = session = true;
@@ -701,6 +705,7 @@ int main(int argc, char **argv) {
   window = SDL_CreateWindow("FUTURE EVEREST", SDL_WINDOWPOS_CENTERED,
                             SDL_WINDOWPOS_CENTERED, 1280, 720,
                             SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+  SDL_ShowCursor(SDL_DISABLE);
   auto renderer = SDL_CreateRenderer(
       window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
   if (!renderer) {
@@ -821,6 +826,8 @@ int main(int argc, char **argv) {
         pad.active = false;
       if (ev.type == SDL_QUIT)
         running = false;
+      if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
+        SDL_ShowCursor(SDL_DISABLE);
       if (ev.type == SDL_WINDOWEVENT &&
           ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST && playing)
         menu(0);

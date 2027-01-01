@@ -370,30 +370,8 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       V up = Y.pitch(g.look + kick * alpine::motion.muzzleRise -
                      alpine::reloadPose() * .53f - draw*1.1f)
                  .yaw(g.angle);
-      if (g.weapon >= 3) {
-        fieldGun(g.weapon, hand, axis, up, kick, alpine::reloadPose(), true);
-        id = 0;
-        return;
-      }
-      pipe(hand, hand - up * .145f, .041, 9);
-      if (g.weapon) {
-        pipe(hand + axis * .09f,
-             hand + axis * .09f - up * (g.weapon == 1 ? .19f : .09f), .043, 7);
-        pipe(hand - axis * .11f, hand - axis * .29f, .046, 9);
-        pipe(hand + up * .075f, hand + up * .075f + axis * .15f, .024, 4);
-      }
-      pipe(hand - axis * .14, hand + axis * .21, .073, 39);
-      pipe(hand,
-           hand + axis * (g.weapon == 0   ? .31f
-                          : g.weapon == 1 ? .48f
-                                          : .68f),
-           g.weapon == 2 ? .061 : .036, 9);
-      muzzleBurst(hand + axis * (g.weapon == 0   ? .31f
-                                 : g.weapon == 1 ? .48f
-                                                 : .68f),
-                  axis, up, g.weapon);
+      fieldGun(g.weapon, hand, axis, up, kick, alpine::reloadPose(), true);
     }
-
     id = 0;
     return;
   }
@@ -404,6 +382,13 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     id = local ? 710 : 100 + index * 32;
     int model = guide ? 4 : alien ? (elite ? 6 : 5) : variant % 4;
     alpine::piece(69 + model,rig,!local);
+    // Climbing harness with twin belay loops attached to the pelvis.
+    region(0);
+    for(int side:{-1,1}){
+      auto anchor=[&](float x,float y){return rig[0].point({x*side,y,.145f});};
+      pipe(anchor(.045f,1.02f),anchor(.112f,.94f),.013,33);
+      pipe(anchor(.112f,.94f),anchor(.14f,1.01f),.012,guide?110:4);
+    }
     for (int hand : {9, 17}) {
       region(hand);
       V a = rig[hand].point(pivot[hand]);
@@ -425,7 +410,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     for (int k = 0; k < 3; k++) {
       auto v = mesh[i + k];
       tile = int(v.u * 4) + 4 * int(v.v * 4);
-      points[k] = {v.pose(rig), v.u * 4, v.v * 4};
+      points[k] = {v.pose(rig), v.u * 4, v.v * 4, v.posedNormal(rig)};
     }
     region(b);
     int material=tile;
@@ -503,20 +488,14 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     return;
   }
   region(9);
-  if (gunType(index) >= 3) {
-    fieldGun(gunType(index), world({0, 1.30f-.42f*sin(readyPitch), .45f*cos(readyPitch)}),
-             Z.pitch(-readyPitch).yaw(state.facing), Y.pitch(-readyPitch).yaw(state.facing));
-    id = 0;
-    return;
+  V grip=world({0,1.30f-.42f*sin(readyPitch),.45f*cos(readyPitch)});
+  V bore=Z.pitch(-readyPitch).yaw(state.facing);
+  int weapon=gunType(index);
+  fieldGun(weapon,grip,bore,Y.pitch(-readyPitch).yaw(state.facing));
+  if (weapon<3 && (!g.level || g.minds[index].mode == Engaged) && e.delay>1.59f){
+    V tip=grip+bore*(weapon==0?.31f:weapon==1?.48f:.68f);
+    pipe(tip,tip+bore*.16f,.093f,12,3);
   }
-  if (e.hp > 0 && (!g.level || g.minds[index].mode == Engaged) &&
-      e.delay > 1.59f)
-    pipe(world({0, 1.30f, .86f}), world({0, 1.30f, 1.02f}), .093f, 12, 3);
-  pipe(world({0, 1.30f, .45f}),
-       world({0, 1.30f, gunType(index) == 0 ? .68f : .86f}), .043f, 42);
-  if (gunType(index) == 2)
-    pipe(world({0, 1.23f, .45f}), world({0, 1.23f, .86f}), .036f, 43);
-  pipe(world({0, 1.26f, .57f}), world({0, 1.08f, .61f}), .037f, 33);
   id = 0;
 }
 V items[] = {{-3, 0, 6}, {3, 0, 13}, {-3, 3, 22}, {3, 3, 27}, {-2, 7, 39}};

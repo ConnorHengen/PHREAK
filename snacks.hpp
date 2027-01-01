@@ -14,6 +14,12 @@ void packageModel(V bottom, int kind, float tilt, float pop) {
   V up = Y.pitch(tilt), front = Z.pitch(tilt);
   if (kind == 2) {
     box(bottom - V{.036, 0, .012}, {.072, .13, .024}, 9, 1.4);
+    // Pressed foil seals and crimped ends.
+    for(float y:{-.007f,.13f}){
+      box(bottom+V{-.039f,y,-.004f},{.078f,.007f,.008f},33,1.5);
+      for(int k=0;k<10;k++)
+        box(bottom+V{-.038f+k*.008f,y,-.005f},{.003f,.007f,.01f},4,1.4);
+    }
     V a = bottom - V{.036, 0, .013};
     Point A{a, .06f, .25f}, B{a + X * .072f, .06f, .015f},
         C{a + X * .072f + Y * .13f, .93f, .015f}, D{a + Y * .13f, .93f, .25f};
@@ -38,7 +44,13 @@ void packageModel(V bottom, int kind, float tilt, float pop) {
     tri(A, C, D, 170 + kind, l);
   }
   pipe(bottom - up * .005f, bottom, .038f, 4, 1.6);
-  pipe(top, top + up * .006f, .038f, 4, 1.7);
+  pipe(top,top+up*.004f,.035f,33,1.45);
+  pipe(top+up*.004f,top+up*.006f,.032f,4,1.7);
+  for(int j=0;j<16;j++){
+    auto rim=[&](float a){return top+up*.006f+(X*cos(a)+front*sin(a))*.032f;};
+    pipe(rim(j*pi/8),rim((j+1)*pi/8),.0018f,4,1.9);
+  }
+  pipe(top+up*.006f,top+up*.009f,.004f,33);
   if (pop > .4f)
     pipe(top + up * .006f - front * .017f, top + up * .007f - front * .017f,
          .011, 9, .35);
