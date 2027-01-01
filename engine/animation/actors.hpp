@@ -1,3 +1,4 @@
+#include "transition.hpp"
 float guardMotion[4]{};
 float eyelid(int hp, int index, float now) {
   if (hp <= 0)
@@ -261,6 +262,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
                                                     guns[g.weapon].reload)));
     reach(rig, -1, left + (feed - left) * t, state.facing);
   }
+  if(hero && !poseOnly && divide::active())characterBlend.apply(rig,e.p,state.facing);
   if (poseOnly)
     return;
   gpu::skeleton(rig);

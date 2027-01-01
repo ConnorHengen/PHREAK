@@ -1,4 +1,22 @@
 int campaignTest() {
+  {
+    powder::SnowVolume snow;
+    auto mass=[&](){
+      int sum=0;
+      for(auto &row:snow.cells)for(auto &column:row)for(auto cell:column){
+        if(cell.mass<cell.ice)return -1;
+        sum+=cell.mass;
+      }
+      return sum;
+    };
+    int initial=mass();
+    bool ridge=false;
+    for(int j=0;j<12;j++)snow.compact(.5f,.5f,1,0,85);
+    for(auto &row:snow.surface)for(float h:row)ridge |= h<0;
+    if(!ridge)return 711;
+    if(initial!=mass() || snow.compression(.5f,.5f)<.1f ||
+       snow.compression(.01f,.01f)!=0)return 710;
+  }
   synchronousTest = true;
   for (auto path : {"assets/movies/opening.mp4", "assets/movies/ending.mp4"}) {
     unique_ptr<Movie, decltype(&movieClose)> film(movieOpen(path), movieClose);

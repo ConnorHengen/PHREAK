@@ -1,7 +1,9 @@
 // A metre of snow plus a one-texel apron for central differences.
 namespace powder {
+#include "engine/snow_volume.hpp"
 constexpr int R = 64, S = R + 2;
 struct Tile {
+  SnowVolume volume;
   int x, z, level = -1;
   float height, slope;
   unsigned stamp;
@@ -9,6 +11,7 @@ struct Tile {
   signed char nx[S * S]{}, nz[S * S]{};
   void imprint(V p, float angle, int side, float strength) {
     float c = cos(angle), s = sin(angle);
+    if(divide::active())volume.compact(p.x-x,p.z-z,c,s,strength);
     for (int j = 0; j < S; j++)
       for (int i = 0; i < S; i++) {
         float dx = x + (i - .5f) / R - p.x, dz = z + (j - .5f) / R - p.z;
@@ -110,6 +113,7 @@ float sink(float x, float z) {
     return 0;
   int a = 1 + clamp(int((x - t->x) * R), 0, R - 1),
       b = 1 + clamp(int((z - t->z) * R), 0, R - 1);
+  if(divide::active())return clamp(2.5f*t->volume.compression(x-t->x,z-t->z)-t->relief[b*S+a]/300.f,-.35f,1.f);
   return clamp(-t->relief[b * S + a] / 90.f, 0.f, 1.f);
 }
 float depthAt(V p) {

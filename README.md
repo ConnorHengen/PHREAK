@@ -255,3 +255,9 @@ After changing level geometry, run the rebuilt executable with --bake-lighting a
 On the map, Active Time is accumulated simulation time in the loaded checkpoint. Reloading restores that value. It excludes paused menus and does not count attempts discarded on death. For a full playthrough measurement also record wall time, retries and optional rescues separately.
 
 Set `EVEREST_PROFILE30=1` when launching a native build. The existing profiler logs 300-frame windows with p50, p95, p99, worst frame and number over 33.33 ms. Mountain area identifiers are 20 for the station group and approaches, 21 for Crown, 22 for the icefall and 23 for South Col. Remain in each region for a full sample window. Record the backend, hardware and settings alongside the output. Headless tests do not establish Metal or DirectX 11 performance.
+
+## Native expedition frame test
+
+Run a Release build in a visible window with `./build/phreak --profile-expedition` on macOS or `.\build\Release\phreak.exe --profile-expedition` on Windows with a multi-configuration build. Record the device, OS, display mode and refresh rate alongside stderr. The test sweeps the camera at four locations, discards 60 warm-up frames per location and reports median, p95, p99, maximum and missed 30 FPS deadlines for 300 frames each. Exit 7 indicates missing native rendering or skinning, 8 indicates a missed deadline and 0 indicates all measured frames met budget.
+
+Times cover host-side scene rendering through presentation, including any blocking on display sync. They exclude normal gameplay updates and audio. This test cannot establish GPU execution time or sustained gameplay performance. Check traversal, combat and streaming separately on both hardware targets.

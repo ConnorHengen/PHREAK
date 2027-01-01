@@ -712,6 +712,59 @@ int main(int argc, char **argv) {
   if (!tex)
     return 3;
   video::init(renderer, window, savePath + ".video");
+  if (argc > 1 && string(argv[1]) == "--profile-expedition") {
+    if (!video::device) {
+      fprintf(stderr, "Native Metal or DirectX 11 device required.\n");
+      return 7;
+    }
+    divide::start();
+    playing = session = thirdPerson = true;
+    const char *areas[] = {"base", "lodge", "glacier", "summit"};
+    bool pass = true;
+    for (int zone = 0; zone < 4; zone++) {
+      V starts[] = {divide::village() - Z * 23,
+                    divide::village() + V{23, 4, 28}, divide::site(0) - Z * 14,
+                    divide::crown() - Z * 17};
+      vector<double> samples;
+      g.p = starts[zone];
+      g.p.y = ground(g.p);
+      for (int i = -60; i < 300; ++i) {
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev))
+          if (ev.type == SDL_QUIT)
+            return 1;
+        auto start = SDL_GetPerformanceCounter();
+        clockTime += 1.f / 30;
+        g.angle = .82f * sin(i * .021f);
+        g.look = .06f * sin(i * .053f);
+        alpine::tick(1.f / 30);
+        gpu::capture = gpu::nativeLighting = true;
+        scene();
+        overlay();
+        video::present(window, tex, 1.f / 30, start);
+        if (!video::device || !gpu::frame.skinned)
+          return 7;
+        if (i >= 0)
+          samples.push_back(1000. * (SDL_GetPerformanceCounter() - start) /
+                            SDL_GetPerformanceFrequency());
+      }
+      sort(samples.begin(), samples.end());
+      int missed = int(samples.end() -
+                       upper_bound(samples.begin(), samples.end(), 1000. / 30));
+      fprintf(stderr,
+              "%s %s frame ms p50 %.2f p95 %.2f p99 %.2f max %.2f over budget "
+              "%d/300\n",
+              video::backend(), areas[zone], samples[149], samples[284],
+              samples[296], samples.back(), missed);
+      pass = pass && missed == 0;
+    }
+    video::device.reset();
+    SDL_DestroyTexture(tex);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return pass ? 0 : 8;
+  }
   bool checkGPU = argc > 1 && string(argv[1]) == "--gpu-smoke";
   if (checkGPU) {
     playing = session = true;
