@@ -211,12 +211,24 @@ int campaignTest() {
       g.p.y+=.04f;
       g.vy=-12.f;
       update(.01f);
-      if(g.hp>=hp || g.vy!=0)return 713;
-      int damage=hp-g.hp;
-      g=initial;
-      g.p.y+=.04f;
-      g.vy=-12.f;
-      update(.01f,{0,-1},true);
+      if(g.hp!=hp || g.vy!=0)return 713; // high speed alone is harmless
+      if(landingDamage(3,false)||landingDamage(10,false)!=100)return 724;
+      for(int cm=301;cm<=1000;++cm)
+        if(landingDamage(cm*.01f,false)<landingDamage((cm-1)*.01f,false))return 721;
+      auto dropTest=[&](float height,bool run){
+        g=initial;
+        alpine::movement={};
+        g.p.y=ground(g.p)+height;
+        for(int frame=0;frame<150;++frame){
+          update(.01f,{0,run?-1.f:0.f},run);
+          if(g.vy==0)break;
+        }
+        return hp-g.hp;
+      };
+      if(dropTest(3,false)!=0)return 722;
+      int damage=dropTest(4,false);
+      if(damage!=landingDamage(4,false)||dropTest(6,false)<=damage)return 723;
+      dropTest(4,true);
       if(!alpine::movement.roll || hp-g.hp>=damage)return 719;
       thirdPerson=true;
       for(int frame=0;frame<68;++frame){

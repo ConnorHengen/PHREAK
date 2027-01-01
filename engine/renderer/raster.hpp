@@ -373,7 +373,15 @@ void rasterBand(const BatchFace &face, int low, int high) {
             arctic[((t - 48) / 4 * 64 + 1 + int((v - floor(v)) * 62)) * 256 +
                    (t - 48) % 4 * 64 + 1 + int((u - floor(u)) * 62)];
         if (t == 48) {
+          auto snowSample=[](float x,float y){
+            x=(x-floor(x))*128; y=(y-floor(y))*128;
+            int i=int(x)&127,j=int(y)&127,right=(i+1)&127,next=(j+1)&127;
+            x-=floor(x); y-=floor(y);
+            return composite(composite(firnTile[128*j+i],firnTile[128*j+right],x),
+                         composite(firnTile[128*next+i],firnTile[128*next+right],x),y);
+          };
           intensity = .99f;
+          if(viewmodel || !powder::deep() || !divide::active()) color=snowSample(u,v);
           if (powder::deep() && !viewmodel) {
             V world = cam + (cameraAxis + rightAxis * ((x - 400) / lens) +
                              upAxis * ((225 - y) / lens)) *
@@ -382,12 +390,6 @@ void rasterBand(const BatchFace &face, int low, int high) {
             if (divide::active()) {
               float a = wx * .049f + wz * .083f + world.y * .067f;
               float b = wx * .083f - wz * .049f - world.y * .037f;
-              auto snowSample=[](float x,float y){
-                x=(x-floor(x))*64; y=(y-floor(y))*64;
-                int i=int(x),j=int(y),right=(i+1)&63,next=(j+1)&63;
-                return composite(composite(arctic[256*j+i],arctic[256*j+right],x-i),
-                                 composite(arctic[256*next+i],arctic[256*next+right],x-i),y-j);
-              };
               U drift=snowSample(a,b);
               U powderGrain=snowSample(a*2.16f+b*.62f,b*2.16f-a*.62f);
               color=composite(drift,powderGrain,.32f);

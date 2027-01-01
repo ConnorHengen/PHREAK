@@ -322,6 +322,14 @@ bool load() {
   for (int i = 0; i < 65536; i++)
     arctic[i] = rgb(ice[i * 3], ice[i * 3 + 1], ice[i * 3 + 2]);
   stbi_image_free(ice);
+  auto firn=stbi_load("assets/divide/firn.png",&w,&h,&n,3);
+  if(!firn || w!=128 || h!=128){
+    stbi_image_free(firn);
+    return false;
+  }
+  for(int i=0;i<128*128;i++)
+    firnTile[i]=rgb(firn[i*3],firn[i*3+1],firn[i*3+2]);
+  stbi_image_free(firn);
   auto suit = stbi_load("assets/patrol.png", &w, &h, &n, 3);
   if (!suit || w != 512 || h != 512)
     return false;

@@ -45,6 +45,14 @@ void tickTake(float dt) {
   }
 }
 } // namespace divide
+// Metres from the apex to the landing surface. Discard the last tick's
+// ground penetration so the safe limit is independent of step size.
+int landingDamage(float metres, bool roll) {
+  if(metres<=3.f) return 0;
+  float t=clamp((metres-3.f)/7.f,0.f,1.f);
+  int hp=max(1,int(100.f*t*(.55f+.45f*t)+.5f));
+  return roll ? max(1,hp/2) : hp;
+}
 void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK)) {
   if (divide::active()) {
     g.journeySeconds += dt;
@@ -298,6 +306,8 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
     dir = dir.unit();
   bool sprint =
       k[SDL_SCANCODE_LSHIFT] || runHeld;
+  if(g.grip.mode || g.ascent.riding || divide::riding() || g.vy>=0 || immersed(g.p))
+    alpine::movement.descending=false;
   if(divide::active()&&divide::riding()){
     jumpBuffer=0;
     float before = g.ascent.car[0];
@@ -477,7 +487,9 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
         crouch = false;
         sound(145, .085, .45);
       }
+      if(!m.descending || g.vy>=0) m.fallTop=g.p.y;
       g.vy -= 18 * dt;
+      m.descending=g.vy<0;
       g.p.y += g.vy * dt;
       if (g.vy > 0 && !fitsLanding(g.p)) {
         g.p.y = raisedFloor(g.p) - 2.04f;
@@ -497,6 +509,8 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
       if (g.vy <= 0 &&
           g.p.y <=
               ground(g.p) + ((deepWater(g.p) || shallows(g.p)) ? .035f : 0.f)) {
+        float drop=m.fallTop-ground(g.p);
+        m.descending=false;
         if (g.vy < -6 && !immersed(g.p))
           footfall(outside(g.p), true);
         bool roll=divide::active() && g.vy < -8.4f && g.vy > -14.f &&
@@ -512,9 +526,9 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
         }
         if(divide::active() && !roll && g.vy < -7.25f && !immersed(g.p))
           m.stumble=clamp((-g.vy-7.f)/4,.2f,1.f);
-        if(divide::active() && g.vy < -9.f && !deepWater(g.p) && !immersed(g.p)){
-          int damage = min(100, int((g.vy*g.vy - 81)*.46f)+1);
-          g.hp -= roll ? max(1,damage/2) : damage;
+        int damage=landingDamage(drop,roll);
+        if(divide::active() && damage && !deepWater(g.p) && !immersed(g.p)){
+          g.hp -= damage;
           hurt = max(hurt,.85f);
           pad.pulse(4);
           sound(68,.3f,.76f);

@@ -38,6 +38,7 @@ void materials() {
   pack(26, 6, portraitTiles, 384, 3, 128, 1);
   pack(32, 12, patrol, 512, 4, 128, 2);
   pack(48, 16, arctic, 256, 4, 64, 1);
+  pack(48, 1, firnTile, 128, 1, 128, 0);
   enabled[56] = false;
   pack(80, 16, detail, 256, 4, 64, 1);
   pack(96, 16, evidenceAtlas, 256, 4, 64, 1);

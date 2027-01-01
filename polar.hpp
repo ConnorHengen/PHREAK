@@ -168,7 +168,7 @@ int nearbyGun() {
 float handTime = 0;
 bool typing = false;
 unsigned char *treadMap;
-U arctic[65536];
+U arctic[65536], firnTile[128*128];
 bool hacking = false;
 int hackIndex = 0;
 float cut = 0;

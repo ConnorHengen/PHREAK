@@ -261,3 +261,17 @@ Set `EVEREST_PROFILE30=1` when launching a native build. The existing profiler l
 Run a Release build in a visible window with `./build/phreak --profile-expedition` on macOS or `.\build\Release\phreak.exe --profile-expedition` on Windows with a multi-configuration build. Record the device, OS, display mode and refresh rate alongside stderr. The test sweeps the camera at four locations, discards 60 warm-up frames per location and reports median, p95, p99, maximum and missed 30 FPS deadlines for 300 frames each. Exit 7 indicates missing native rendering or skinning, 8 indicates a missed deadline and 0 indicates all measured frames met budget.
 
 Times cover host-side scene rendering through presentation, including any blocking on display sync. They exclude normal gameplay updates and audio. This test cannot establish GPU execution time or sustained gameplay performance. Check traversal, combat and streaming separately on both hardware targets.
+
+## Expedition landings and snow
+
+Fall damage uses vertical distance from the last airborne high point to the
+landing surface. Drops through 3 m are safe. A 4 m drop costs 9 HP, a 6 m
+drop costs 32 HP and 10 m or more costs 100 HP before mitigation. A successful
+shoulder roll halves damage, rounded down with a minimum of 1 HP for a
+damaging fall. Grabbing a ledge interrupts the fall. Deep water and swimming
+landings remain exempt.
+
+Run `python3 art/camp/firn.py` from the repository root with NumPy and Pillow
+to rebuild `assets/divide/firn.png`. The 128×128 texture fills the native snow
+material slot without atlas borders. The bake checks wrap discontinuity in
+both directions. Run the CMake target `refresh_assets` after rebaking.

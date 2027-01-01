@@ -128,6 +128,11 @@ void stream() {
       if (firn && abs(n.y)>.59f)
         mat = 48;
       auto uv = [&](V p) {
+        // Keep one continuous snow projection across the basin boundary,
+        // terrain LODs and the higher-resolution displaced track mesh.
+        if (mat == 48)
+          return Point{p, p.x*.049f + p.z*.083f + p.y*.067f,
+                          p.x*.083f - p.z*.049f - p.y*.037f};
         if (firn)
           return Point{p, (p.x + .45f * abs(p.y-village().y))*.136f,
                           (p.z - .28f * p.y)*.136f};
@@ -135,7 +140,7 @@ void stream() {
         bool top = abs(n.y) >= max(abs(n.x), abs(n.z));
         float u = top || abs(n.z) > abs(n.x) ? p.x : p.z;
         float v = top ? p.z : p.y;
-        float scale = mat == 48 ? .32f : .105f;
+        float scale = .105f;
         if(mat==255)
           return Point{p, u * .12f, v * .24f};
         return Point{p, u * scale, v * scale};
