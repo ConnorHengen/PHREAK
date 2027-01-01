@@ -311,7 +311,7 @@ void draw() {
       rect(135 + int(90 * cos(a)), 359 + int(10 * sin(a)), 5, 3, 0xffccccff);
     }
     turntable(pi + .26f + turn + (row == 4 ? pi : 0));
-    type(43, 94, pad.active ? (playstation() ? "TRIANGLE" : "Y") : "R", 13,
+    type(43, 94, pad.active ? "LEFT STICK" : "R", 13,
          cream);
     type(43, 111, "ROTATE", 12, cream);
     for (int j = 0; j < 5; j++) {

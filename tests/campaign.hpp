@@ -1165,6 +1165,22 @@ int campaignTest() {
       fill_n(pixels,N,0xff263347);
       alpine::showcase(pi+.36f);
       record("mira-profile.png");
+      if (getenv("EVEREST_FIT_CHECK")) {
+        auto saved = g.outfit;
+        cam={0,.92f,-3};
+        lens=620;
+        for(int i=-1;i<12;++i){
+          for(auto &slot:g.outfit.worn)slot=i;
+          for(int side=0;side<4;++side){
+            fill_n(depth,N,0);
+            fill_n(pixels,N,0xff53647a);
+            alpine::showcase(pi+side*pi/2);
+            string file="fit-"+to_string(i+1)+"-"+to_string(side)+".png";
+            record(file.c_str());
+          }
+        }
+        g.outfit=saved;
+      }
       cam=savedCam;
       yaw=oldYaw; pitch=oldPitch; lens=oldLens;
     }

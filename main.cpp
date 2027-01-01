@@ -995,6 +995,10 @@ int main(int argc, char **argv) {
       last = SDL_GetPerformanceCounter();
       continue;
     }
+    if (!playing && screen == 5 && field::page == 2) {
+      float spin = pad.move().x;
+      field::turn = remainder(field::turn + spin * dt * 3.4f, 2 * pi);
+    }
     if (pad.shot() && playing)
       shoot = true;
     if (playing)

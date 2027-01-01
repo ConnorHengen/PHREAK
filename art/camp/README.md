@@ -75,3 +75,11 @@ After exporting Mira, rebuild the game and refresh the build assets. Run
 Keep each piece at or below 1,500 triangles with unit normals and normalized joint
 weights. The campaign test exercises every field case and records
 `depot-reach.png`.
+
+### Wardrobe fit checks
+
+In Gear, move the left stick horizontally to rotate the preview continuously. The D-pad selects items and R rotates by a quarter turn on keyboard.
+
+Run `EVEREST_FIT_CHECK=1 ctest --test-dir build -R exchange` after refreshing assets. The campaign test writes `fit-0-0.png` through `fit-12-3.png` in its working directory. The first number is the base outfit (0) or the matching set of five items (1–12). The second is the quarter turn. Inspect the inseam, waistband, zipper, cuffs and headwear from all sides. Mixed outfits and moving poses still need playtesting.
+
+Keep the main leg and pelvis surface connected in Blender. The exporter walks from the waist to both ankles and rejects open internal seams or inconsistent winding. Separate details such as pockets can remain disconnected.

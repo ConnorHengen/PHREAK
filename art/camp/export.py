@@ -1,8 +1,31 @@
 """Publish the character scene without re-creating geometry or changing slot IDs."""
 import bpy as b
+import bmesh
 from pathlib import Path
 import numpy as np
 import json,struct,sys
+
+def check_inseam(mesh, name):
+    """The main garment can open only around the waist and ankles."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    pending = [max(bm.verts, key=lambda v: v.co.z)]
+    seen = set()
+    while pending:
+        v = pending.pop()
+        if v in seen:
+            continue
+        seen.add(v)
+        for edge in v.link_edges:
+            if edge.is_boundary:
+                assert all(p.co.z < .1 for p in edge.verts) or all(
+                    p.co.z > 1 for p in edge.verts), (name, "open seam", v.co)
+            else:
+                assert edge.is_manifold and edge.is_contiguous, (name, v.co)
+            pending.append(edge.other_vert(v))
+    for side in (-1, 1):
+        assert any(v.co.z < .1 and side*v.co.x > .05 for v in seen), (name, side)
+    bm.free()
 
 def publish(asset,out):
     template=json.loads(Path('art/camp/'+asset+'.json').read_text())
@@ -28,6 +51,8 @@ def publish(asset,out):
         name=entry.get('name','Warden shell')
         obj=b.data.objects[name]
         mesh=obj.data
+        if name == "Thermal tights" or name.startswith("Trousers_"):
+            check_inseam(mesh, name)
         tris=mesh.loop_triangles
         assert 0<len(tris)<=1500,(name,len(tris))
         points=[];normals=[];uvs=[];ids=[];weights=[];indices=[];lookup={}

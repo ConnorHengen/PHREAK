@@ -172,18 +172,19 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
   auto &part = pieces[i];
   for (int k = 0; k < part.size(); k += 3) {
     // The permanent mesh uses atlas tile 13 only for blonde hair.
-    // Under knits keep the lower side locks, under a hood hide all hair.
+    // Knits expose side locks. The hood exposes only the front fringe.
     bool hair = i == 0 && int(part[k].u * 4) + 4 * int(part[k].v * 4) == 13;
-    if (hair && head == 10)
+    if (hair && head == 10 && (part[k].p.z < .08f || part[k].p.y < 1.61f))
       continue;
-    bool knit = hair && head >= 2 && head <= 6;
-    if (knit && min({part[k].p.y, part[k + 1].p.y, part[k + 2].p.y}) >= 1.681f)
+    bool knit = hair && ((head >= 2 && head <= 6) || head == 10);
+    float hairline = head == 10 ? 1.738f : 1.681f;
+    if (knit && min({part[k].p.y, part[k + 1].p.y, part[k + 2].p.y}) >= hairline)
       continue;
     Point p[3];
     for (int j = 0; j < 3; j++) {
       auto v = part[k + j];
       if (knit)
-        v.p.y = min(v.p.y, 1.681f);
+        v.p.y = min(v.p.y, hairline);
       p[j] = {v.pose(rig), v.u * 4, v.v * 4, v.posedNormal(rig)};
       if (actor)
         id = 100 + actorIndex * 32 + v.joint;
@@ -225,14 +226,14 @@ void avatar(const Basis *rig, const int *worn, bool live) {
   V across=rig[5].x;
   for (int j = 0; j < 7; j++) {
     float t = j / 6.f;
-    V d = {live ? sway.offset * t * 1.82f : 0.f, -.34f - t,
-           -.96f + t * .76f - (live ? trail.offset * t * 1.65f : 0)};
-    V b = a + (rig[5].point(d.unit() * .074f) - rig[5].o);
+    V d = {live ? sway.offset * t * 1.82f : 0.f, -.42f - t,
+           -.92f + t * .88f - (live ? trail.offset * t * 1.65f : 0)};
+    V b = a + (rig[5].point(d.unit() * .068f) - rig[5].o);
     // Transport the section frame along the simulated strand to avoid twisting.
     V axis=(b-a).unit(), front=axis.cross(across).unit();
     across=front.cross(axis).unit();
     Point next[11];
-    constexpr float widths[]={.037f,.034f,.041f,.062f,.063f,.052f,.037f,.005f};
+    constexpr float widths[]={.034f,.029f,.039f,.052f,.055f,.044f,.024f,.003f};
     for(int k=0;k<=10;k++){
       float angle=2*pi*k/10;
       V n=across*cos(angle)+front*sin(angle);
