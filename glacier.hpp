@@ -130,6 +130,17 @@ void turntable(float angle,const int *preview,float zoom,float focus) {
   yaw = pitch = 0;
   lens = 508*(1+2*zoom);
   float centre=.932f+(focus-.932f)*3*zoom/(1+2*zoom);
+  // Contact shadows follow the projected soles as the preview turns.
+  if(zoom<.12f)for(float foot:{-.101f,.101f}){
+    V toe=V{foot,0,.05f}.yaw(angle);
+    float sx=140+toe.x*lens/(3.4f+toe.z);
+    float sy=225+centre*lens/(3.4f+toe.z);
+    for(int y=340;y<367;++y)for(int x=85;x<195;++x){
+      float u=(x-sx)/20,v=(y-sy)/4;
+      float alpha=.62f*max(0.f,1-u*u-v*v)*(1-zoom/.12f);
+      bg[y*W+x]=composite(bg[y*W+x],0xff070923,alpha);
+    }
+  }
   id = 0;
   for(float dx:{-.25f,.25f}) for(float dy:{-.25f,.25f}){
     fill_n(depth,N,0);

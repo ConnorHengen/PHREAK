@@ -60,8 +60,6 @@ constexpr unsigned lockerBit(int d) { return 1u << (d < 8 ? 19+d : d == 8 ? 30 :
 bool lockerOpen(int d) { return g.opened & lockerBit(d); }
 bool blocksLocker(V p) {
   for (int d = 0; d < 11; d++) {
-    if (!available(d))
-      continue;
     V q = p - depotAnchor(d);
     if (abs(q.x) < .53f && abs(q.z) < .44f) {
       float h = p.y - depotAt(d).y;
@@ -75,8 +73,6 @@ bool stocked(int d) { return !(g.opened & rationBit(d)); }
 V parcelAt(int d) { return depotAt(d) + V{.23f, 1.58f, -.12f}; }
 float caseTop(V p, float h) {
   for (int d = 0; d < 11; d++) {
-    if (!available(d))
-      continue;
     V q = p - depotAnchor(d);
     if (abs(q.x) < .46f && abs(q.z) < .29f) {
       float base = depotAt(d).y;
@@ -85,6 +81,17 @@ float caseTop(V p, float h) {
     }
   }
   return h;
+}
+const char *lockedDepotHint() {
+  for (int d=0; d<11; ++d) {
+    if (available(d) || abs(g.p.z-depotAnchor(d).z)>1.62f ||
+        (g.p-depotAt(d)).len()>=1.62f) continue;
+    if (d==9) return "LOCKED / SPEAK TO THE OPERATOR";
+    if (d==10) return "LOCKED / CONTACT THE GUIDE";
+    if (d>=6) return "LOCKED / CHECK ON THE CLIMBERS";
+    return d<3 ? "LOCKED / RECOVER THE CACHE" : "LOCKED / ACTIVATE RELAY";
+  }
+  return "";
 }
 int depotNear() {
   for (int d = 0; d < 11; d++)

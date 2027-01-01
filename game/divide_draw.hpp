@@ -465,10 +465,8 @@ V itemPath(int i) {
 }
 void depotModels() {
   for (int d = 0; d < 11; d++) {
-    if (!available(d))
-      continue;
     V foot = depotAt(d);
-    if ((foot - cam).len() > 34)
+    if ((foot - cam).len() > 110)
       continue;
     {
       box(foot + V{-.5f,0,.24f}, {1,1.91f,.04f},124);
@@ -491,6 +489,8 @@ void depotModels() {
       for (int j = 0; j < 6; j++)
         quad(a + w * .2f + normal * .036f + Y * (1.48f + .032f * j), w * .6f,
              Y * .013f, 126, .38f);
+      quad(latch-w*.034f+normal*.021f+Y*.245f,w*.068f,Y*.035f,
+           available(d) ? 110 : 63,1.6f);
       if (!lockerOpen(d) && lockerHinge[d] < .01f)
         continue;
     }
@@ -593,13 +593,15 @@ void draw() {
   }
   for (int i = 0; i < 3; i++) {
     stations[i + 7].submit(i + 7);
-    if ((g.ascent.flags & rescued(i)) || (cam - camp(i)).len() > 100)
+    if ((cam - camp(i)).len() > 100)
       continue;
     for (int j : {-1, 1}) {
       Guard survivor;
       survivor.p = camp(i) + X * (j * 1.3f) + Z;
       guard(survivor, 0, i + 1, -j * pi * .5f);
     }
+    // Located teams shelter in place until extraction.
+    if (g.ascent.flags & rescued(i)) continue;
     V light = camp(i) + Y * 6 + Z * 3.8f;
     quad(light - rightAxis * .33f, rightAxis * .66f, upAxis * .45f, 110, 2.5f);
   }

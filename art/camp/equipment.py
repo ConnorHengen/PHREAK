@@ -30,6 +30,12 @@ for i,c in enumerate(colours):
     fold+=.64*np.cos(x*.18+np.sin(y*.062+i)) * np.exp(-((y-60)/41)**2)
     h = weave*.055+fold*.46-.88*(seam<1)+.28*stitch
     tone = 1.7*weave+fold*16+stitch*25-13*(seam<1)+5*np.cos(.09*x)
+    # Arced reinforcement above the patella, bar tacks at the pocket mouth.
+    arc=np.abs(y-59-8*np.sin(np.pi*x/128))
+    welt=np.abs(y-29-.18*x)
+    band=(arc<1.3) | ((welt<1.7) & (x<60))
+    h+=.44*band-.26*(arc<.6)
+    tone+=band*14-(arc<.6)*26+8*np.exp(-((x-70)/23)**2)
     put(i,np.array(c)+tone[...,None],h,161+weave*5,0)
 band = np.exp(-((y-37+.28*x)/15)**2)
 sky = np.exp(-((x-77)/69)**2-((y-43)/60)**2)

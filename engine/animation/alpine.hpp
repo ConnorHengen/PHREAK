@@ -1,5 +1,5 @@
 namespace alpine {
-vector<Vertex> pieces[100];
+vector<Vertex> pieces[102];
 // Override the procedural rig without changing simulation timings.
 struct Tuning {
   float stroke = 4.6f, flutter = 7, rung = 9, kickAngle = .044f,
@@ -68,9 +68,9 @@ bool load() {
   unique_ptr<cgltf_data, decltype(&cgltf_free)> owner(m, cgltf_free);
   if (m->skins_count != 1 || m->skins[0].joints_count != 22 ||
       cgltf_load_buffers(&opt, m, "assets/mira.glb") || cgltf_validate(m) ||
-      m->meshes_count != 100)
+      m->meshes_count != 102)
     return false;
-  for (int i = 0; i < 100; i++) {
+  for (int i = 0; i < 102; i++) {
     if (m->meshes[i].primitives_count != 1)
       return false;
     auto &pr = m->meshes[i].primitives[0];
@@ -189,38 +189,47 @@ void tick(float dt) {
     target=link;
   }
 }
+float previewTime = 0;
 int actorIndex;
 void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
   auto &part = pieces[i];
   for (int k = 0; k < part.size(); k += 3) {
     // The permanent mesh uses atlas tile 13 only for blonde hair.
     // Knits expose side locks. The hood exposes only the front fringe.
-    bool hair = i == 0 && int(part[k].u * 4) + 4 * int(part[k].v * 4) == 13;
+    bool hair = i == 100 && int(part[k].u * 4) + 4 * int(part[k].v * 4) == 13;
     if (hair && head == 10 && (part[k].p.z < .08f || part[k].p.y < 1.61f))
       continue;
     bool knit = hair && ((head >= 2 && head <= 6) || head == 10);
     float hairline = head == 10 ? 1.738f : 1.681f;
     if (knit && min({part[k].p.y, part[k + 1].p.y, part[k + 2].p.y}) >= hairline)
       continue;
+    int tile=int(part[k].u*4)+4*int(part[k].v*4);
+    bool eye=i==0 && (tile==8 || tile==11 || tile==0) &&
+             abs(part[k].p.x)<.09f && abs(part[k].p.y-1.616f)<.017f;
+    float blink=eye ? clamp(1.f-abs(remainderf((fittingRoom?previewTime:clockTime)+1.2f,4.17f))*9.f,0.f,1.f) : 0.f;
     Point p[3];
     for (int j = 0; j < 3; j++) {
       auto v = part[k + j];
+      if(blink>0){
+        float lid=1.613f+.12f*(abs(v.p.x)-.04f);
+        v.p.y+=(lid-v.p.y)*blink*(tile==0?.79f:.99f);
+      }
       if (knit)
         v.p.y = min(v.p.y, hairline);
       p[j] = {v.pose(rig), v.u * 4, v.v * 4, v.posedNormal(rig)};
       if (actor)
         id = 100 + actorIndex * 32 + v.joint;
     }
-    if (!knit)
+    if (!knit && !blink)
       gpu::skinTriangle(&part[k]);
     int swatch=int(p[0].u)+4*int(p[0].v);
     int material=234+swatch;
-    if(((i>=25 && i<=36)||i>=88) && swatch>=0 && swatch<12) material=66+swatch;
+    if(((i>=25 && i<=36)||(i>=88 && i<100)) && swatch>=0 && swatch<12) material=66+swatch;
     if(i==1 || i==2){
       if(swatch==14) material=78;
       else if(swatch==0) material=79;
     }
-    if(i==0 && (part[k].joint==5 || part[k].joint==4)){
+    if((i==0 || i==100) && (part[k].joint==5 || part[k].joint==4)){
       switch(swatch){
       case 12: material=26; break; // skin
       case 13: material=27; break; // hair
@@ -235,6 +244,8 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
 }
 void avatar(const Basis *rig, const int *worn, bool live) {
   piece(0, rig, false, worn[0]);
+  piece(100,rig,false,worn[0]);
+  piece(101,rig);
   for (int i = 0; i < 5; i++)
     if (worn[i] >= 0) {
       if(i==4 && live){
@@ -279,7 +290,7 @@ void avatar(const Basis *rig, const int *worn, bool live) {
     a = b;
   }
 }
-float previewTime = 0;
+
 // Use a relaxed pose on the equipment turntable. No animation state changes.
 void showcase(float angle, int single = -1,const int *preview=nullptr) {
   Basis pose[22]{};
@@ -304,10 +315,13 @@ void showcase(float angle, int single = -1,const int *preview=nullptr) {
     V a = place({});
     pose[b] = {a, place(X) - a, place(Y) - a, place(Z) - a};
   }
+  bool wasFitting=fittingRoom;
+  fittingRoom=single<0;
   if (single < 0)
     avatar(pose, preview ? preview : g.outfit.worn, false);
   else
     piece(single, pose);
+  fittingRoom=wasFitting;
 }
 void bake() {
   filesystem::create_directories("assets/icons");

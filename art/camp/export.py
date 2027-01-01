@@ -47,6 +47,10 @@ def publish(asset,out):
     if asset=="mira":
         for source in template["meshes"][13:37]:
             template["meshes"].append(dict(name="Locker_"+source["name"]))
+        template["meshes"].extend([dict(name="Mira hair"),dict(name="Mira hands")])
+        for index in (100,101):
+            template["scenes"][0]["nodes"].append(len(template["nodes"]))
+            template["nodes"].append(dict(name=template["meshes"][index]["name"],mesh=index,skin=0))
     for entry in template['meshes']:
         name=entry.get('name','Warden shell')
         obj=b.data.objects[name]
@@ -65,7 +69,7 @@ def publish(asset,out):
                 if key not in lookup:
                     lookup[key]=len(points)
                     influences=sorted([(m.weight,joints.index(obj.vertex_groups[m.group].name)) for m in v.groups if m.weight>0],reverse=True)
-                    assert 1<=len(influences)<=2,(name,v.index,influences)
+                    assert 1<=len(influences)<=4,(name,v.index,influences)
                     total=sum(w for w,j in influences)
                     weights.append(([w/total for w,j in influences]+[0]*4)[:4])
                     ids.append(([j for w,j in influences]+[0]*4)[:4])

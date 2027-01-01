@@ -159,13 +159,11 @@ void transfer(State::Team &team) {
 }
 void deploy() {
   int id = 0;
-  if (finalReady() && (g.p - crown()).len() < (g.localTeam == 1 ? 105 : 85))
+  if ((g.p - crown()).len() < (g.localTeam == 1 ? 105 : 85))
     id = 1;
-  else if ((g.ascent.flags & bit(0)) &&
-           (g.p - site(0)).len() < (g.localTeam == 2 ? 98 : 78))
+  else if ((g.p - site(0)).len() < (g.localTeam == 2 ? 98 : 78))
     id = 2;
-  else if ((g.ascent.flags & bit(3)) &&
-           (g.p - site(2)).len() < (g.localTeam == 3 ? 98 : 78))
+  else if ((g.p - site(2)).len() < (g.localTeam == 3 ? 98 : 78))
     id = 3;
   if (id == g.localTeam)
     return;
@@ -781,6 +779,6 @@ string promptText() {
         2.6f)
       return "E   /   SPEAK TO CLIMBER";
   }
-  return "";
+  return lockedDepotHint();
 }
 } // namespace divide

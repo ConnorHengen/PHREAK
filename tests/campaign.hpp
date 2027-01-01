@@ -301,6 +301,24 @@ int campaignTest() {
     }
     {
       auto initial = g;
+      for(int region:{0,2}){
+        g=initial;
+        g.ascent.flags&=~(divide::bit(0)|divide::bit(3));
+        g.p=divide::site(region);
+        divide::deploy();
+        if(g.localTeam!=(region?3:2))return 797;
+        g.guards[0].hp=36;
+        g.ascent.flags|=divide::bit(region?3:0);
+        divide::deploy();
+        if(g.guards[0].hp!=36)return 798;
+      }
+      g=initial;
+      for(int d=0;d<11;++d){
+        g.p=divide::depotAt(d);
+        if(!divide::blocksLocker(g.p) || divide::lockerOpen(d))return 795;
+        if(!divide::available(d) && (divide::depotNear()==d || !*divide::lockedDepotHint()))return 796;
+      }
+      g=initial;
       g.ascent.flags |= divide::radio | divide::bit(3);
       for (int i = 0; i < 3; i++)
         g.ascent.flags |= (64u << i) | (1u << i) | divide::rescued(i);
@@ -1304,6 +1322,13 @@ int campaignTest() {
       record("mira-profile.png");
       if (getenv("EVEREST_FIT_CHECK")) {
         auto saved = g.outfit;
+        for(int side=0;side<5;side++){
+          fill_n(depth,N,0);
+          fill_n(pixels,N,0xff263347);
+          alpine::showcase(pi+(side-2)*.7f+.18f);
+          string file="portrait-"+to_string(side)+".png";
+          record(file.c_str());
+        }
         cam={0,.92f,-3};
         lens=620;
         for(int i=-1;i<12;++i){

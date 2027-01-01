@@ -5,7 +5,7 @@ struct Point {
 };
 int id;
 bool playing = false;
-bool viewmodel, marking;
+bool viewmodel, marking, fittingRoom;
 #include "snow.hpp"
 V cameraAxis, rightAxis, upAxis;
 U blurred[65536];
@@ -548,7 +548,13 @@ void rasterBand(const BatchFace &face, int low, int high) {
         // Broad studio key and restrained edge light. Keep skin out of the
         // hard white specular response used for glass.
         float satin=(t==249 || t==27) ? .19f*g8 : 0.f;
-        intensity*=.48f+.59f*key+.32f*rim*rim+strength*g16*g8+satin;
+        float fill=max(0.f,n.dot({.81f,.23f,-.53f}));
+        intensity*=.40f+.57f*key+.19f*fill+.36f*rim*rim+strength*g16*g8+satin;
+        if(fittingRoom && t!=30 && t!=31){
+          float bounce=fill*(1-key)*.095f;
+          color=composite(color,0xff8391c4,bounce);
+          color=composite(color,0xffffce92,rim*rim*.085f);
+        }
       } else if (!viewmodel && t != 64 && t != 65)
         intensity = optics::response(t, u, v, index, color, norm,
                                      (cameraAxis * (-1) +
@@ -561,7 +567,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
         if(peak>185.f) intensity*=(185.f+66.f*(peak-185.f)/(peak-119.f))/peak;
         if(!smooth) intensity*=.94f-.15f*clamp(fogDensity*510.f,0.f,1.f);
       }
-      float optical=z*z*fogDensity;
+      float optical=fittingRoom?0.f:z*z*fogDensity;
       float fog=min(.97f,optical/(1.f+optical));
       U src = shade(color, intensity * (1 - fog), fog);
       if (t >= 116 && t <= 118)

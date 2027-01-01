@@ -10,7 +10,7 @@ blender -b art/divide/Stations.blend --python-exit-code 1 -P art/camp/stations.p
 cmake --build build --target refresh_assets
 ```
 
-The character scene shows the thermal base, operator and warden. Reveal the other meshes in the Outliner. Hide overlapping layers while editing. The offset between the three figures is for inspection. Character exports use mesh-local bind positions, so apply mesh edits in Edit Mode. Preserve the object names, atlas UV islands, 22 named joints and rest transforms. Apply geometry modifiers before publishing and keep the armature modifier. Normalize weights to one or two influences per vertex. The selected weight with greatest influence drives hit regions. Mixed triangles are skinned on the CPU before submission. The JSON files define the slot order and bind transforms. The exporter checks every mesh against the 2,000 triangle ceiling for Mira and equipment (1,500 for other actors).
+The character scene shows the thermal base, operator and warden. Reveal the other meshes in the Outliner. Hide overlapping layers while editing. The offset between the three figures is for inspection. Character exports use mesh-local bind positions, so apply mesh edits in Edit Mode. Preserve the object names, atlas UV islands, 22 named joints and rest transforms. Apply geometry modifiers before publishing and keep the armature modifier. Normalize weights to one to four influences per vertex. The selected weight with greatest influence drives hit regions. Mixed triangles are skinned on the CPU before submission. The JSON files define the slot order and bind transforms. The exporter checks every mesh against the 2,000 triangle ceiling for Mira and equipment (1,500 for other actors).
 
 The 1,479–1,480 triangle expedition figures include their outfits. Independent handheld props, dynamic hair and game effects are outside these mesh counts. The first migration welded and reduced the earlier bind meshes in Blender and assigned transition weights. The saved scenes are the source for subsequent edits. Older C++ mesh compilers generate an incompatible layout.
 
@@ -26,9 +26,9 @@ The campaign check records mira-profile.png in the build folder using the in-gam
 
 ### Smooth character shading
 
-The Mira loader requires a unit-length NORMAL for each position. Export smooth vertex normals across UV seams using export.py. The game rotates them with both bone influences, clips them at the near plane and interpolates them in perspective before evaluating light. The animated ponytail shares a ring between successive sections and uses radial normals. Its triangles are separate from the GLB budget.
+The Mira loader requires a unit-length NORMAL for each position. Export smooth vertex normals across UV seams using export.py. The game rotates them with all active joint influences, clips them at the near plane and interpolates them in perspective before evaluating light. The animated ponytail shares a ring between successive sections and uses radial normals. Its triangles are separate from the GLB budget.
 
-Run `python3 art/camp/portrait.py` to rebuild the 384 × 256 face sheet. The six swatches occupy tiles 26 through 31. They replace the old fabric lookups on the head and neck, leaving clothing UVs and saved outfit IDs intact. The skin tint follows the projected UVs on the face, so check the brow and cheeks after any UV changes. Check both gear.png and mira-profile.png after editing. The gear view averages four subpixel samples and the gameplay view renders once.
+After editing the dense studies, bake face and fringe occlusion with `blender -b art/camp/Expedition.blend -P art/camp/portrait_ao.py`. Run `python3 art/camp/portrait.py` to rebuild the 384 × 256 face sheet. The six swatches occupy tiles 26 through 31. They replace the old fabric lookups on the head and neck, leaving clothing UVs and saved outfit IDs intact. The skin tint follows the projected UVs on the face, so check the brow and cheeks after any UV changes. Check both gear.png and mira-profile.png after editing. The gear view averages four subpixel samples and the gameplay view renders once.
 
 ## South Lodge
 
@@ -62,8 +62,8 @@ update the executable together.
 
 The five starter pieces and the rental boots and shades account for seven
 pieces. The remaining 53 are distributed across six indoor lockers and three rescue cases. Each rescued
-party, unlocked upper cache and restored relay exposes a case. The operator
-and the refuge guide expose supplies only. Use interact to open a locker, then take the contents one at a time. Crouch and interact to close a partly stocked locker. Door state uses bits 19 through 24 of the saved cabinet field. Take provisions first, then interact
+party, unlocked upper cache and restored relay unlocks a cabinet. All eleven cabinets are solid before unlocking. The operator
+and the refuge guide expose supplies only. Use interact to open a locker, then take the contents one at a time. Crouch and interact to close a partly stocked locker. Door state uses bits 7, 19 through 26, 30 and 31 of the saved cabinet field. Take provisions first, then interact
 again for each displayed garment. Leave pieces unclaimed to collect on a later
 visit. Ownership determines the next visible garment, including on older saves.
 The provisions use bits 8 through 18 of the saved cabinet field. A pickup in
@@ -89,3 +89,11 @@ Keep the main leg and pelvis surface connected in Blender. The exporter walks fr
 Each boot uses two joints on its own side. Weight the sole to Foot and blend the cuff toward Leg above the ankle. Keep the toe rigid so it follows the animated foot pitch. In Gear, previewTime controls the breathing and weight shift independently of the turntable angle.
 
 In the expedition, open the depot door, point at an item and use it to stow just that item. Crouch and use to close a stocked locker. The six kit slot positions are fixed even after collecting gear. The campaign test saves locker-stock.png before the first pickup and exercises reverse collection order in subsequent depots.
+
+### Mira fitting and verification
+
+The visible character uses the original 22-joint bind space. The head and neck occupy mesh 0. Hair and hands are separate meshes 100 and 101, appended so equipment, NPC, and hanging garment indices stay stable. Keep hair on swatch 13 for headwear masking. The eyes use swatches 8 and 11 and the lash line uses swatch 0. The blink deforms these in bind space before posing. The upper body has a continuous shoulder opening with a shared sleeve loop. Preserve the clavicle, chest and upper arm weight transitions when editing that junction.
+
+The hidden **Mira - surface studies** collection stores dense subdivision studies for editing and comparison. They are excluded from the GLB. These are derived from the fitted cages. The face sheet uses the study occlusion bake. The garment surface maps use textile height fields. Run `python3 art/camp/equipment.py` to bake the trouser and eyewear maps. After exporting and refreshing assets, run `(cd build && ./phreak --icons)` and review the icons before promoting them to assets/icons.
+
+The fit check also writes portrait-0.png through portrait-4.png for profile, three-quarter and frontal inspection. Inspect the fringe against the hood, the cuff against the hands, and the sleeve seam at the shoulder. The 13 outfit rows exercise the base and matching sets. Mixed outfit combinations need separate review.

@@ -160,23 +160,39 @@ struct Vertex {
   int other = 0;
   float blend = 0;
   V normal{};
+  int third=0, fourth=0;
+  float w3=0, w4=0;
   V posedNormal(const Basis *rig) const {
     auto rotate = [&](int j) {
       return rig[j].x*normal.x + rig[j].y*normal.y + rig[j].z*normal.z;
     };
     V n=rotate(joint);
-    return blend ? (n+(rotate(other)-n)*blend).unit() : n;
+    if (!blend) return n;
+    V sum=n+(rotate(other)-n)*blend;
+    if (w3) sum=sum+(rotate(third)-n)*w3;
+    if (w4) sum=sum+(rotate(fourth)-n)*w4;
+    return sum.unit();
   }
   V pose(const Basis *rig) const {
     V a = rig[joint].point(p);
-    return blend ? a + (rig[other].point(p) - a) * blend : a;
+    if (!blend) return a;
+    V sum=a+(rig[other].point(p)-a)*blend;
+    if (w3) sum=sum+(rig[third].point(p)-a)*w3;
+    if (w4) sum=sum+(rig[fourth].point(p)-a)*w4;
+    return sum;
   }
 };
 bool skinWeights(Vertex &v, const cgltf_accessor *weights, size_t k, float *j) {
   float w[4];
   if (!weights || !cgltf_accessor_read_float(weights,k,w,4) ||
-      !(j[0]>=0 && j[0]<22 && j[1]>=0 && j[1]<22 &&
-        w[0]>=0 && w[1]>=0 && abs(w[0]+w[1]-1)<.001f)) return false;
+      !(abs(w[0]+w[1]+w[2]+w[3]-1)<.001f)) return false;
+  for (int i=0;i<4;++i) {
+    if (!(j[i]>=0 && j[i]<22 && j[i]==int(j[i]) && w[i]>=0)) return false;
+    for(int k=i;k>0 && w[k]>w[k-1];--k){
+      swap(w[k],w[k-1]); swap(j[k],j[k-1]);
+    }
+  }
+  v.third=int(j[2]); v.fourth=int(j[3]); v.w3=w[2]; v.w4=w[3];
   v.joint=int(j[0]);
   v.other=int(j[1]);
   v.blend=w[1];

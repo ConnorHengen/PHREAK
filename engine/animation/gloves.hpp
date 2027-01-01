@@ -67,7 +67,7 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
       Point q[3];
       int tile = 0;
       for (int k = 0; k < 3; k++) {
-        auto [p, u, v, b, other, blend, normal] = mitten[i + k];
+        auto [p, u, v, b, other, blend, normal, third, fourth, w3, w4] = mitten[i + k];
         if (b >= 2) {
           int finger = (b - 2) / 3;
           float curl = immersed(g.p) ? .12f
