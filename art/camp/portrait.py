@@ -19,11 +19,16 @@ skin-=brush(48,118,31,12)*[24,29,23]
 skin-=brush(0,52,15,6)*[34,33,25]
 skin+=brush(0,76,7,24)*[16,18,14]
 skin-=brush(0,23,25,5)*[27,22,19]
+skin+=brush(48,86,27,8)*[19,15,9]
+skin-=brush(53,33,17,26)*[15,17,14]
+skin+=brush(0,17,13,5)*[18,17,13]
 skin-=brush(4,165,120,29)*[44,38,36]
 # Broad longitudinal highlights with a small amount of strand texture.
 t=u+.042*np.sin(v*4+u*6)
 ribbon=.46*np.sin(11*t)+.19*np.cos(23*t)+.07*np.cos(76*t)+.06*np.sin(177*t)
 gloss=.32*np.exp(-((v-.32-.12*np.sin(t*4))/.13)**2)
+ribbon+=.095*np.cos(92*t+np.sin(v*11))+.043*np.sin(255*t)
+gloss+=.24*np.exp(-((v-.7+.08*np.sin(t*8))/.066)**2)
 hair=np.array([177,119,47])+(ribbon+gloss)[...,None]*[65,72,50]
 def wash(base,light):
     return np.array(base)+np.sin(v*np.pi)[...,None]*light

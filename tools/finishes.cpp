@@ -63,6 +63,21 @@ int main() {
           patina += int(9 * sin(x * 1.9 + .4 * sin(y * .21)));
         if (t == 14 && ((u - 8) * (u - 8) + (v - 8) * (v - 8) < 23))
           light -= 16;
+        if(t==0 || t==2 || t==4 || t==7){
+          // Returned edges, recessed label plate and pressed vent lips.
+          int rim=std::min({x,y,63-x,63-y});
+          patina=patina/3+int(8*cos(.061*y)+5*sin(.12*x));
+          if(rim==2)light+=x<3||y<3?68:-42;
+          if(rim==3)light+=x<4||y<4?26:-20;
+          if(x>15 && x<49 && y>9 && y<19){
+            light-=34;
+            if(y==10 || x==16)light-=39;
+            if(y==18 || x==48)light+=69;
+            if(x>20 && x<44 && y>12 && y<16)light+=x%4?65:28;
+          }
+          if(y>42 && y<56 && x>6 && x<57 && t!=7)
+            light+=y%3==1?-32:y%3==0?34:0;
+        }
         for (int c = 0; c < 3; c++)
           out[y + t / 4 * 64][x + t % 4 * 64][c] =
               std::clamp(paint[t][c] + patina + light, 6, 245);

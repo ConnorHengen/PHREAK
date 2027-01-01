@@ -60,12 +60,17 @@ void update(float dt) {
     {
       using namespace divide;
       doorTurn += clamp(float(openLocker()) - doorTurn, -4 * dt, 4 * dt);
+      for (int d = 0; d < 6; d++)
+        lockerHinge[d] +=
+            clamp(float(lockerOpen(d)) - lockerHinge[d], -dt * 3.6f, dt * 3.6f);
       tickTake(dt);
     }
   }
   range3d::tick(dt);
   ridge::tick(dt);if(g.hp<=0)return;
-  boomReach = min(1.f, boomReach + 4.8f * dt);
+  boomReach += (1-boomReach)*min(1.f,dt*7.f);
+  divide::edgeLean=max(0.f,divide::edgeLean-dt*4);
+  divide::swingTime=max(0.f,divide::swingTime-dt);
   hall::move(dt);
   alpine::tick(dt);
   for (int i = 0; i < 6; i++)
@@ -201,7 +206,7 @@ void update(float dt) {
   if (g.cave.active)
     beastTick(dt);
   else
-    if(!divide::active())unitTick(dt);
+    unitTick(dt);
   if (g.hp <= 0)
     return;
   for (auto &p : projectiles)
@@ -357,6 +362,29 @@ void update(float dt) {
     }
     if (divide::active() && abs(g.vy) > .02f)
       jumpGrab(dir.yaw(moveYaw));
+    if (divide::active() && !g.grip.mode && motion.len() > .0001f &&
+        !ladderCooldown) {
+      V axis = motion.unit();
+      if (planted && !sprint && !jumpBuffer && !slideLeft && !immersed(g.p)) {
+        V ahead = g.p + axis * .28f;
+        if (ground(ahead) < g.p.y - 1.18f) {
+          divide::edgeLean = min(1.f, divide::edgeLean + dt * 11);
+          motion = {};
+        }
+      } else if (!planted) {
+        for (float reach : {.4f, .56f, .67f}) {
+          V probe = g.p + axis * reach + Y * 1.88f;
+          float top = ground(probe);
+          if (top - g.p.y > .32f && top - g.p.y < 1.86f) {
+            tryLedge(axis, top);
+            if (g.grip.mode) {
+              divide::swingTime = g.grip.mode == 2 ? .72f : 0.f;
+              break;
+            }
+          }
+        }
+      }
+    }
     motion.z += beltSpeed(g.p) * dt;
     bool wet = immersed(g.p);
     if (wet) {
@@ -438,10 +466,11 @@ void update(float dt) {
             footfall(snow, sprint && !crouch && !aim);
           if (snow) {
             int foot = g.footsteps % 2;
-            V pos = g.p + X.yaw(g.angle) * (foot ? .108f : -.108f);
+            float bearing=divide::active()?atan2(gaitAxis.x,gaitAxis.z):g.angle;
+            V pos = g.p + X.yaw(bearing) * (foot ? .108f : -.108f);
             pos.y = ground(pos) + .021f;
-            g.prints[g.footsteps++ % 80] = {pos, g.angle, 1, foot};
-            stampSnow(pos, g.angle, foot, sprint);
+            g.prints[g.footsteps++ % 80] = {pos, bearing, 1, foot};
+            stampSnow(pos, bearing, foot, sprint);
           }
         }
         if (jumpBuffer > 0 && g.stage != 2) {

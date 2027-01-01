@@ -44,6 +44,10 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
                     g.grip.mode || g.ride || swimming || g.sip || g.dropTime);
   auto world = [&](V p) {
     if (hero) {
+      if(divide::active()){
+        p.z+=divide::edgeLean*(.065f+.025f*sin(clockTime*5))*max(0.f,p.y-.8f);
+        if(g.grip.mode==2)p.z-=.27f*divide::swingTime*sin((.72f-divide::swingTime)*10)*max(0.f,1.45f-p.y);
+      }
       if(divide::active())p.z+=divide::slopePose*.26f*max(0.f,p.y-.87f);
       p.y += alpine::gait * .029f * sin(2 * bob);
       p.x += alpine::gait * .022f * sin(bob);

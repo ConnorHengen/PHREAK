@@ -430,7 +430,9 @@ float campSurface(V p, float h) {
       h = max(h, village().y + b.h);
   return h;
 }
+bool blocksLocker(V);
 bool cameraClear(V p) {
+  if(blocksLocker(p))return false;
   if (p.y < terrainAt(p) + .14f || p.y < coverTop(p) + .12f)
     return false;
   if (p.z < 354)
@@ -444,6 +446,7 @@ bool cameraClear(V p) {
   return abs(p.z - summit) > 25 || valid(p);
 }
 bool valid(V p) {
+  if(blocksLocker(p))return false;
   if (p.z < 354 && !campClear(p, 1.7f, .22f))
     return false;
   if (p.y < coverTop(p) - .02f)
@@ -523,6 +526,7 @@ V destination() {
   return g.p.y < crown().y + 5.7f ? ladderFoot() : crown() + Y * 6;
 }
 float slopePose = 0;
+float lockerHinge[6]{};
 V uphill = Z;
 void move(V d) {
   if (d.len() < .00001f)
@@ -601,7 +605,8 @@ void start() {
   g.p.y = floorAt(g.p);
   g.outfit.owned[0] =
       1u << 2; // Nordic knit. Sport shades are in the rental locker.
-  slopePose = 0;
+  slopePose = edgeLean = swingTime = 0;
+  fill_n(lockerHinge,6,0.f);
   taking = -1;
   takeLeft = doorTurn = 0;
   for (int k = 0; k < 4; k++) {
@@ -673,6 +678,9 @@ string promptText() {
   if (taking >= 0)
     return "";
   if (int d = depotNear(); d >= 0) {
+    if(d<6 && crouch && lockerOpen(d))return "E / CLOSE LOCKER";
+    if(!lockerOpen(d))return "E / OPEN LOCKER";
+    if(d<6 && (nextPiece(d)<0 && !stocked(d)))return "E / CLOSE LOCKER";
     if (stocked(d))
       return d >= 3 && d < 6 ? "E / TAKE AMMO AND SODA" : "E / TAKE SODA";
     int piece=nextPiece(d);

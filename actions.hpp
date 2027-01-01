@@ -201,6 +201,12 @@ void use() {
     return;
   if (!g.grip.mode) {
     if (int d = depotNear(); d >= 0) {
+      if(d<6 && (!lockerOpen(d) || (!stocked(d) && nextPiece(d)<0) || crouch)){
+        g.opened^=lockerBit(d);
+        sound(196,.18,.36);
+        saveGame(false);
+        return;
+      }
       if (stocked(d))
         beginTake(parcel + d, parcelAt(d));
       else {
@@ -651,8 +657,15 @@ void survival(float dt) {
   if(divide::active())exposed=outside(g.p);
   if (ridge::on(g.p))
     exposed = !ridge::indoors(g.p);
+  float exposure=.0026f;
+  if(divide::active()&&exposed){
+    float insulation=0;
+    for(int row=0;row<4;row++)if(g.outfit.worn[row]>=0)
+      insulation+=row==1?.23f:row==2?.12f:.06f;
+    exposure*= (.82f+.31f*spindrift(g.p))*(1-insulation);
+  }
   g.cold =
-      clamp(g.cold + dt * (exposed ? (divide::active()?.0026f:range3d::active(g.p)
+      clamp(g.cold + dt * (exposed ? (divide::active()?exposure:range3d::active(g.p)
                                           ? (g.p.x > 420 ? .0038f : .004f)
                                       : ridge::on(g.p) ? .0065f
                                       : g.level == 3 && used()

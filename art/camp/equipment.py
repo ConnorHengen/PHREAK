@@ -22,8 +22,14 @@ for i,c in enumerate(colours):
     stitch = (seam==2)&(y%6<4)
     weave = np.cos((x+y)*np.pi/2)*.6+rng.normal(0,.5,x.shape)
     fold = np.sin(.19*y+.78*np.sin(.065*x)) * np.exp(-((y-95)/19)**2)
+    # Pulled fabric around the hip, compression folds above the cuff.
+    tension=(y-24-.32*abs(x-64)+4*np.sin(x*.07+i))
+    fold+=1.35*np.sin(tension*.32)*np.exp(-(tension/16)**2)
+    crease=y-107+.21*x+6*np.sin(x*.055)
+    fold+=1.28*np.sin(.48*crease)*np.exp(-(crease/14)**2)
+    fold+=.64*np.cos(x*.18+np.sin(y*.062+i)) * np.exp(-((y-60)/41)**2)
     h = weave*.055+fold*.46-.88*(seam<1)+.28*stitch
-    tone = 3*weave+fold*11+stitch*25-13*(seam<1)+5*np.cos(.09*x)
+    tone = 1.7*weave+fold*16+stitch*25-13*(seam<1)+5*np.cos(.09*x)
     put(i,np.array(c)+tone[...,None],h,161+weave*5,0)
 band = np.exp(-((y-37+.28*x)/15)**2)
 sky = np.exp(-((x-77)/69)**2-((y-43)/60)**2)

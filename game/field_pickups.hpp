@@ -32,7 +32,7 @@ int nextPiece(int depot) {
 V depotAnchor(int d) {
   int r = d % 3;
   if (d < 3)
-    return cache(r) - Z * .88f;
+    return cache(r) + X * (lockerX[r] > 0 ? -1.18f : 1.18f) - Z * .32f;
   if (d < 6)
     return point(r, -2.25f, 12) + Y * 11.5f; // relay deck
   if (d < 9)
@@ -56,6 +56,21 @@ bool available(int d) {
 }
 // The lower cabinet bits, axe and TV flags share this saved field.
 unsigned rationBit(int d) { return 1u << (8 + d); }
+constexpr unsigned lockerBit(int d) { return 1u << (19 + d); }
+bool lockerOpen(int d) { return d >= 6 || (g.opened & lockerBit(d)); }
+bool blocksLocker(V p) {
+  for (int d = 0; d < 6; d++) {
+    if (!available(d))
+      continue;
+    V q = p - depotAnchor(d);
+    if (abs(q.x) < .53f && abs(q.z) < .44f) {
+      float h = p.y - depotAt(d).y;
+      if (h > -.25f && h < 1.87f)
+        return true;
+    }
+  }
+  return false;
+}
 bool stocked(int d) { return !(g.opened & rationBit(d)); }
 V parcelAt(int d) { return depotAt(d) + V{-.31f, .34f, -.16f}; }
 float caseTop(V p, float h) {
@@ -66,7 +81,7 @@ float caseTop(V p, float h) {
     if (abs(q.x) < .46f && abs(q.z) < .29f) {
       float base = depotAt(d).y;
       if (p.y >= base - .04f)
-        h = max(h, base + .37f);
+        h = max(h, base + (d < 6 ? 1.91f : .37f));
     }
   }
   return h;
@@ -75,7 +90,7 @@ int depotNear() {
   for (int d = 0; d < 11; d++)
     if (available(d) && abs(g.p.z - depotAnchor(d).z) < 1.62f &&
         (g.p - depotAt(d)).len() < 1.62f &&
-        (stocked(d) || (d < 9 && nextPiece(d) >= 0)))
+        (d < 6 || stocked(d) || (d < 9 && nextPiece(d) >= 0)))
       return d;
   return -1;
 }
@@ -93,6 +108,15 @@ V pieceAt(int d, int i) {
     for (auto &v : alpine::pieces[i + 1])
       low = min(low, row == 2 ? v.p.z : v.p.y - centreY[row]);
     offsets[i] = .337f - low * displayScale[row];
+  }
+  if (d < 6) {
+    int row = i / 12;
+    float y = row == 0   ? 1.68f
+              : row == 1 ? 1.12f
+              : row == 2 ? .94f
+              : row == 3 ? .5f
+                         : 1.14f;
+    return depotAt(d) + Y * y - Z * .045f;
   }
   return depotAt(d) + Y * offsets[i];
 }

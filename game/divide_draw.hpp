@@ -55,8 +55,8 @@ void stream() {
     for (const auto &pass : passes)
       if (abs(x + 8 - pass.x) < 22 && abs(z + 8 - pass.z) < 30)
         return 1;
-    int ring = dist({x / 16, z / 16});
-    return ring <= 1 ? 1 : ring <= 3 ? 2 : ring <= 5 ? 4 : 8;
+    float nearEdge = max(abs(x + 8 - cam.x), abs(z + 8 - cam.z)) - 8;
+    return nearEdge < 32 ? 1 : nearEdge < 64 ? 2 : nearEdge < 96 ? 4 : 8;
   };
   for (auto &[key, tile] : tiles) {
     int d = dist(key);
@@ -74,6 +74,23 @@ void stream() {
     auto height = [&](int i, int j) {
       float h = tile.grid[j][i];
       V p{float(x + i), h, float(z + j)};
+      // Blend onto the actual parent triangles before dropping vertices.
+      // Absolute distance keeps shared boundary heights identical.
+      float radius = max(abs(cam.x - p.x), abs(cam.z - p.z));
+      for (int stride : {2, 4, 8}) {
+        float end = stride == 2 ? 32.f : stride == 4 ? 64.f : 96.f;
+        if (radius <= end - 16)
+          break;
+        int a = min(i / stride * stride, 16 - stride),
+            b = min(j / stride * stride, 16 - stride);
+        float u = float(i - a) / stride, v = float(j - b) / stride;
+        float A = tile.grid[b][a], B = tile.grid[b][a + stride],
+              C = tile.grid[b + stride][a + stride],
+              D = tile.grid[b + stride][a];
+        float parent =
+            A + (B - A) * u + (D - A) * v + (A + C - B - D) * min(u, v);
+        h += (parent - h) * blend((radius - end + 16) / 16);
+      }
       float fade = clamp((42.f - max(abs(cam.x - p.x), abs(cam.z - p.z))) / 12,
                          0.f, 1.f);
       bool clinic = p.x >= 1994 && p.x <= 2006 && p.z >= 294 && p.z <= 313;
@@ -108,7 +125,7 @@ void stream() {
       // The backdrop is continuous firn. The separate cliff meshes carry
       // exposed bedrock. A single projection keeps snow across LOD boundaries.
       bool firn = a.z < 352 && abs(a.x - 2016) < 160;
-      if (firn)
+      if (firn && abs(n.y)>.59f)
         mat = 48;
       auto uv = [&](V p) {
         if (firn)
@@ -123,7 +140,8 @@ void stream() {
           return Point{p, u * .12f, v * .24f};
         return Point{p, u * scale, v * scale};
       };
-      float shade = .8f + .45f * abs(n.y) + .22f * n.x;
+      float drift=.055f*sin(a.x*.072f+a.z*.034f)+.045f*sin(a.z*.133f-a.y*.16f);
+      float shade = .8f + .45f * abs(n.y) + .22f * n.x + drift;
       tri(uv(a), uv(b), uv(c), mat, shade);
     };
     for (int j = 0; j < 16; j += step)
@@ -399,8 +417,8 @@ V itemPath(int i) {
   float t = clamp(1 - takeLeft / .7f, 0.f, 1.f);
   V hand = g.p + Y * 1.16f + Z.yaw(g.angle) * .43f + X.yaw(g.angle) * .26f;
   V hip = g.p + Y * .89f + X.yaw(g.angle) * .22f;
-  float reach = clamp((t - .18f) / .39f, 0.f, 1.f);
-  float stash = clamp((t - .57f) / .43f, 0.f, 1.f);
+  float reach = blend((t - .18f) / .39f);
+  float stash = blend((t - .57f) / .43f);
   return start + (hand - start) * reach + Y * (.14f * sin(reach * pi)) +
          (hip - hand) * stash;
 }
@@ -413,10 +431,40 @@ void depotModels() {
     bool held = i >= 0 && taking == clothing + i;
     if (!held && (foot - cam).len() > 34)
       continue;
-    // A low equipment case with reinforced ends and a recessed tray.
-    box(foot + V{-.42f, 0, -.25f}, {.84f, .33f, .5f}, 120);
-    for (float x : {-.43f, .37f})
-      box(foot + V{x, 0, -.26f}, {.06f, .37f, .52f}, 123);
+    if (d < 6) {
+      box(foot + V{-.37f, 0, .22f}, {.74f, 1.91f, .04f}, 124);
+      for (float x : {-.37f, .34f})
+        box(foot + V{x, 0, -.26f}, {.03f, 1.9f, .5f}, 127);
+      for (float y : {.01f, .30f, 1.54f, 1.87f})
+        box(foot + V{-.35f, y, -.255f}, {.7f, .035f, .48f}, 120);
+      pipe(foot + V{-.34f, 1.47f, 0}, foot + V{.34f, 1.47f, 0}, .018f, 123);
+      V a = foot + V{-.365f, .025f, -.27f},
+        w = X.yaw(lockerHinge[d] * 1.73f) * .73f, h = Y * 1.84f;
+      V normal = Y.cross(w).unit();
+      quad(a, w, h, 124);
+      quad(a + normal * .032f, w, h, 124);
+      quad(a + w, normal * .032f, h, 120);
+      quad(a + h, w, normal * .032f, 123);
+      for (float y : {.19f, .94f, 1.65f})
+        pipe(a + Y * y, a + Y * (y + .11f), .023f, 123);
+      V latch = a + w * .87f + normal * .061f + Y * .84f;
+      pipe(latch, latch + Y * .19f, .023f, 123);
+      for (int j = 0; j < 6; j++)
+        quad(a + w * .2f + normal * .036f + Y * (1.48f + .032f * j), w * .6f,
+             Y * .013f, 126, .38f);
+      if (!lockerOpen(d) && lockerHinge[d] < .01f && !held)
+        continue;
+      if (i >= 0 && (i / 12 == 1 || i / 12 == 2)) {
+        V hook = foot + Y * 1.46f;
+        for (float side : {-1.f, 1.f})
+          pipe(hook, hook + V{side * .234f, -.11f, 0}, .013f, 123);
+      }
+    } else {
+      // A low equipment case with reinforced ends and a recessed tray.
+      box(foot + V{-.42f, 0, -.25f}, {.84f, .33f, .5f}, 120);
+      for (float x : {-.43f, .37f})
+        box(foot + V{x, 0, -.26f}, {.06f, .37f, .52f}, 123);
+    }
     if (stocked(d)) {
       V p = taking == parcel + d ? itemPath(taking) : parcelAt(d);
       packageModel(p, 0, 0, 0);
@@ -429,12 +477,24 @@ void depotModels() {
     }
     if (i < 0)
       continue;
-    V centre = held ? itemPath(taking) : pieceAt(d,i);
-    float s = displayScale[i / 12] * (held ? clamp(takeLeft / .14f, .03f, 1.f) : 1.f);
+    V centre = held ? itemPath(taking) : pieceAt(d, i);
+    float s = (d < 6 ? 1.f : displayScale[i / 12]) *
+              (held ? clamp(takeLeft / .14f, .03f, 1.f) : 1.f);
     Basis bind[22];
-    V up = i / 12 == 2 ? Z : Y, forward = i / 12 == 2 ? Y : X.cross(up) * (-1);
+    V up = i / 12 == 2 && d >= 6 ? Z : Y, forward = X.cross(up) * (-1);
     for (auto &b : bind)
       b = {centre - up * (centreY[i / 12] * s), X * (-s), up * s, forward * s};
+    if (d < 6 && i / 12 == 1) {
+      // Rotate each sleeve down around the shoulder of the hanger.
+      for (int j : {7, 8, 9, 15, 16, 17}) {
+        float side = j < 10 ? -1.f : 1.f;
+        V pivot{side * .18f, 1.41f, 0};
+        V fixed = bind[j].point(pivot);
+        bind[j].x = (X * (-.14f) - Y * (side * .99f)) * s;
+        bind[j].y = (X * (-side * .99f) + Y * .14f) * s;
+        bind[j].o = fixed - bind[j].x * pivot.x - bind[j].y * pivot.y;
+      }
+    }
     alpine::piece(i + 1, bind);
   }
   for (int i = 0; i < 6; ++i)
@@ -538,6 +598,7 @@ void draw() {
   for (int k = 0; k < 4; k++)
     if ((g.guards[k].p - cam).len() < 90)
       guard(g.guards[k], k);
+  drawUnits();
   depotModels();
   weaponDrops();
   stations[10].submit(10);

@@ -147,12 +147,19 @@ int campaignTest() {
         g.p = foot - Z * .8f;
         float floor = ground(g.p);
         g.p.y = floor;
-        if (!valid(g.p) || abs(ground(foot) - foot.y - .37f) > .025f) {
+        if (!valid(g.p) ||
+            abs(ground(foot) - foot.y - (d < 6 ? 1.91f : .37f)) > .025f) {
           fprintf(stderr, "case %d invalid approach or lid\n", d);
           return 689;
         }
         if (divide::depotNear() != d)
           return 682;
+        if (d < 6) {
+          divide::use();
+          if (!divide::lockerOpen(d) || valid(foot))
+            return 694;
+          divide::lockerHinge[d] = 1;
+        }
         int before = g.bag[0];
         divide::use();
         divide::tickTake(.4f);
@@ -168,18 +175,33 @@ int campaignTest() {
             continue;
           if (divide::nextPiece(d) != id)
             return 685;
+          if (id == 13) {
+            bool perspective = thirdPerson;
+            thirdPerson = false;
+            shoot(foot - Z * 1.48f, 0, -.28f, "locker-display.png");
+            thirdPerson = perspective;
+            g.p = foot - Z * .8f;
+            g.p.y = ground(g.p);
+          }
           divide::use();
           divide::tickTake(.36f);
           if (divide::taking != divide::clothing + id ||
               g.outfit.has(id / 12, id % 12))
             return 686;
           if (id == 13)
+            shoot(foot - Z * 1.38f + X * .55f, 0, -.18f, "locker-full.png");
+          if (id == 13)
             shoot(foot - Z * 1.28f, 0, -.46f, "depot-reach.png");
           divide::tickTake(.35f);
           if (!g.outfit.has(id / 12, id % 12))
             return 687;
         }
-        if (divide::depotNear() != -1)
+        if (d < 6) {
+          divide::use();
+          if (divide::lockerOpen(d))
+            return 695;
+          divide::lockerHinge[d]=0;
+        } else if (divide::depotNear() != -1)
           return 688;
       }
       handTime = 0;
@@ -889,15 +911,18 @@ int campaignTest() {
     auto old = g;
     for (auto &e : encounters) {
       g = State{};
-      g.level = e.level;
+      if (e.level == -1)
+        divide::start();
+      else
+        g.level = e.level;
       V base = originOf(e);
       if (!valid(base)) {
         fprintf(stderr, "blocked %s %.2f %.2f %.2f\n", e.name, base.x, base.y,
                 base.z);
         return 245;
       }
-      if (e.frame == Mother || e.frame == Carrier || e.frame == Strider ||
-          e.frame == Jet) {
+      if (e.level == -1 || e.frame == Mother || e.frame == Carrier ||
+          e.frame == Strider || e.frame == Jet) {
         g.p = base - Z * (e.frame == Strider ? 2.95f : 4.7f);
         g.p.y = ground(g.p);
         V d = unitCenter(e) - g.p - Y * 1.57f;

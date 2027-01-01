@@ -35,6 +35,12 @@ struct Encounter {
   float speed, range, period;
 };
 constexpr Encounter encounters[] = {
+    {-1,0,Scout,"GANTRY WATCH",293,-29,2.3f,.77f,32,1.5f,9,3.8f},
+    {-1,1,Hound,"HOIST K9",323,-34,.54f,.87f,48,2.45f,2,2},
+    {-1,2,Roller,"INTAKE PATROL",542,-32,.56f,.9f,58,2,10,2.65f},
+    {-1,3,Kite,"FISSURE EYE",835,114,2.42f,.93f,64,2,11,2.9f},
+    {-1,4,Hunter,"CIRQUE SENTRY",1080,248,1.34f,.95f,86,1.6f,11,3.4f},
+    {-1,5,Beam,"ARRAY SENSOR",1594,-156,1.46f,.98f,94,0,15,2.4f},
     {0, 1, Hound, "CUSTOMS K9", -15, 18, .54, .87, 51, 2.4, 2, 2},
     {4, 4, Scout, "PIPE INSPECTOR", 128, -2, 2, .85, 54, 1.7, 10, 2.6},
     {5, 4, Roller, "TRANSIT PATROL", 166, 2, .55, .89, 62, 2, 9, 2.3},
@@ -84,9 +90,10 @@ constexpr Encounter encounters[] = {
     {8, 2, Champion, "THE EXECUTOR", 181, -2, 1.55, 1.4, 214, 1.05, 12, 2.65},
     {3, 0, Viper, "CUTLASS", 24, 2, 3.35, 1.12, 93, 1.55, 15, 2.55},
     {3, 1, Battery, "FLOODLIGHT", 69, -3, 1.6, 1.06, 90, 0, 14, 2.9}};
+bool presentUnit(const Encounter &e){return e.level==(divide::active()?-1:g.level);}
 const Encounter *encounter(int slot) {
   for (auto &e : encounters)
-    if (e.level == g.level && e.slot == slot)
+    if (presentUnit(e) && e.slot == slot)
       return &e;
   return nullptr;
 }
@@ -96,6 +103,11 @@ bool airborne(Frame k) {
          k == Syringe || k == Viper || k == Jet;
 }
 V originOf(const Encounter &e) {
+  if(e.level==-1){
+    V p{2048+e.offset,0,e.z};
+    p.y=divide::terrainAt(p); p.y=divide::floorAt(p);
+    return p;
+  }
   if (!e.level)
     return {e.offset, 0, e.z};
   if (aquatic(e.frame))
@@ -119,7 +131,7 @@ V unitCenter(const Encounter &e) {
 }
 void drawUnits() {
   for (auto &e : encounters) {
-    if (e.level != g.level)
+    if (!presentUnit(e))
       continue;
     auto &s = g.unit(e.slot);
     V c = unitCenter(e);
@@ -128,7 +140,7 @@ void drawUnits() {
     if (s.damage >= e.hp) {
       if (!aquatic(e.frame)) {
         V p = s.base + Y * .07f;
-        if (g.ammoDrops >> e.slot & 1) {
+        if (!divide::active() && (g.ammoDrops >> e.slot & 1)) {
           V a = p + Y * (.21f + .046f * sin(clockTime * 4));
           box(a - V{.19, 0, .12}, {.38, .19, .24}, 4);
           for (float x : {-.14f, .1f})

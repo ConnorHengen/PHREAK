@@ -143,6 +143,7 @@ bool active(){return g.ascent.flags & (1u<<20);}
 int room(V);
 float floorAt(V);
 extern float slopePose;
+inline float edgeLean=0, swingTime=0;
 float bodyYaw();
 extern int taking;
 V itemPath(int);

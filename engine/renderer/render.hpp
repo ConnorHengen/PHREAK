@@ -22,7 +22,7 @@ void renderScene() {
   lighting::select();
   gpu::start();
   gpu::frame.constants.projection.w =
-      divide::active()          ? (outside(g.p) ? .000065f : .00029f)
+      divide::active()          ? (outside(g.p) ? .000056f + .000009f*pow(spindrift(g.p),3.f) : .00029f)
       : range3d::active(g.p)    ? .000103f
       : ridge::on(g.p)          ? .00023f
       : g.level && outside(cam) ? .00062f * (min(g.level, 3) + 1)

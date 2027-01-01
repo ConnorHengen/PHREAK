@@ -46,6 +46,8 @@ void followPlayer() {
   float focus = zoom;
   V boom = X.yaw(yaw) * ((.69f - .17f * focus) * shoulder) -
            axis * (3.12f - 1.48f * focus) + Y * (.55f - .31f * focus);
+  if(divide::active() && g.grip.mode)
+    boom=boom-X.yaw(yaw)*(.31f*shoulder)+Y*.23f;
   if (g.ride) {
     float t = min(1.f, g.rideTime / (g.ride == 3 ? 2.10f : 2.75f));
     t = t * (.35f + .65f * t);

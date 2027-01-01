@@ -36,14 +36,23 @@ void tracks() {
     quad(o, X, Z + Y * t.slope, 64);
   }
 }
+float spindrift(V p) {
+  float front =
+      .5f + .32f * sin(clockTime * .047f) + .18f * sin(clockTime * .126f);
+  return .24f + front * 1.48f + clamp((p.z - 320) / 720, 0.f, 2.4f);
+}
 void snowfall() {
   if (!outside(cam))
     return;
-  int storm = 1 + min(g.level, 3);
+  float storm = divide::active() ? spindrift(cam) : 1 + min(g.level, 3);
+  float wind = clockTime * 94 + sin(clockTime * .65f) * 26;
   for (int i = 0; i < storm * 430; i++) {
     int y = (i * 137 + int(clockTime * (90 + i % 170))) % H;
-    int x = (i * 317 + int(clockTime * storm * (65 + i % 75))) % W;
-    for (int j = 0; j <= i % 3; j++) {
+    int x =
+        (i * 317 +
+         int(wind * (.75f + (i % 75) * .01f) + sin(i + clockTime) * 11) + W) %
+        W;
+    for (int j = 0; j <= i % 3 + int(storm * .48f); j++) {
       int k = (y + j / 2) % H * W + (x + j) % W;
       if (depth[k] < .4f)
         pixels[k] = shade(pixels[k], .52f, .71f);

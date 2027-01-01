@@ -114,6 +114,7 @@ float sink(float x, float z) {
 }
 float depthAt(V p) {
   float base = g.level == 1 ? .23f : g.level == 3 ? .46f : .34f;
+  if(divide::active())base=.32f+.32f*clamp((p.z-300)/1600,0.f,1.f);
   return base * (.88f + .27f * sin(p.x * .78f + p.z * .41f) +
                  .19f * sin(p.z * 1.18f - p.x * .4f));
 }

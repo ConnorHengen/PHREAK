@@ -1,7 +1,7 @@
 #include "game/navigation.hpp"
 void unitTick(float dt) {
   for (auto &e : encounters) {
-    if (e.level != g.level)
+    if (!presentUnit(e))
       continue;
     auto &s = g.unit(e.slot);
     if (s.damage >= e.hp)
@@ -29,7 +29,7 @@ void unitTick(float dt) {
     if (e.speed > 0) {
       V toward = Z.yaw(s.yaw);
       V path = home + X * (2 * sin(s.phase * .8f)) - s.base;
-      if (!sees && g.alarm > 0 && !airborne(k) && !aquatic(k) &&
+      if (!divide::active() && !sees && g.alarm > 0 && !airborne(k) && !aquatic(k) &&
           distance < 11) {
         static V course[10][6]{};
         auto &dir = course[g.level][e.slot];

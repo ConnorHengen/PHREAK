@@ -382,10 +382,16 @@ void rasterBand(const BatchFace &face, int low, int high) {
             if (divide::active()) {
               float a = wx * .049f + wz * .083f + world.y * .067f;
               float b = wx * .083f - wz * .049f - world.y * .037f;
-              int ix = 1 + int((a - floor(a)) * 62),
-                  iy = 1 + int((b - floor(b)) * 62);
-              color = composite(color, arctic[iy * 256 + ix], .54f);
-              intensity *= .87f + .12f * abs(norm.y);
+              auto snowSample=[](float x,float y){
+                x=(x-floor(x))*64; y=(y-floor(y))*64;
+                int i=int(x),j=int(y),right=(i+1)&63,next=(j+1)&63;
+                return composite(composite(arctic[256*j+i],arctic[256*j+right],x-i),
+                                 composite(arctic[256*next+i],arctic[256*next+right],x-i),y-j);
+              };
+              U drift=snowSample(a,b);
+              U powderGrain=snowSample(a*2.16f+b*.62f,b*2.16f-a*.62f);
+              color=composite(drift,powderGrain,.32f);
+              intensity *= .86f + .12f * abs(norm.y)+.055f*(light-1);
             }
             if (auto tile = powder::lookup(wx, wz)) {
               float weight = 0, shade = 1;
@@ -525,6 +531,11 @@ void rasterBand(const BatchFace &face, int low, int high) {
         float g2=glint*glint, g4=g2*g2, g8=g4*g4, g16=g8*g8;
         float strength=(t==26 || t==246)?.10f:t==27?.24f:t==249?.84f:.49f;
         if(t>=66 && t<80) strength=shellGloss;
+        if(divide::active() && g.cold>.22f && !viewmodel &&
+           ((t>=234 && t<246) || (t>=66 && t<78))){
+          float snowLine=max(0.f,n.y*.88f+.16f);
+          color=composite(color,0xffd9e9ff,(g.cold-.22f)*snowLine*.64f);
+        }
         intensity*=.59f+.69f*key+.52f*rim*rim+strength*g16*g8;
       } else if (!viewmodel && t != 64 && t != 65)
         intensity = optics::response(t, u, v, index, color, norm,

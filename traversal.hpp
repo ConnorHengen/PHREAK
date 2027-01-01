@@ -254,7 +254,7 @@ void tryLedge(V d, float h) {
       return;
     }
   }
-  if (g.grip.mode || g.vy > 0 || g.vy < -4 || h - g.p.y < 1.36f ||
+  if (g.grip.mode || g.vy > 0 || g.vy < (divide::active()?-6.8f:-4.f) || h - g.p.y < 1.36f ||
       h - g.p.y > 1.81f || g.p.y - ground(g.p) < .45f || heldCargo >= 0 ||
       immersed(g.p) || !d.dot(d))
     return;
