@@ -554,6 +554,7 @@ void restore() {
     hacking = false;
     handTime = cut = 0;
     divide::taking = -1;
+    divide::avalanche={};
     targeting = {};
     resetFreight();
     prepared = false;
@@ -582,6 +583,7 @@ void restore() {
     for (auto &d : drops)
       d = {};
     divide::taking = -1;
+    divide::avalanche={};
     divide::takeLeft = 0;
     divide::doorTurn = divide::openLocker() ? 1 : 0;
     handTime = 0;

@@ -242,6 +242,16 @@ float raw(float x, float z) {
       shelf -= 8 * blend((5 - dz) / 2) * blend((17 - dx) / 5);
     h += (shelf - h) * blend((43 - max(dx, dz)) / 26);
   }
+  // Carve a continuous shallow bowl from each lip to the runout. Feather
+  // into the survey beyond the escape shoulders and below the debris field.
+  for(int i:{0,2}){
+    float xLocal=x-sites[i].x, zLocal=z-sites[i].z;
+    if(abs(xLocal)>43 || zLocal<-136 || zLocal>-17)continue;
+    float mask=blend((43-abs(xLocal))/24)*blend((136+zLocal)/35)*blend((-17-zLocal)/7);
+    float shoulder=.008f*xLocal*xLocal;
+    float chute=site(i).y+.36f*(zLocal+17)+shoulder+.16f*sin(xLocal*.45f+zLocal*.15f);
+    h+=(chute-h)*mask;
+  }
   for (int i = 0; i < 3; i++) {
     float r = hypot(x - camps[i].x, z - camps[i].z);
     if (r < 26)
@@ -599,7 +609,9 @@ V hold(V foot, float height) {
 }
 } // namespace divide
 namespace divide {
+#include "avalanche.hpp"
 void start() {
+  avalanche={};
   g.ascent.flags = (1u << 20) | anchorage;
   g.p = village() - Z * 23;
   g.p.y = floorAt(g.p);

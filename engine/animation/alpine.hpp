@@ -1,5 +1,5 @@
 namespace alpine {
-vector<Vertex> pieces[76];
+vector<Vertex> pieces[100];
 // Override the procedural rig without changing simulation timings.
 struct Tuning {
   float stroke = 4.6f, flutter = 7, rung = 9, kickAngle = .044f,
@@ -68,9 +68,9 @@ bool load() {
   unique_ptr<cgltf_data, decltype(&cgltf_free)> owner(m, cgltf_free);
   if (m->skins_count != 1 || m->skins[0].joints_count != 22 ||
       cgltf_load_buffers(&opt, m, "assets/mira.glb") || cgltf_validate(m) ||
-      m->meshes_count != 76)
+      m->meshes_count != 100)
     return false;
-  for (int i = 0; i < 76; i++) {
+  for (int i = 0; i < 100; i++) {
     if (m->meshes[i].primitives_count != 1)
       return false;
     auto &pr = m->meshes[i].primitives[0];
@@ -117,6 +117,9 @@ struct Strand {
 };
 Strand sway, trail;
 float lastTurn;
+// Crossfade hand targets independently of locomotion. Avoid restarting
+// the transition on secondary passes (reflections and aiming).
+float gripMix[6]{};
 float gait = 0, swim = 0, climb = 0, airborne = 0;
 // A pair of rungs per cycle. Drive the pose by distance so reversing
 // direction or pausing on a ladder keeps the planted limb in place.
@@ -155,6 +158,8 @@ void tick(float dt) {
   approach(gait, stridePose != 0 && !g.grip.mode && !immersed(g.p) &&
                      abs(g.vy) < .1f);
   approach(climb, g.grip.mode != 0);
+  for(int mode=0;mode<6;++mode)
+    gripMix[mode]+=(float(g.grip.mode==mode)-gripMix[mode])*(1-exp(-dt*14.f));
   approach(swim, immersed(g.p) && g.vy <= 0);
   approach(airborne, abs(g.vy) > .1f && !g.grip.mode && !g.ride);
   sway.tick(turn * 9 - local.x * 6 + sin(stridePose) * 31, dt);
@@ -187,7 +192,7 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
       gpu::skinTriangle(&part[k]);
     int swatch=int(p[0].u)+4*int(p[0].v);
     int material=234+swatch;
-    if(i>=25 && i<=36 && swatch>=0 && swatch<12) material=66+swatch;
+    if(((i>=25 && i<=36)||i>=88) && swatch>=0 && swatch<12) material=66+swatch;
     if(i==1 || i==2){
       if(swatch==14) material=78;
       else if(swatch==0) material=79;

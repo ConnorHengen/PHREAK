@@ -21,6 +21,9 @@ def publish(asset,out):
         return i
     template['skins'][0]['inverseBindMatrices']=pack(inv,'MAT4')
     joints=[template['nodes'][j]['name'] for j in template['skins'][0]['joints']]
+    if asset=="mira":
+        for source in template["meshes"][13:37]:
+            template["meshes"].append(dict(name="Locker_"+source["name"]))
     for entry in template['meshes']:
         name=entry.get('name','Warden shell')
         obj=b.data.objects[name]

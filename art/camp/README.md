@@ -50,9 +50,15 @@ Review west-ridge.png from the approach and terrace.png from behind the roof rel
 
 The expedition uses five rows of twelve wearables. Keep these rows in order in
 `Expedition.blend` and the export template. Mesh 0 is the body. Mesh 1 through
-60 correspond to icon 0 through 59 and the names in `wardrobe.hpp`. The world
+60 correspond to icon 0 through 59 and the names in `wardrobe.hpp`. The rescue case
 display uses the same skinned piece in a scaled bind pose. The renderer finds
-the lowest vertex for tray placement. Trousers lie horizontally on case trays. The six indoor lockers display clothing upright, with jackets posed at the shoulder joints for hanging.
+the lowest vertex for tray placement. Trousers lie horizontally on case trays.
+The six indoor lockers use the separate Locker garments collection. Enable
+it in the Blender outliner to edit the hanging shapes. The exporter appends
+Locker_Jacket_0 through 11 at mesh indices 76–87 and Locker_Trousers_0
+through 11 at 88–99. The engine selects these by mesh index. The GLB scene
+does not instantiate these variants on the player. Export the GLB and
+update the executable together.
 
 The five starter pieces and the rental boots and shades account for seven
 pieces. The remaining 53 are distributed across six indoor lockers and three rescue cases. Each rescued

@@ -140,7 +140,8 @@ void stream() {
           return Point{p, u * .12f, v * .24f};
         return Point{p, u * scale, v * scale};
       };
-      float drift=.055f*sin(a.x*.072f+a.z*.034f)+.045f*sin(a.z*.133f-a.y*.16f);
+      float drift = .055f * sin(a.x * .072f + a.z * .034f) +
+                    .045f * sin(a.z * .133f - a.y * .16f);
       float shade = .8f + .45f * abs(n.y) + .22f * n.x + drift;
       tri(uv(a), uv(b), uv(c), mat, shade);
     };
@@ -148,8 +149,36 @@ void stream() {
       for (int i = 0; i < 16; i += step) {
         V a = vertex(i, j), b = vertex(i + step, j),
           c = vertex(i + step, j + step), e = vertex(i, j + step);
-        face(a, b, c);
-        face(a, c, e);
+        // Only refine tracked cells. Shared borders stay pinned to the
+        // coarse triangle edges so the neighbouring cells need no skirts.
+        if (step == 1 && powder::lookup(a.x, a.z) && !sheltered(a) &&
+            abs(a.x - cam.x) < 12 && abs(a.z - cam.z) < 12 &&
+            abs(a.y - terrainAt(a)) < .24f && room(a) < 0) {
+          constexpr int cuts = 12;
+          V prev[cuts + 1];
+          float fade =
+              blend((12 - max(abs(a.x - cam.x), abs(a.z - cam.z))) / 4);
+          for (int row = 0; row <= cuts; row++) {
+            V left{}, diag{};
+            for (int col = 0; col <= cuts; col++) {
+              float u = float(col) / cuts, v = float(row) / cuts;
+              V p = a + (b - a) * u + (e - a) * v + (a + c - b - e) * min(u, v);
+              if (row && col && row < cuts && col < cuts)
+                p.y -=
+                    fade * .15f * powder::depthAt(p) * powder::sink(p.x, p.z);
+              if (row && col) {
+                face(diag, prev[col], p);
+                face(diag, p, left);
+              }
+              if (row)
+                diag = prev[col];
+              prev[col] = left = p;
+            }
+          }
+        } else {
+          face(a, b, c);
+          face(a, c, e);
+        }
       }
   }
 }
@@ -484,18 +513,8 @@ void depotModels() {
     V up = i / 12 == 2 && d >= 6 ? Z : Y, forward = X.cross(up) * (-1);
     for (auto &b : bind)
       b = {centre - up * (centreY[i / 12] * s), X * (-s), up * s, forward * s};
-    if (d < 6 && i / 12 == 1) {
-      // Rotate each sleeve down around the shoulder of the hanger.
-      for (int j : {7, 8, 9, 15, 16, 17}) {
-        float side = j < 10 ? -1.f : 1.f;
-        V pivot{side * .18f, 1.41f, 0};
-        V fixed = bind[j].point(pivot);
-        bind[j].x = (X * (-.14f) - Y * (side * .99f)) * s;
-        bind[j].y = (X * (-side * .99f) + Y * .14f) * s;
-        bind[j].o = fixed - bind[j].x * pivot.x - bind[j].y * pivot.y;
-      }
-    }
-    alpine::piece(i + 1, bind);
+    int mesh = d<6 && i>=12 && i<36 ? 76+i-12 : i+1;
+    alpine::piece(mesh,bind);
   }
   for (int i = 0; i < 6; ++i)
     if (g.ammoDrops >> i & 1) {
@@ -591,7 +610,7 @@ void draw() {
   }
   for (int k = 0; k < 4; k++)
     if (g.bills[k]) {
-      V p = taking==wallet+k?itemPath(taking):moneyAt(k);
+      V p = taking == wallet + k ? itemPath(taking) : moneyAt(k);
       quad(p - rightAxis * .2, rightAxis * .4, upAxis * .24,
            225 + clamp(g.bills[k], 1, 3), 1.25);
     }
@@ -600,6 +619,26 @@ void draw() {
       guard(g.guards[k], k);
   drawUnits();
   depotModels();
+  if (avalanche.zone >= 0 && avalanche.age >= 0) {
+    float fade = blend((6 - avalanche.age) * .7f);
+    for (auto &s : avalanche.debris) {
+      float r = s.radius * fade;
+      if (r < .01f || !fabrication::visible(s.p, 4))
+        continue;
+      V p = s.p + Y * (r * .4f), a = p - X * r, b = p + X * r,
+        c = p - Z * (r * 1.4f), d = p + Z * r;
+      V top = p + Y * (r * (1 + .25f * sin(s.p.x + avalanche.age * 6)));
+      for(auto edge:{pair{a,c},pair{c,b},pair{b,d},pair{d,a}}){
+        tri({edge.first,0,0},{edge.second,1,0},{top,.5f,1},48,1.15f);
+        tri({edge.second,1,0},{edge.first,0,0},{p-Y*r,.5f,1},48,.8f);
+      }
+      for(int j=0;j<4;j++){
+        float t=avalanche.age*5+j*1.8f+s.p.x;
+        V q=top+V{sin(t)*r,abs(cos(t))*r,cos(t)*r};
+        quad(q,rightAxis*(r*.095f),upAxis*(r*.09f),48,1.2f);
+      }
+    }
+  }
   weaponDrops();
   stations[10].submit(10);
   if ((cam - crown()).len() < 70) {

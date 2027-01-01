@@ -139,6 +139,39 @@ int campaignTest() {
     if(!divide::introduction()||!valid(g.p))return 650;
     {
       auto initial = g;
+      auto &slide = divide::avalanche;
+      for (int i = 0; i < 2; i++) {
+        g.p = divide::sites[i * 2] - Z * 51;
+        g.p.y = ground(g.p);
+        if (!slide.trigger() || slide.advance(.5f))
+          return 696;
+        int hits = 0;
+        for (int j = 0; j < 550; j++) {
+          if (j == 214) {
+            V here = g.p;
+            shoot(here - Z * 4, 0, .28f,
+                  i ? "snow-slide.png" : "icefall-slide.png");
+            g.p = here;
+          }
+          hits += slide.advance(1.f / 60);
+        }
+        if (hits != 1 || slide.zone != -1 ||
+            !(g.ascent.flags & slide.flag(i)) || slide.trigger())
+          return 697;
+        g.ascent.flags &= ~slide.flag(i);
+        if (!slide.trigger())
+          return 698;
+        g.p.x += 16;
+        g.p.y = ground(g.p);
+        for (int j = 0; j < 550; j++)
+          if (slide.advance(1.f / 60))
+            return 699;
+      }
+      g = initial;
+      slide = {};
+    }
+    {
+      auto initial = g;
       g.ascent.flags |= divide::radio | divide::bit(3);
       for (int i = 0; i < 3; i++)
         g.ascent.flags |= (64u << i) | (1u << i) | divide::rescued(i);

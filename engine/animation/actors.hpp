@@ -186,7 +186,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     legs(rig, e, state.facing, hero,
          local ? e.phase == 0 : scientist || guardMotion[index] <= 0,
          alien && rusher(index) ? .84f : 1.f);
-    if (useHands) {
+    if (useHands || (hero && alpine::climb>.001f)) {
       for (int side : {-1, 1}) {
         V p{side * .145f, 1.23f, .46f};
         if (g.grip.mode == 1) {
@@ -226,10 +226,30 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
                 state.facing);
           continue;
         }
+        bool transitioning =
+            divide::active() &&
+            (g.grip.mode || (!useHands && alpine::climb > .001f));
+        if (transitioning) {
+          auto &mix = alpine::gripMix;
+          auto rung = alpine::ladderContact(side, true);
+          V ladder{side * .24f, rung.height, .395f - rung.pull};
+          V ledge{side * .24f, 1.65f + .04f * side * sin((g.p.x + g.p.z) * 9),
+                  .35f};
+          float pull = clamp(g.grip.progress, 0.f, 1.f);
+          V mantle{side * .23f, 1.65f - .78f * pull, .35f - .22f * pull};
+          V axe{side * .24f,
+                1.67f + .24f * side * sin(g.p.y * alpine::motion.rung), .35f};
+          float total = mix[1] + mix[2] + mix[3] + mix[4] + mix[5];
+          if (total > .001f)
+            p = (ladder * mix[1] + ledge * (mix[2] + mix[5]) + mantle * mix[3] +
+                 axe * mix[4]) *
+                (1 / total);
+        }
         reach(rig, side,
-              wrist + (world(p) - wrist) * (g.grip.mode ? alpine::climb
-                                            : swimming  ? alpine::swim
-                                                        : 1.f),
+              wrist + (world(p) - wrist) * ((transitioning || g.grip.mode)
+                                                ? alpine::climb
+                                            : swimming ? alpine::swim
+                                                       : 1.f),
               state.facing);
       }
     }

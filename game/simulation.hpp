@@ -50,13 +50,32 @@ void update(float dt) {
     g.journeySeconds += dt;
     int previous = g.localTeam;
     divide::deploy();
-    if(previous!=g.localTeam){
-      targeting={};
-      for(int j=0;j<4;j++)projectiles[j]={};
-      if(g.localTeam==2)announce("GUIDE / PATROL ON THE FAR BANK. STAY LOW.");
-      if(g.localTeam==3)announce("GUIDE / THE DISH IS GUARDED. USE THE POWER BANKS.");
+    if (previous != g.localTeam) {
+      targeting = {};
+      for (int j = 0; j < 4; j++)
+        projectiles[j] = {};
+      if (g.localTeam == 2)
+        announce("GUIDE / PATROL ON THE FAR BANK. STAY LOW.");
+      if (g.localTeam == 3)
+        announce("GUIDE / THE DISH IS GUARDED. USE THE POWER BANKS.");
     }
     divide::pose(dt);
+    auto &slide = divide::avalanche;
+    if (slide.trigger()) {
+      announce("AVALANCHE / MOVE SIDEWAYS OUT OF THE CHUTE");
+      soundAt(slide.debris[8].p, 72, 1.8f, .86f);
+      pad.pulse(2);
+    }
+    if (slide.zone >= 0 && slide.age < 0 && slide.age + dt >= 0)
+      soundAt(slide.debris[8].p, 48, 4.f, 1.f);
+    if (slide.advance(dt)) {
+      g.hp -= 32;
+      g.cold=min(1.f,g.cold+.19f);
+      hurt=.9f;
+      pad.pulse(4);
+      if(g.grip.mode)releaseGrip();
+      if(g.hp<=0){session=false;menu(4);return;}
+    }
     {
       using namespace divide;
       doorTurn += clamp(float(openLocker()) - doorTurn, -4 * dt, 4 * dt);
