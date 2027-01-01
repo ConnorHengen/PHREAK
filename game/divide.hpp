@@ -79,6 +79,11 @@ V target(int n) { return site(n / 2) + controls[n]; }
 bool reach(int n) { return n >= 0 && (target(n) - g.p).len() < 1.85f; }
 #include "anchorage.hpp"
 bool sheltered(V p) {
+  for(int i=0;i<3;i++){
+    if(abs(p.z-camps[i].z-.8f)>2.62f) continue;
+    V local=p-camp(i);
+    if(abs(abs(local.x)-3.8f)<1.22f && local.y<2.35f) return true;
+  }
   V l = p - village();
   if (inLodge(l) && (l.y < 3.8f || (l.z > 22 && l.y < 8)))
     return true;
@@ -202,6 +207,23 @@ float coverTop(V p) {
           abs(q.z - b.z) < b.d * .5f + .22f)
         top = max(top, origin.y + b.h);
   };
+  for(int i=0;i<3;i++){
+    if(abs(p.z-camps[i].z) > 4.5f) continue;
+    V origin=camp(i), q=p-origin;
+    if(q.z>=-1.95f && q.z<=3.56f){
+      float radius=1.51f-.28f*clamp((abs(q.z-.8f)-1.04f)/1.6f,0.f,1.f);
+      float dx=abs(abs(q.x)-3.8f);
+      if(abs(dx-radius)<.235f) top=max(top,origin.y+1.58f);
+      if(dx<radius){
+        float roofY=origin.y+1.44f+.88f*sqrt(max(0.f,radius*radius-dx*dx));
+        if(p.y>=roofY-.22f) top=max(top,roofY);
+      }
+    }
+    static const vector<Block> fixtures={
+      {-4.89f,.275f,.64f,2.43f,.59f,7},{-4.89f,2.28f,.42f,1.04f,1.18f,4},
+      {4.89f,.44f,.64f,2.88f,1.44f,7},{0,3.81f,.74f,.62f,1.26f,7}};
+    scan(origin,fixtures);
+  }
   if (abs(p.z - 552) < 8) scan(dock(true), freight);
   if (abs(p.z - summit) < 25)
     scan(crown(), summitBlocks);
@@ -489,13 +511,6 @@ bool valid(V p) {
       if (q.y < b.h && abs(q.x - b.x) < b.w * .5f + .22f &&
           abs(q.z - b.z) < b.d * .5f + .22f)
         return false;
-  }
-  for (auto c : camps) {
-    float x = p.x - c.x, z = p.z - c.z;
-    if (abs(x) < 6 && abs(z) < 6 &&
-        ((abs(x) > 2 && abs(x) < 5.6f && abs(z - 1) < 2.6f) ||
-         (abs(x) < .48f && abs(z - 3.8f) < .48f)))
-      return false;
   }
   for (int i = 0; i < 3; i++) {
     if (abs(p.x - sites[i].x) > 18 || abs(p.z - sites[i].z) > 18)

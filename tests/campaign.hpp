@@ -1,4 +1,17 @@
 int campaignTest() {
+  for(int k=-10;k<=10;k++){
+    float run=max(k,0)/10.f, low=max(-k,0)/10.f;
+    auto prev=anklePose(0,run,low);
+    for(int i=1;i<=2048;i++){
+      float t=2*pi*i/2048.f;
+      auto p=anklePose(t,run,low), q=anklePose(t-2*pi,run,low);
+      if(!(abs(q.travel-p.travel)<.00001f && abs(q.clearance-p.clearance)<.00001f &&
+           abs(q.toe-p.toe)<.00001f && abs(prev.travel-p.travel)<.01f &&
+           abs(prev.clearance-p.clearance)<.01f && abs(prev.toe-p.toe)<.01f &&
+           p.clearance>=0 && p.clearance<1.5f))return 694;
+      prev=p;
+    }
+  }
   {
     powder::SnowVolume snow;
     auto mass=[&](){
@@ -611,6 +624,18 @@ int campaignTest() {
       shoot(divide::camp(i)-Z*10,0,.06f,i==0?"sos.png":i==1?"sos2.png":"sos3.png");
       g.p=divide::camp(i);
       if(!valid(g.p)||divide::partyNear()!=i)return 631;
+      for(float side:{-1.f,1.f}){
+        V bay=g.p+X*(side*3.8f);
+        if(!divide::sheltered(bay)||divide::sheltered(bay-Z*3))return 691;
+        if(valid(bay+X*1.5f)||valid(bay+X*(side*1.09f)))return 692;
+        for(int step=-8;step<=14;step++)
+          if(!valid(bay+Z*(step*.25f)))return 693;
+      }
+      if(!i){
+        auto old=g;
+        shoot(g.p-X*3.8f-Z*3,0,.04f,"medical-tunnel.png");
+        g=old;
+      }
       g.ascent.flags|=divide::rescued(i);
       if(divide::partyNear()!=-1||divide::survivors()!=2*i+2)return 632;
       if (divide::operation() != -1)

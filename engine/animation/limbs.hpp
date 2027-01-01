@@ -16,6 +16,35 @@ float gaitLength = .26f;
 bool immersed(V);
 extern int heldCargo;
 void packageModel(V, int, float, float);
+// Cyclic ankle tracks in stride space. Phase zero is mid swing.
+// The support half moves backwards under the pelvis with the sole planted.
+struct StepKey { float travel, clearance, toe; };
+StepKey anklePose(float phase, float run, float low) {
+  static constexpr StepKey walk[]={
+    {0,.64f,-.31f},{.68f,.38f,-.06f},{1,.09f,.18f},{.55f,0,0},
+    {0,0,0},{-.55f,0,0},{-1,.12f,-.25f},{-.78f,.57f,-.57f}};
+  static constexpr StepKey sprint[]={
+    {-.21f,1.28f,-.69f},{.64f,.81f,-.25f},{1,.33f,.10f},{.65f,0,0},
+    {0,0,0},{-.72f,.04f,-.12f},{-1,.55f,-.65f},{-.94f,1.22f,-.92f}};
+  static constexpr StepKey sneak[]={
+    {0,.39f,-.18f},{.59f,.30f,-.05f},{1,.04f,.04f},{.48f,0,0},
+    {0,0,0},{-.48f,0,0},{-1,.04f,-.08f},{-.62f,.29f,-.26f}};
+  float u=phase*(4/pi);
+  int i=int(floor(u));
+  u-=floor(u);
+  auto channel=[&](float StepKey::*field){
+    auto sample=[&](const StepKey *track){
+      auto at=[&](int k){return track[(i+k)&7].*field;};
+      float a=at(-1),b=at(0),c=at(1),d=at(2);
+      return b+.5f*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)+d-a)));
+    };
+    float w=sample(walk);
+    float upright=w+run*(sample(sprint)-w);
+    return upright+low*(sample(sneak)-upright);
+  };
+  return {channel(&StepKey::travel),max(0.f,channel(&StepKey::clearance)),
+          channel(&StepKey::toe)};
+}
 void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
           float scale) {
   V f = Z.yaw(angle), r = X.yaw(angle);
@@ -23,15 +52,13 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
     int i = side < 0 ? 10 : 18;
     V hip = rig[i].point(pivot[i]);
     float phase = e.phase + (side < 0 ? pi : 0);
-    float lift = still ? 0 : max(0.f, cos(phase));
-    float swing = still ? 0 : sin(phase) * (hero ? gaitLength : .245f);
-    V foot = e.p + r * (side * (hero && crouch ? .19f : .116f)) +
-             (hero ? gaitAxis : f) * swing;
-    if (hero) {
-      foot = foot - gaitAxis * (swing * (1 - alpine::gait));
-      lift *= alpine::gait *
-              (.67f + gaitLength + max(0.f, gaitLength - .29f) * 1.6f);
-    }
+    float stride=hero?gaitLength:.245f;
+    StepKey key=anklePose(phase,clamp((stride-.27f)/.16f,0.f,1.f),
+                          hero?clamp((.27f-stride)/.09f,0.f,1.f):0.f);
+    float weight=still?0.f:hero?alpine::gait:1.f;
+    float lift=key.clearance*weight;
+    V foot=e.p+r*(side*(hero && crouch?.19f:.116f))+
+           (hero?gaitAxis:f)*(key.travel*stride*weight);
     float floorY = ground(foot);
     foot.y = e.p.y + (.10f + .15f * lift) * scale +
              clamp(floorY - e.p.y, -.21f, .24f);
@@ -83,12 +110,12 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
         z = r.cross(y).unit();
       rig[i + j] = jointFrame(a, pivot[i + j], y.cross(z), y * scale, z);
     }
-    float pitch = 0;
+    float pitch = key.toe*weight;
     if (hero) {
       float grade = ground(foot + f * .14f) - ground(foot - f * .07f);
       if (abs(grade) < .15f)
-        pitch = atan2(grade, .21f) * (1 - min(lift, 1.f));
-      pitch += lift * clamp(swing * 2.1f - .28f, -.78f, .36f);
+        pitch += atan2(grade, .21f) * (1 - min(lift, 1.f));
+
       pitch += (-.48f - pitch) * alpine::airborne;
       pitch += (-.94f - pitch) * alpine::swim;
       pitch += (-.13f - pitch) * alpine::climb;
