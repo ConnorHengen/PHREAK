@@ -213,6 +213,10 @@ void weaponDrops() {
     if (!role(i) && g.guards[i].hp <= 0 && !(g.taken >> i & 1)) {
       int gun = gunType(i);
       V p = g.guards[i].p + V{-.2f, .16f + .025f * sin(clockTime * 3), .24f};
+      if (divide::active())
+        p = divide::taking == divide::firearm + i
+                ? divide::itemPath(divide::taking)
+                : divide::gunAt(i);
       if (gun >= 3) {
         fieldGun(gun, p + Y * .1f, X, Y);
         continue;

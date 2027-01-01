@@ -423,7 +423,7 @@ void announce(string s) {
   noticeTime = 3;
   sound(950, .15);
 }
-void saveGame() {
+void saveGame(bool notify = true) {
   ofstream f(savePath, ios::binary);
   f.write("PHRS", 4);
   f.write((char *)&g, sizeof g);
@@ -431,7 +431,7 @@ void saveGame() {
   for (int i = 0; i < 10; ++i)
     if (visits.has(i))
       f.write((char *)&visits.rooms[i], sizeof g);
-  announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
+  if (!f || notify) announce(f ? "CHECKPOINT STORED" : "SAVE FAILED");
 }
 void menu(int n) {
   pad.stop();
@@ -553,6 +553,7 @@ void restore() {
       return;
     hacking = false;
     handTime = cut = 0;
+    divide::taking = -1;
     targeting = {};
     resetFreight();
     prepared = false;

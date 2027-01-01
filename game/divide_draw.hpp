@@ -393,7 +393,7 @@ struct Station {
   }
 } stations[15];
 V itemPath(int i) {
-  V start = village() + items[i];
+  V start = i>=clothing ? origin : village() + items[i];
   if (taking != i)
     return start;
   float t = clamp(1 - takeLeft / .7f, 0.f, 1.f);
@@ -403,6 +403,48 @@ V itemPath(int i) {
   float stash = clamp((t - .57f) / .43f, 0.f, 1.f);
   return start + (hand - start) * reach + Y * (.14f * sin(reach * pi)) +
          (hip - hand) * stash;
+}
+void depotModels() {
+  for (int d = 0; d < 11; d++) {
+    if (!available(d))
+      continue;
+    int i = d < 9 ? nextPiece(d) : -1;
+    V foot = depotAt(d);
+    bool held = i >= 0 && taking == clothing + i;
+    if (!held && (foot - cam).len() > 34)
+      continue;
+    // A low equipment case with reinforced ends and a recessed tray.
+    box(foot + V{-.42f, 0, -.25f}, {.84f, .33f, .5f}, 120);
+    for (float x : {-.43f, .37f})
+      box(foot + V{x, 0, -.26f}, {.06f, .37f, .52f}, 123);
+    if (stocked(d)) {
+      V p = taking == parcel + d ? itemPath(taking) : parcelAt(d);
+      packageModel(p, 0, 0, 0);
+      if (d >= 6 && d <= 9)
+        packageModel(p + X * .085f, 0, 0, 0);
+      if (d >= 3 && d < 6) {
+        box(p + V{.06f, 0, 0}, {.065f, .122f, .05f}, 123);
+        pipe(p + V{.06f, .124f, .024f}, p + V{.125f, .124f, .024f}, .012f, 121);
+      }
+    }
+    if (i < 0)
+      continue;
+    V centre = held ? itemPath(taking) : pieceAt(d,i);
+    float s = displayScale[i / 12] * (held ? clamp(takeLeft / .14f, .03f, 1.f) : 1.f);
+    Basis bind[22];
+    V up = i / 12 == 2 ? Z : Y, forward = i / 12 == 2 ? Y : X.cross(up) * (-1);
+    for (auto &b : bind)
+      b = {centre - up * (centreY[i / 12] * s), X * (-s), up * s, forward * s};
+    alpine::piece(i + 1, bind);
+  }
+  for (int i = 0; i < 6; ++i)
+    if (g.ammoDrops >> i & 1) {
+      V p =
+          taking == salvage + i ? itemPath(taking) : g.unit(i).base + Y * .12f;
+      box(p - V{.06f, .1f, .035f}, {.12f, .19f, .07f}, 123);
+      for (float z : {-.017f, .017f})
+        pipe(p + V{-.05f, .09f, z}, p + V{.05f, .09f, z}, .015f, 121);
+    }
 }
 void rentalItems() {
   for (int i = 0; i < 3; i++) {
@@ -489,13 +531,14 @@ void draw() {
   }
   for (int k = 0; k < 4; k++)
     if (g.bills[k]) {
-      V p = g.guards[k].p + Y * .24;
+      V p = taking==wallet+k?itemPath(taking):moneyAt(k);
       quad(p - rightAxis * .2, rightAxis * .4, upAxis * .24,
            225 + clamp(g.bills[k], 1, 3), 1.25);
     }
   for (int k = 0; k < 4; k++)
     if ((g.guards[k].p - cam).len() < 90)
       guard(g.guards[k], k);
+  depotModels();
   weaponDrops();
   stations[10].submit(10);
   if ((cam - crown()).len() < 70) {

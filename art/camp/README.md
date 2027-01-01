@@ -45,3 +45,27 @@ Edit the seven separate rock formations in the Valley walls collection of Anchor
 The renderer culls each formation by its own bounds. Collision uses the same triangles in four-metre spatial bins and takes the highest surface above the DEM. This supports stepped cliffs and overlapping talus but cannot represent walkable tunnels below the rocks. Use the interior collision system for those. The small crags mesh stays resident for terrain queries.
 
 Review west-ridge.png from the approach and terrace.png from behind the roof relay. Check the transition from rock to the distant snowfield, then walk the ramp and confirm the roof bracing clears the player.
+
+## Field equipment
+
+The expedition uses five rows of twelve wearables. Keep these rows in order in
+`Expedition.blend` and the export template. Mesh 0 is the body. Mesh 1 through
+60 correspond to icon 0 through 59 and the names in `wardrobe.hpp`. The world
+display uses the same skinned piece in a scaled bind pose. The renderer finds
+the lowest vertex for tray placement. Trousers lie horizontally.
+
+The five starter pieces and the rental boots and shades account for seven
+pieces. The remaining 53 are distributed across nine field cases. Each rescued
+party, unlocked upper cache and restored relay exposes a case. The operator
+and the refuge guide expose supplies only. Take provisions first, then interact
+again for each displayed garment. Leave pieces unclaimed to collect on a later
+visit. Ownership determines the next visible garment, including on older saves.
+The provisions use bits 8 through 18 of the saved cabinet field. A pickup in
+progress is transient. Loading a checkpoint discards any unfinished reach.
+
+After exporting Mira, rebuild the game and refresh the build assets. Run
+`./phreak --icons` inside the build directory and copy the numbered gear PNGs
+0 through 59 from its assets/icons directory to the source assets/icons.
+Keep each piece under 1,500 triangles with unit normals and normalized joint
+weights. The campaign test exercises every field case and records
+`depot-reach.png`.

@@ -1,7 +1,54 @@
+namespace divide {
+void tickTake(float dt) {
+  if (taking >= 0 && (takeLeft -= dt) <= 0) {
+    if (taking >= parcel) {
+      int d = taking - parcel;
+      g.opened |= rationBit(d);
+      g.bag[0] += d >= 6 && d <= 9 ? 2 : 1;
+      if (d >= 3 && d < 6)
+        g.reserve += guns[g.weapon].capacity;
+      announce(d >= 3 && d < 6 ? "RESUPPLIED / SODA AND AMMO"
+                               : "FIZZ SODA / IN BAG");
+    } else if (taking >= salvage) {
+      g.ammoDrops &= ~(1u << (taking - salvage));
+      g.reserve += guns[g.weapon].capacity;
+      announce("SALVAGE / AMMO");
+    } else if (taking >= wallet) {
+      int k = taking - wallet;
+      g.credits += g.bills[k];
+      g.bills[k] = 0;
+      announce("WALLET / " + to_string(g.credits));
+    } else if (taking >= firearm) {
+      int k = taking - firearm;
+      g.taken |= 1 << k;
+      equip(gunType(k));
+      g.reserve += guns[g.weapon].capacity;
+      announce(string("RECOVERED / ") + guns[g.weapon].name);
+    } else if (taking >= clothing) {
+      int piece = taking - clothing;
+      g.outfit.owned[piece / 12] |= 1u << (piece % 12);
+      announce(string("GEAR / ") + garment[piece / 12][piece % 12]);
+    } else {
+      if (taking == 0)
+        g.outfit.owned[3] |= 1u << 2;
+      if (taking == 1) {
+        g.outfit.owned[0] |= 1;
+      }
+      if (taking == 2)
+        g.opened |= picks;
+      announce(taking == 0   ? services[0].response
+               : taking == 1 ? "SPORT SHADES / GEAR"
+                             : "ICE AXES / BLUE ICE ACCESS");
+    }
+    taking = -1;
+    saveGame(false);
+  }
+}
+} // namespace divide
 void update(float dt) {
-  if(divide::active()){
-    g.journeySeconds+=dt;
-    int previous=g.localTeam;
+  if (divide::active()) {
+    g.journeySeconds += dt;
+    int previous = g.localTeam;
     divide::deploy();
     if(previous!=g.localTeam){
       targeting={};
@@ -13,20 +60,7 @@ void update(float dt) {
     {
       using namespace divide;
       doorTurn += clamp(float(openLocker()) - doorTurn, -4 * dt, 4 * dt);
-      if (taking >= 0 && (takeLeft -= dt) <= 0) {
-        if (taking == 0)
-          g.outfit.owned[3] |= 1u << 2;
-        if (taking == 1) {
-          g.outfit.owned[0] |= 1;
-        }
-        if (taking == 2)
-          g.opened |= picks;
-        announce(taking == 0   ? services[0].response
-                 : taking == 1 ? "SPORT SHADES / GEAR"
-                               : "ICE AXES / BLUE ICE ACCESS");
-        taking = -1;
-        saveGame();
-      }
+      tickTake(dt);
     }
   }
   range3d::tick(dt);
@@ -36,6 +70,11 @@ void update(float dt) {
   alpine::tick(dt);
   for (int i = 0; i < 6; i++)
     if ((g.ammoDrops >> i & 1) && (g.p - g.unit(i).base).len() < 1.36f) {
+      if(divide::active()){
+        if(divide::taking<0 && !g.grip.mode && !g.dropTime && !divide::riding() && !handTime)
+          divide::beginTake(divide::salvage+i,g.unit(i).base+Y*.12f);
+        continue;
+      }
       g.ammoDrops &= ~(1u << i);
       g.reserve += guns[g.weapon].capacity;
       sound(632, .132, .24);

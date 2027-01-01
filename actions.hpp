@@ -191,10 +191,25 @@ void tick(float dt) {
 } // namespace ridge
 namespace divide {
 void use() {
-  if(riding())return;
-  if(!g.grip.mode&&rescueLadder()){mountLadder({rescueFoot(),rescueTop()});return;}
+  if (riding())
+    return;
+  if (!g.grip.mode && rescueLadder()) {
+    mountLadder({rescueFoot(), rescueTop()});
+    return;
+  }
   if (taking >= 0 || g.dropTime)
     return;
+  if (!g.grip.mode) {
+    if (int d = depotNear(); d >= 0) {
+      if (stocked(d))
+        beginTake(parcel + d, parcelAt(d));
+      else {
+        int i = nextPiece(d);
+        beginTake(clothing + i, pieceAt(d, i));
+      }
+      return;
+    }
+  }
   if (int i = fixtureNear(); i >= 0) {
     if (i == 1) {
       if (int item = lockerItem(); item >= 0) {
@@ -232,31 +247,39 @@ void use() {
     announce(services[i].response);
     return;
   }
-  if(openingUse()){
-    auto e=errand();
-    g.ascent.flags|=e->flag;
-    if(e->flag==radio){g.bag[0]+=2;g.outfit.owned[0]|=1u<<6;}
-    sound(420,.22,.48);saveGame();announce(e->message);return;
-  }
-  if((g.ascent.flags&motor)&&nearDock()){
-    detachCover();board();sound(82,.6,.45);return;
-  }
-  if(introduction()&&room(g.p)>=0){announce(objective());return;}
-  int party=partyNear();
-  if(party>=0){
-    g.ascent.flags|=rescued(party);
-    g.cold=0;
-    g.bag[0]+=2;
-    g.outfit.owned[4]|=1u<<(6+party);
-    sound(690,.24,.42);
+  if (openingUse()) {
+    auto e = errand();
+    g.ascent.flags |= e->flag;
+
+    sound(420, .22, .48);
     saveGame();
-    announce(to_string(survivors())+" OF 6 LOCATED / PACK RECOVERED");
+    announce(e->message);
     return;
   }
-  int n=operation();
-  if(reach(n)){
-    g.ascent.flags|=bit(n);
-    if(n==3){g.hp=min(100,g.hp+25);g.bag[0]++;}
+  if ((g.ascent.flags & motor) && nearDock()) {
+    detachCover();
+    board();
+    sound(82, .6, .45);
+    return;
+  }
+  if (introduction() && room(g.p) >= 0) {
+    announce(objective());
+    return;
+  }
+  int party = partyNear();
+  if (party >= 0) {
+    g.ascent.flags |= rescued(party);
+    g.cold = 0;
+    sound(690, .24, .42);
+    saveGame();
+    announce(to_string(survivors()) + " OF 6 LOCATED / GEAR AT CAMP");
+    return;
+  }
+  int n = operation();
+  if (reach(n)) {
+    g.ascent.flags |= bit(n);
+    if (n == 3)
+      g.hp = min(100, g.hp + 25);
     saveGame();
     sound(420+n*48,.32,.5);
     announce(reports[n]);
@@ -280,31 +303,32 @@ void use() {
     announce("RESCUE CACHE   /   JUMP THE BROKEN SPAN");
     return;
   }
-  if(cacheNear(r)){
-    if(!(g.ascent.flags&(64u<<r))){
-      g.ascent.flags|=64u<<r;
-      for(int slot=0;slot<5;slot++)g.outfit.owned[slot]|=1u<<(9+r);
-      g.bag[0]++;
-      sound(780,.19,.45);
-      announce(r==0?"PUMP FUSE AND GEAR RECOVERED":r==1?"BRAKE RELEASED / GEAR RECOVERED":"UPLINK KEY AND GEAR RECOVERED");
+  if (cacheNear(r)) {
+    if (!(g.ascent.flags & (64u << r))) {
+      g.ascent.flags |= 64u << r;
+
+      sound(780, .19, .45);
+      announce(r == 0   ? "PUMP FUSE AND GEAR AVAILABLE"
+               : r == 1 ? "BRAKE RELEASED / GEAR AVAILABLE"
+                        : "UPLINK KEY AND GEAR AVAILABLE");
       saveGame();
     }
     return;
   }
   int i = consoleNear();
   if (i >= 0) {
-    if(!(g.ascent.flags&((64u<<i)|(1u<<i)))){announce(task(i));return;}
+    if (!(g.ascent.flags & ((64u << i) | (1u << i)))) {
+      announce(task(i));
+      return;
+    }
     bool fresh = !(g.ascent.flags & (1 << i));
-    if(fresh&&(i!=next()||operation()>=0)){announce(objective());return;}
+    if (fresh && (i != next() || operation() >= 0)) {
+      announce(objective());
+      return;
+    }
     g.ascent.flags |= (1 << i) | (8 << i);
     g.cold = 0;
     g.hp = min(100, g.hp + 35);
-    if (fresh) {
-      g.reserve += guns[g.weapon].capacity;
-      g.bag[0]++;
-      for (int slot = 0; slot < 5; slot++)
-        g.outfit.owned[slot] |= 1u << (1 + slot + i * 3);
-    }
     saveGame();
     sound(540, .23, .5);
     announce(fresh ? "RELAY ONLINE   /   BYPASS OPEN" : "REFUGE   /   SAVED");
@@ -317,8 +341,15 @@ void use() {
 }
 } // namespace divide
 void action() {
-  if (divide::active() && nearbyGun() < 0) {
-    divide::use();
+  if (divide::active()) {
+    using namespace divide;
+    if (taking >= 0 || g.dropTime)
+      return;
+    int k = nearbyGun();
+    if (k >= 0 && !g.grip.mode && !riding() && depotNear() < 0)
+      beginTake(firearm + k, gunAt(k));
+    else
+      divide::use();
     return;
   }
   if (range3d::active(g.p)) {

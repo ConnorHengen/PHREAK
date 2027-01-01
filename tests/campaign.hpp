@@ -137,6 +137,73 @@ int campaignTest() {
     };
     shoot(g.p, 0, .22, "divide-start.png");
     if(!divide::introduction()||!valid(g.p))return 650;
+    {
+      auto initial = g;
+      g.ascent.flags |= divide::radio | divide::bit(3);
+      for (int i = 0; i < 3; i++)
+        g.ascent.flags |= (64u << i) | (1u << i) | divide::rescued(i);
+      for (int d = 0; d < 11; d++) {
+        V foot = divide::depotAt(d);
+        g.p = foot - Z * .8f;
+        float floor = ground(g.p);
+        g.p.y = floor;
+        if (!valid(g.p) || abs(ground(foot) - foot.y - .37f) > .025f) {
+          fprintf(stderr, "case %d invalid approach or lid\n", d);
+          return 689;
+        }
+        if (divide::depotNear() != d)
+          return 682;
+        int before = g.bag[0];
+        divide::use();
+        divide::tickTake(.4f);
+        if (g.bag[0] != before || divide::taking != divide::parcel + d)
+          return 683;
+        divide::tickTake(.31f);
+        if (g.bag[0] <= before || divide::stocked(d))
+          return 684;
+        if (d >= 9)
+          continue;
+        for (int id : divide::kitsAt[d]) {
+          if (id < 0)
+            continue;
+          if (divide::nextPiece(d) != id)
+            return 685;
+          divide::use();
+          divide::tickTake(.36f);
+          if (divide::taking != divide::clothing + id ||
+              g.outfit.has(id / 12, id % 12))
+            return 686;
+          if (id == 13)
+            shoot(foot - Z * 1.28f, 0, -.46f, "depot-reach.png");
+          divide::tickTake(.35f);
+          if (!g.outfit.has(id / 12, id % 12))
+            return 687;
+        }
+        if (divide::depotNear() != -1)
+          return 688;
+      }
+      handTime = 0;
+      g = initial;
+      g.guards[0].hp = 0;
+      g.guards[0].p = g.p + Z;
+      g.taken = 0;
+      action();
+      if (divide::taking != divide::firearm || g.taken)
+        return 690;
+      divide::tickTake(.71f);
+      if (!(g.taken & 1) || g.weapon != gunType(0))
+        return 691;
+      g.bills[0] = 2;
+      handTime = 0;
+      communityTick(.01f);
+      if (divide::taking != divide::wallet || g.bills[0] != 2)
+        return 692;
+      divide::tickTake(.71f);
+      if (g.bills[0] || g.credits != initial.credits + 2)
+        return 693;
+      handTime=0;
+      g=initial;
+    }
     V baseCamp = divide::village();
     for(float side:{-1.f,1.f}) {
       float peak=0;

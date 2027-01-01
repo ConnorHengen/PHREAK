@@ -164,6 +164,8 @@ void deploy() {
     id = 3;
   if (id == g.localTeam)
     return;
+  if (taking >= 63 && taking < 71)
+    taking = -1; // Never debit the incoming team's drops.
   transfer(g.teams[g.localTeam]);
   transfer(g.teams[id]);
   g.localTeam = id;
@@ -268,8 +270,9 @@ struct Solid {
 vector<Solid> model[3];
 // The suspended decks and the incline occupy the same horizontal coordinates.
 float campSurface(V p, float h);
+float caseTop(V, float);
 float landingMesh(V p, float floor);
-float floorAt(V p) {
+float supportAt(V p) {
   if (p.z >= 314 && p.z <= 334) {
     V q = p - village();
     if (q.x >= 10 && q.x < 14 && q.z >= 18)
@@ -296,6 +299,7 @@ float floorAt(V p) {
   }
   return landingMesh(p, h);
 }
+float floorAt(V p) { return caseTop(p, supportAt(p)); }
 V gradient(V p) {
   return {(terrainAt(p + X * .12f) - terrainAt(p - X * .12f)) / .24f, 0,
           (terrainAt(p + Z * .12f) - terrainAt(p - Z * .12f)) / .24f};
@@ -658,6 +662,7 @@ bool ladderNear(int i) {
 }
 bool cacheNear(int i) { return i >= 0 && (g.p - cache(i)).len() < 1.7f; }
 bool atPeak() { return (g.p - crown() - Y * 6).len() < 2.7f; }
+#include "field_pickups.hpp"
 string promptText() {
   if (riding())
     return "";
@@ -667,6 +672,12 @@ string promptText() {
     return "JUMP / PUSH OFF     USE / DROP";
   if (taking >= 0)
     return "";
+  if (int d = depotNear(); d >= 0) {
+    if (stocked(d))
+      return d >= 3 && d < 6 ? "E / TAKE AMMO AND SODA" : "E / TAKE SODA";
+    int piece=nextPiece(d);
+    return string("E / TAKE ")+garment[piece/12][piece%12];
+  }
   if (int i = fixtureNear(); i >= 0)
     return fixtureHint(i);
   if (int i = serviceNear(); i >= 0)

@@ -11,10 +11,18 @@ void communityTick(float dt){
    announce("MAIN BURST   /   BRAKE HOUSE OR POOL");
  }
  g.blast=max(0.f,g.blast-dt);
- for(int i=0;i<4;i++){
-   if(g.bills[i]<=0 || (g.p-g.guards[i].p).len()>1.32f)continue;
-   g.credits+=g.bills[i];
-   announce("CASH +"+to_string(g.bills[i])+"   /   WALLET "+to_string(g.credits));
+ for (int i = 0; i < 4; i++) {
+   if (g.bills[i] <= 0 || (g.p - g.guards[i].p).len() > 1.32f)
+     continue;
+   if (divide::active()) {
+     if (divide::taking < 0 && !g.grip.mode && !g.dropTime &&
+         !divide::riding() && !handTime)
+       divide::beginTake(divide::wallet + i, divide::moneyAt(i));
+     continue;
+   }
+   g.credits += g.bills[i];
+   announce("CASH +" + to_string(g.bills[i]) + "   /   WALLET " +
+            to_string(g.credits));
    g.bills[i]=0;
  }
  if(divide::active())return;
