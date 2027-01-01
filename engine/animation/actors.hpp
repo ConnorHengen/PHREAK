@@ -262,12 +262,37 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       }
     }
   }
+  // Wrist targets follow the animated pelvis, including crouch and slope lean.
+  V belt=rig[0].point(pivot[0]), lateral=X.yaw(state.facing);
+  float draw=clamp(drawTime/.21f,0.f,1.f);
+  draw=draw*draw*(3-2*draw);
+  if(hero && !useHands && draw>0){
+    for(int side:{-1,1}){
+      V wrist=rig[side<0?9:17].point(pivot[side<0?9:17]);
+      V grip=belt+lateral*(side*.225f)+Z.yaw(state.facing)*.145f+Y*.075f;
+      reach(rig,side,wrist+(grip-wrist)*draw,state.facing);
+    }
+  }
   if (hero && !useHands && reloadTime > 0) {
     V hand = rig[17].point(pivot[17]), left = rig[9].point(pivot[9]);
-    float t = alpine::reloadPose();
-    V feed = hand - Y * (.13f + .23f * max(0.f, sin(2 * pi * reloadTime /
-                                                    guns[g.weapon].reload)));
-    reach(rig, -1, left + (feed - left) * t, state.facing);
+    // Support-hand clip: release, clear receiver, reach pouch, seat and return.
+    struct Key {float time, weight, pouch, drop;};
+    constexpr Key keys[]={{0,0,0,0},{.14f,1,0,0},{.29f,1,0,.14f},
+        {.43f,1,1,0},{.54f,1,1,0},{.69f,1,0,.13f},{.79f,1,0,0},
+        {.84f,1,0,.023f},{1,0,0,0}};
+    float t=clamp(1-reloadTime/guns[g.weapon].reload,0.f,1.f);
+    int j=1;
+    while(t>keys[j].time) ++j;
+    auto a=keys[j-1], b=keys[j];
+    float f=(t-a.time)/(b.time-a.time);
+    f=f*f*(3-2*f);
+    float angle=g.look-alpine::reloadPose()*.53f;
+    V feed=hand+Z.pitch(angle).yaw(g.angle)*(g.weapon?.10f:0.f)
+               -Y.pitch(angle).yaw(g.angle)*.115f;
+    V pouch=belt-lateral*.205f+Z.yaw(state.facing)*.15f;
+    V target=feed+(pouch-feed)*(a.pouch+(b.pouch-a.pouch)*f)
+                 -Y*(a.drop+(b.drop-a.drop)*f);
+    reach(rig,-1,left+(target-left)*(a.weight+(b.weight-a.weight)*f),state.facing);
   }
   if(hero && !poseOnly && divide::active())characterBlend.apply(rig,e.p,state.facing);
   if(hero && divide::active() && alpine::movement.roll>0){
@@ -334,12 +359,16 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     if (g.sip)
       packageModel(hand - Y * .038f, g.snack, g.sip < 1.7f ? -.8f : 0,
                    g.sip < 1.7f);
+    if(useHands && g.weapon>=3){
+      V grip=belt+lateral*.235f-Y*.04f;
+      fieldGun(g.weapon,grip,Y*(-1.f),lateral);
+    }
     if (!useHands) {
       axis = Z.pitch(g.look + kick * alpine::motion.muzzleRise -
-                     alpine::reloadPose() * .53f)
+                     alpine::reloadPose() * .53f - draw*1.1f)
                  .yaw(g.angle);
       V up = Y.pitch(g.look + kick * alpine::motion.muzzleRise -
-                     alpine::reloadPose() * .53f)
+                     alpine::reloadPose() * .53f - draw*1.1f)
                  .yaw(g.angle);
       if (g.weapon >= 3) {
         fieldGun(g.weapon, hand, axis, up, kick, alpine::reloadPose(), true);

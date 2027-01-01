@@ -5,7 +5,8 @@ import sys
 out=Path(sys.argv[-1] if '--' in sys.argv else 'assets/divide')
 groups=[('Lower basin','anchorage'),('Rescue shutter','shutter'),('Carrier','carrier'),('Upper drive','terminal')]
 if "Valley walls" in b.data.collections: groups.append(("Valley walls","crags"))
-if 'intake' in b.data.collections: groups=[('intake','intake')]
+if 'intake' in b.data.collections:
+    groups=[(name,name) for name in ('intake','exchange','array')]
 for group,filename in groups:
     c=b.data.collections[group]
     c.hide_viewport=False

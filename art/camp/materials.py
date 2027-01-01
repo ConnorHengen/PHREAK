@@ -35,7 +35,18 @@ paint=np.where((y<177)[...,None],[184,195,187],[22,79,91])
 paint=np.where((abs(y-165)<6)[...,None],[222,77,28],paint)
 paint=np.where(wear[...,None],[94,85,74],paint)
 paint=np.where(seam[...,None],[28,38,48],paint)
-panel=bake(h,paint+(grain*4+stains*5-20*np.exp(-d/12))[...,None],137+grain*8+wear*24,18+wear*179)
+# Offset fastener seats, recessed access covers and polished bevels.
+u=abs(x%256-127.5)
+edge=np.maximum(u-96,abs(y-84)-49)
+bevel=np.exp(-((edge+3)/1.8)**2)
+groove=np.exp(-(edge/1.35)**2)
+seat=np.exp(-((bolt-5)/1.2)**2)
+scuff=np.clip((grain+.65*stains-.6)*.54,0,1)*(bevel+seat)
+h+=.65*bevel-1.45*groove-.85*seat-.28*scuff
+paint=paint+(grain*4+stains*5-20*np.exp(-d/12)+24*bevel-55*groove-40*seat)[...,None]
+paint+=(np.array([176,164,137])-paint)*scuff[...,None]
+panel=bake(h,paint,137+grain*8+wear*24+41*groove-37*bevel,
+           np.maximum(18+wear*179,210*scuff))
 cloth_rng=np.random.default_rng()
 # Preserve the original knit noise stream independent of rock edits.
 cloth_rng.bit_generator.state=rng.bit_generator.state
@@ -51,7 +62,11 @@ lip=np.exp(-abs(np.sin(phase)) * 8)
 stone=mass*3+beds*2.6-4.3*fracture-1.4*lip+noise(60,92)*.68+grain*.2
 frost=np.clip(.45*mass+.22*beds+.23*noise(28,36)-.39,0,1)
 tone=mass*10+grain*6+beds*16-39*fracture-13*lip+86*frost
-rock=bake(stone,np.array([91,95,108])+tone[...,None],188+grain*6-frost*36,grain*0)
+# Ice gathers on upward-facing rock lips. Smooth the microrelief under glaze.
+glaze=frost*np.clip(.52+.45*(np.roll(stone,1,0)-stone),0,1)
+stone+=glaze*(.9-.2*grain)
+rock=bake(stone,np.array([91,95,108])+tone[...,None]+glaze[...,None]*[8,16,22],
+          188+grain*6-frost*36-56*glaze,grain*0)
 for key,a,b in zip(['field','field-normal','field-orm'],panel,rock):
     Image.fromarray(np.clip(np.concatenate([a,b]),0,255).astype('uint8')).save(out/(key+'.png'))
 # Dark plum flatlock knit. Two longitudinal seams, fine diagonal weave.
