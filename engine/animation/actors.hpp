@@ -40,7 +40,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   bool swimming = hero && immersed(e.p),
        useHands =
            hero && ((divide::active() &&
-                     (divide::slopePose > .05f || divide::taking >= 0 || alpine::movement.roll>0)) ||
+                     (divide::axesOut || divide::slopePose > .05f || divide::taking >= 0 || alpine::movement.roll>0)) ||
                     handTime > 0 || hacking || cut || heldCargo >= 0 ||
                     g.grip.mode || g.ride || swimming || g.sip || g.dropTime);
   auto world = [&](V p) {
@@ -348,14 +348,10 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     id = 710;
     alpine::avatar(rig, g.outfit.worn, true);
     V hand = rig[17].point(pivot[17]), axis = Z.pitch(g.look).yaw(g.angle);
-    if (g.grip.mode == 4 || (divide::active() && divide::slopePose > .25f &&
-                             (g.opened & divide::picks)))
-      for (int k : {9, 17}) {
-        V a = rig[k].point(pivot[k]), b = a + Y * .36f;
-        pipe(a - Y * .085f, b, .023, 39);
-        V wall = g.grip.mode == 4 ? g.grip.normal : divide::uphill;
-        pipe(b - wall * .07f, b + wall * .19f, .032, 6);
-      }
+    if (g.grip.mode == 4 || (divide::axesOut && !g.grip.mode && !handTime && !immersed(g.p)))
+      for(int k:{9,17})
+        iceTool(rig[k].point(pivot[k]),g.grip.mode==4?g.grip.normal:
+          divide::anchored?divide::uphill:Z.yaw(divide::bodyYaw()));
     if (g.sip)
       packageModel(hand - Y * .038f, g.snack, g.sip < 1.7f ? -.8f : 0,
                    g.sip < 1.7f);

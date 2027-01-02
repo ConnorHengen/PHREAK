@@ -97,6 +97,31 @@ void jumpGrab(V approach) {
   if (finalReady() && cleared())
     catchRungs({ladderFoot(), roof()}, approach);
 }
+// Catch a near-vertical ice lip beyond the slope controller's walking range.
+// Keep the current hand contact, never snap to a predefined route.
+bool catchIceWall(V face) {
+  if (!divide::active() || !divide::axesOut || g.grip.mode || ladderCooldown ||
+      immersed(g.p) || g.vy > 0 || g.vy < -10 || g.p.z > 350)
+    return false;
+  for (float d : {.36f, .49f, .62f, .75f}) {
+    V rim = g.p + face * d;
+    bool ice = false;
+    rim.y = divide::cragFloor(rim, -1e6f, &ice);
+    if (!ice || rim.y < g.p.y + 1.68f ||
+        abs(divide::terrainAt(rim) - rim.y) > .05f || !valid(rim) ||
+        abs(ground(rim) - rim.y) > .09f)
+      continue;
+    V base = g.p;
+    base.y = ground(g.p);
+    g.grip = {4, base, rim, face};
+    detachCover();
+    g.vy = jumpBuffer = 0;
+    divide::glide = alpine::movement.air = {};
+    targeting = {};
+    return true;
+  }
+  return false;
+}
 void gripTick(float push, float dt, float side = 0) {
   auto &r = g.grip;
   if (!divide::active() || !thirdPerson)
@@ -104,7 +129,16 @@ void gripTick(float push, float dt, float side = 0) {
   if (r.mode == 4) {
     float prev = g.p.y;
     g.p.y = clamp(prev + push * dt * 1.27f, r.base.y, r.top.y - 1.45f);
-    if (g.cave.active)
+    if(divide::active()){
+      // A crag crest is fixed for the duration of the climb.
+      if(jumpBuffer && g.p.y < r.top.y-1.46f){
+        ladderImpulse=r.normal*(-3.f);
+        ladderCooldown=.4f;
+        releaseGrip();
+        g.vy=3.f;
+        return;
+      }
+    }else if (g.cave.active)
       g.p.x = clamp(g.p.x + side * dt, 95.2f, 104.8f);
     else if (range3d::active(g.p)) {
       float limit = g.p.x < 640 ? 105.f : 34.f;
@@ -242,10 +276,10 @@ void gripTick(float push, float dt, float side = 0) {
     }
   }
 }
-void tryLedge(V d, float h) {
+void tryLedge(V d, float h,float reach=.67f) {
   if (!g.cave.active && !g.grip.mode && g.vy > 0 && h - g.p.y > .33f &&
       h - g.p.y < .95f && d.dot(d) > 0 && heldCargo < 0 && !immersed(g.p)) {
-    V n = d.unit(), dest = g.p + n * .64f;
+    V n = d.unit(), dest = g.p + n * (divide::active()?reach:.64f);
     dest.y = h;
     if (n.dot(Z.yaw(g.angle)) > .65f && valid(dest) &&
         abs(ground(dest) - h) < .05f) {
@@ -256,18 +290,18 @@ void tryLedge(V d, float h) {
       return;
     }
   }
-  if (g.grip.mode || g.vy > 0 || g.vy < (divide::active()?-9.2f:-4.f) || h - g.p.y < (divide::active()?1.12f:1.36f) ||
-      h - g.p.y > (divide::active()?1.86f:1.81f) || g.p.y - ground(g.p) < .45f || heldCargo >= 0 ||
+  if (g.grip.mode || g.vy > 0 || g.vy < (divide::active()?-9.2f:-4.f) || h - g.p.y < (divide::active()?.84f:1.36f) ||
+      h - g.p.y > (divide::active()?1.86f:1.81f) || g.p.y - ground(g.p) < (divide::active()?.12f:.45f) || heldCargo >= 0 ||
       immersed(g.p) || !d.dot(d))
     return;
-  V n = d.unit(), dest = g.p + n * .67f;
+  V n = d.unit(), dest = g.p + n * reach;
   dest.y = h;
   if ((!divide::active() && n.dot(Z.yaw(g.angle)) < .56f) || !valid(dest) ||
       abs(ground(dest) - h) > .06f)
     return;
   V hold = g.p;
   hold.y = h - 1.65f;
-  if (!valid(hold))
+  if (!valid(hold) || (divide::active() && ground(hold)>hold.y+.04f))
     return;
   detachCover();
   crouch = false;

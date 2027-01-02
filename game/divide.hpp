@@ -565,6 +565,55 @@ V destination() {
 float slopePose = 0;
 float lockerHinge[11]{};
 V uphill = Z;
+bool iceSheet(float x, float z, float margin = 0) {
+  float u = (x - 2009) / (5 + margin), v = (z - 289) / (4 + margin);
+  float channel = x - 2150 - 66 * sin((z - 830) * .017f);
+  return u * u + v * v < 1 || (z > 712 - margin && z < 1008 + margin &&
+                               abs(channel) < 12 + margin + 5 * sin(z * .09f));
+}
+bool iceAt(V p) {
+  if (onDeck(p) || room(p) >= 0)
+    return false;
+  float h = terrainAt(p);
+  if (abs(p.y - h) > .18f)
+    return false;
+  if (p.z < 350 && p.z > 240 && abs(p.x - 2016) < 80) {
+    bool ice = false;
+    if (cragFloor(p, -1e6f, &ice) >= h - .001f)
+      return ice;
+  }
+  // Match the actual rendered triangle, including the diagonal through a cell.
+  float x = floor(p.x), z = floor(p.z);
+  if (iceSheet(x + .5f, z + .5f))
+    return true;
+  float a = raw(x, z), c = raw(x + 1, z + 1);
+  float b = p.x - x > p.z - z ? raw(x + 1, z) : raw(x, z + 1);
+  float grade2 = (a - b) * (a - b) + (b - c) * (b - c);
+  return grade2 > .5625f && grade2 <= 2.56f;
+}
+V skate(V step, V grad, float dt) {
+  float grade = grad.len();
+  anchored = axesOut && grade >= .75f && grade <= 11.431f;
+  if (anchored) {
+    glide = {};
+    return step * .52f;
+  }
+  if (dt <= 0)
+    return {};
+  V target = step * (1 / dt);
+  float drag = target.len() > .01f ? 2.1f : .48f;
+  if (grade >= .75f) {
+    V n = grad.unit();
+    target = target - n * max(0.f, target.dot(n));
+    drag = .85f;
+  }
+  float blend = 1 - exp(-drag * dt);
+  glide = glide + (target - glide) * blend -
+          grad * (8.8f * blend / (drag * sqrt(1 + grade * grade)));
+  if (glide.len() > 10)
+    glide = glide.unit() * 10;
+  return glide * dt;
+}
 void move(V d) {
   if (d.len() < .00001f)
     return;
@@ -578,12 +627,8 @@ void move(V d) {
   }
   V q = g.p + d;
   float y = floorAt(q), diff = y - floor;
-  if (feet && diff > 0 && grade > .95f && q.z < 350 && !(g.opened & picks)) {
-    bool ice = false;
-    cragFloor(q, -1e6f, &ice);
-    if (ice && y > terrainAt(g.p))
-      return;
-  }
+  if(feet && diff>0 && grade>=.75f && !axesOut && iceAt({q.x,y,q.z}))
+    return;
   // A box top is a landing, never a slope that can be walked up.
   if (feet && diff > .24f && y > terrainAt(q) + .05f)
     return;
@@ -604,6 +649,7 @@ void pose(float dt) {
                 : 0;
   if (g.grip.mode || g.p.y > terrainAt(g.p) + .24f)
     k = 0;
+  if(!g.grip.mode && iceAt(g.p))k=anchored?1.f:0.f;
   if (k > 0) {
     V n = grad.unit();
     if (slopePose < .05f)
@@ -647,6 +693,7 @@ void start() {
   g.p.y = floorAt(g.p);
   g.outfit.owned[0] =
       1u << 2; // Nordic knit. Sport shades are in the rental locker.
+  axesOut=anchored=false; glide={};
   edgePush = slopePose = edgeLean = swingTime = 0;
   fill_n(lockerHinge,11,0.f);
   taking = -1;

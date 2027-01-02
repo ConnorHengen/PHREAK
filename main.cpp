@@ -582,6 +582,7 @@ void restore() {
       return;
     hacking = false;
     handTime = cut = 0;
+    divide::axesOut=divide::anchored=false; divide::glide={};
     divide::taking = -1;
     divide::avalanche={};
     divide::depositing=-1;
@@ -880,6 +881,8 @@ int main(int argc, char **argv) {
         pad.active = true;
         int b = ev.cbutton.button;
         key = pad.key(b, playing);
+        if(playing && !hacking && b==SDL_CONTROLLER_BUTTON_RIGHTSTICK &&
+           pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK))key=SDLK_x;
         if (playing && hacking) {
           if (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT)
             key = SDLK_LEFT;
@@ -963,10 +966,22 @@ int main(int argc, char **argv) {
           activate();
       } else {
         if (g.grip.mode && key != SDLK_v) {
-          if (key == SDLK_e || key == SDLK_c)
+          if (key == SDLK_e || key == SDLK_c){
+            if(divide::active() && (g.grip.mode==2 || g.grip.mode==4)){ladderImpulse={};ladderCooldown=.4f;}
             releaseGrip();
+          }
           if (key == SDLK_SPACE)
             jumpBuffer = .14f;
+          continue;
+        }
+        if(key==SDLK_x && divide::active() && !g.sip && !handTime){
+          if(g.opened & divide::picks){
+            divide::axesOut=!divide::axesOut;
+            reloadTime=flash=0;
+            targeting={};
+            if(divide::axesOut)catchIceWall(Z.yaw(g.angle));
+            announce(divide::axesOut?"ICE AXES":"AXES STOWED");
+          }else announce("FIND AXES IN RENTAL LOCKER");
           continue;
         }
         if (key == SDLK_g)

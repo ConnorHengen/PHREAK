@@ -67,6 +67,7 @@ void renderScene() {
     snowfall();
   vapor();
   particles();
+  drawBlasts();
   auto &gun = guns[g.weapon];
   for (int i = 0; i < gun.pellets; i++) {
     float angle = i * 2.4f + clockTime * 6;
@@ -122,7 +123,7 @@ void renderScene() {
   lens = 415;
   viewmodel = true;
   id = 0;
-  if (immersed(g.p) || g.grip.mode || (divide::active() && divide::slopePose>.05f)) {
+  if (immersed(g.p) || g.grip.mode || (divide::active() && (divide::axesOut || divide::slopePose>.05f))) {
     gloves({}, 0);
     viewmodel = false;
     return;

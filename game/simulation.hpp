@@ -35,7 +35,7 @@ void tickTake(float dt) {
         g.outfit.owned[0] |= 1;
       }
       if (taking == 2)
-        g.opened |= picks;
+        { g.opened |= picks; axesOut=true; }
       announce(taking == 0   ? services[0].response
                : taking == 1 ? "SPORT SHADES / GEAR"
                              : "ICE AXES / BLUE ICE ACCESS");
@@ -289,12 +289,12 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
   auto look = pad.look();
   bool aim = pad.axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > .3f ||
              down(SDL_SCANCODE_LCTRL);
-  if (divide::active() && (divide::slopePose > .05f || g.grip.mode))
+  if (divide::active() && (divide::axesOut || divide::slopePose > .05f || g.grip.mode))
     aim = false;
   zoom += clamp(float(aim) - zoom, -dt * 7, dt * 7);
   float turn = dt * (1 - zoom * .55f) * (.85f + pad.sensitivity * .46f);
   if (!targeting.track(!g.grip.mode &&
-                           (!divide::active() || divide::slopePose < .05f) &&
+                           (!divide::active() || (!divide::axesOut && divide::slopePose < .05f)) &&
                            pad.axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > .3f,
                        look, dt)) {
     g.angle += look.x * turn;
@@ -322,7 +322,7 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
     }
   }else if (g.ascent.riding) {
     jumpBuffer = 0;
-  } else if (g.grip.mode) {
+  } else if (g.grip.mode || (dir.z>.1f && catchIceWall(Z.yaw(g.angle)))) {
     gripTick(dir.z, dt, dir.x);
   } else {
     if (slideRequest && !alpine::movement.roll) {
@@ -345,7 +345,7 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
                                          : sprint ? (aim ? 5.7f : 7.65f)
                                          : aim    ? 2.7f
                                                   : 4));
-    if (powder::deep() && outside(g.p) && abs(g.vy) < .01f) {
+    if (powder::deep() && snowContact(g.p) && outside(g.p) && abs(g.vy) < .01f) {
       V probe=g.p;
       if(divide::active() && motion.len()>.0001f)
         probe=probe+motion.unit()*.43f;
@@ -357,7 +357,7 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
     if(divide::active()){
       bool grounded=abs(g.vy)<.01f && abs(ground(g.p)-g.p.y)<.09f;
       float deep=0;
-      if(grounded && outside(g.p) && abs(g.p.y-divide::terrainAt(g.p))<.08f){
+      if(grounded && snowContact(g.p) && outside(g.p) && abs(g.p.y-divide::terrainAt(g.p))<.08f){
         V front=g.p+(motion.len()>.0001f?motion.unit():gaitAxis)*.44f;
         deep=clamp(powder::depthAt(front)*(1-powder::sink(front.x,front.z))*1.7f,0.f,1.f);
       }
@@ -407,6 +407,13 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
       }
     }
     bool pushingEdge=false;
+    if(divide::active()){
+      divide::anchored=false;
+      if(abs(g.vy)<.01f && divide::iceAt(g.p)){
+        motion=divide::skate(motion,divide::gradient(g.p),dt);
+        if(dt>0)m.air=motion*(1/dt);
+      }else divide::glide=m.air;
+    }
     V stepStart = g.p;
     bool planted = abs(g.vy) < .001f && abs(ground(g.p) - g.p.y) < .011f;
     if (divide::active() && ladderCooldown > 0) {
@@ -415,10 +422,10 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
     }
     if (divide::active() && !alpine::movement.roll && abs(g.vy) > .02f)
       jumpGrab(dir.yaw(moveYaw));
-    if (divide::active() && !m.roll && !g.grip.mode && motion.len() > .0001f &&
+    if (divide::active() && !m.roll && !g.grip.mode && (motion.len() > .0001f || g.vy<0) &&
         !ladderCooldown) {
-      V axis = motion.unit();
-      if (planted && !sprint && !jumpBuffer && !slideLeft && !immersed(g.p)) {
+      V axis = motion.len()>.0001f?motion.unit():Z.yaw(g.angle);
+      if (planted && !divide::iceAt(g.p) && !sprint && !jumpBuffer && !slideLeft && !immersed(g.p)) {
         V ahead = g.p + axis * .28f;
         if (ground(ahead) < g.p.y - 1.18f) {
           divide::edgeLean = min(1.f, divide::edgeLean + dt * 11);
@@ -428,11 +435,15 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
             motion = {};
         }
       } else if (!planted) {
-        for (float reach : {.4f, .56f, .67f}) {
+        for (float reach : {.4f,.51f,.62f,.73f,.84f,.95f}) {
           V probe = g.p + axis * reach + Y * 1.88f;
           float top = ground(probe);
           if (top - g.p.y > .32f && top - g.p.y < 1.86f) {
-            tryLedge(axis, top);
+            V rim=probe; rim.y=top;
+            V span=Y.cross(axis)*.115f;
+            if(abs(ground(rim+span)-top)>.12f || abs(ground(rim-span)-top)>.12f ||
+               abs(ground(rim+axis*.16f)-top)>.12f)continue;
+            tryLedge(axis, top,reach);
             if (g.grip.mode) {
               divide::swingTime = g.grip.mode == 2 ? .72f : 0.f;
               break;
@@ -547,7 +558,7 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
         if (actual.len() > .0001f)
           gaitAxis = actual.unit();
         if(divide::active() && (actual.len()>.0001f || landing) &&
-           outside(g.p) && !immersed(g.p) && abs(g.p.y-divide::terrainAt(g.p))<.08f){
+           snowContact(g.p) && outside(g.p) && !immersed(g.p) && abs(g.p.y-divide::terrainAt(g.p))<.08f){
           float pace=sprint?1.92f:2.54f;
           V sway=gaitAxis.cross(Y)*(landing || slideLeft ? 0.f:.046f);
           powder::plough(landing?g.p:stepStart+sway*sin(bob),

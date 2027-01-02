@@ -39,7 +39,7 @@ float boomReach = 1;
 float sightBlend(){
   bool ready=playing && (g.weapon==4 || g.weapon==5) && zoom>.83f &&
     !reloadTime && !drawTime && !handTime && !g.grip.mode && !g.ride &&
-    !g.sip && !immersed(g.p) && !(divide::active() && divide::slopePose>.05f);
+    !g.sip && !immersed(g.p) && !(divide::active() && (divide::axesOut || divide::slopePose>.05f));
   float t=ready?clamp((zoom-.3f)/.7f,0.f,1.f):0.f;
   return t*t*(3-2*t);
 }

@@ -129,6 +129,79 @@ V unitCenter(const Encounter &e) {
     y += sin(s.phase * 2) * (e.frame == Jet ? .88f : .17f);
   return p + Y * y;
 }
+struct RobotCloud {
+  V p;
+  float born = -10;
+};
+RobotCloud clouds[8];
+void robotBlast(V p) {
+  static unsigned next = 0;
+  clouds[next++ % 8] = {p, clockTime};
+}
+void drawBlasts() {
+  for (auto cloud : clouds) {
+    float t = clockTime - cloud.born;
+    if (t < 0 || t >= 1)
+      continue;
+    V c = cloud.p + Y * (t * t * .95f) - cam;
+    float z = c.dot(cameraAxis), r = .23f + .89f * (1 - exp(-7 * t));
+    if (z + r <= .02f)
+      continue;
+    float nearZ = max(.02f, z - r);
+    float cx = W * .5f + lens * c.dot(rightAxis) / max(.02f, z);
+    float cy = H * .5f - lens * c.dot(upAxis) / max(.02f, z);
+    float size = r * (lens + max(abs(cx - W * .5f), abs(cy - H * .5f))) / nearZ;
+    for (int y = max(0, int(cy - size)); y < min(H, int(cy + size) + 1); y++)
+      for (int x = max(0, int(cx - size)); x < min(W, int(cx + size) + 1);
+           x++) {
+        V ray = cameraAxis + rightAxis * ((x - W * .5f) / lens) -
+                upAxis * ((y - H * .5f) / lens);
+        int k = y * W + x;
+        float a = ray.dot(ray), b = ray.dot(c),
+              disc = b * b - a * (c.dot(c) - r * r);
+        if (disc <= 0)
+          continue;
+        float start = max(.02f, (b - sqrt(disc)) / a),
+              end =
+                  min(depth[k] > 0 ? 1 / depth[k] : 1e5f, (b + sqrt(disc)) / a);
+        if (end <= start)
+          continue;
+        float stride = (end - start) / 8;
+        U col = pixels[k];
+        for (int j = 0; j < 8; j++) {
+          V q = (ray * (end - stride * (j + .5f)) - c) * (1 / r);
+          int u = int(180 + q.x * 43 + q.z * 19),
+              v = int(180 + q.y * 43 - q.z * 23 - t * 36);
+          float noise =
+              float((firnTile[(v & 127) * 128 + (u & 127)] >> 16) & 255) / 255;
+          // Overlap expanding gas lobes, with texture advected up through them.
+          float density = .63f - q.dot(q);
+          for (V offset :
+               {V{-.49f, .17f, .13f}, V{.43f, .28f, -.17f}, V{.08f, .49f, .2f},
+                V{-.2f, -.4f, -.26f}, V{.4f, -.29f, .19f}}) {
+            V local = q - offset;
+            density = max(density, .64f - local.dot(local) * 2.9f);
+          }
+          float detail =
+              float(
+                  (firnTile[((2 * v + u) & 127) * 128 + ((2 * u - v) & 127)] >>
+                   8) &
+                  255) /
+              255;
+          density += (noise - .81f) * 2.15f + (detail - .81f) * 1.45f;
+          density = min(density, 3 * (1 - q.dot(q)));
+          if (density <= 0)
+            continue;
+          float heat = clamp(density + .53f - 2.1f * t, 0.f, 1.f);
+          U fire = rgb(48 + heat * 470, 43 + heat * heat * 204,
+                       46 + heat * heat * heat * 98);
+          col = composite(col, fire,
+                          clamp(density * stride / r * 4 * (1 - t), 0.f, 1.f));
+        }
+        pixels[k] = col;
+      }
+  }
+}
 void drawUnits() {
   for (auto &e : encounters) {
     if (!presentUnit(e))

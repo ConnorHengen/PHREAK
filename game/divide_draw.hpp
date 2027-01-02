@@ -30,7 +30,7 @@ struct Patch {
       apron(2035.5f,324,9.5f,10);
       for(auto &a:passes)apron(a.x,a.z,12,20);
       for(auto &a:sites)apron(a.x,a.z,8,6);
-      cover[j][i]=blend((.75f-grade)/.28f)*blend(clearance/2.5f);
+      cover[j][i]=iceSheet(x,z,1.5f)?0.f:blend((.75f-grade)/.28f)*blend(clearance/2.5f);
     }
   }
 };
@@ -183,6 +183,7 @@ void stream() {
         float dx=(tile.grid[j][i+step]-base)/step,dz=(farBed-tile.grid[j][i+step])/step;
         float ex=(tile.grid[j+step][i]-base)/step,ez=(farBed-tile.grid[j+step][i])/step;
         auto material=[&](float grade){
+          if(iceSheet(a.x+step*.5f,a.z+step*.5f))return 253;
           return grade>2.56f?(a.z<630?255:50):grade>.5625f?253:48;
         };
         int m1=material(dx*dx+dz*dz),m2=material(ex*ex+ez*ez);
@@ -579,15 +580,7 @@ void rentalItems() {
     float scale = 1 - clamp((t - .78f) / .22f, 0.f, 1.f);
     if (i == 2) {
       for (float d : {-.17f, .17f}) {
-        V a = at + X * d * scale;
-        if(scale<.001f) continue;
-        pipe(a, a + Y * .48f * scale, .019f * scale, 123);
-        for(int j=0;j<6;j++)
-          pipe(a+Y*(.023f*j*scale),a+Y*((.023f*j+.019f)*scale),.025f*scale,33);
-        pipe(a,a-X*.037f*scale,.026f*scale,110);
-        pipe(a+Y*.48f*scale+X*.14f*scale,a+Y*.417f*scale+X*.213f*scale,.015f*scale,4);
-        pipe(a + Y * .46f * scale - X * .065f * scale,
-             a + Y * .48f * scale + X * .14f * scale, .033f * scale, 120);
+        iceTool(at+X*d+Y*.105f,X);
       }
     } else {
       Basis bind[22];

@@ -168,6 +168,44 @@ int campaignTest() {
     };
     shoot(g.p, 0, .22, "divide-start.png");
     {
+      float saved=clockTime; bool chase=thirdPerson;
+      divide::axesOut=true;
+      thirdPerson=false;
+      scene();record("axe-view.png");
+      auto encounterState=g;
+      g.unit(0).ready=true;
+      g.unit(0).base=cam+cameraAxis*5-Y*encounter(0)->height;
+      Hit target{800,4,unitCenter(*encounter(0)),Z};
+      impact(target,500);
+      impact(target,500);
+      int bursts=0;
+      for(auto &c:clouds)if(c.born==clockTime)++bursts;
+      if(bursts!=1)return 177;
+      g=encounterState;
+      clockTime+=.19f;scene();record("robot-burst.png");
+      for(auto &c:clouds)c={};
+      thirdPerson=chase;clockTime=saved;
+      divide::glide=X*4;
+      if(divide::skate({},V{},.1f).x<.3f || divide::anchored)return 171;
+      if(divide::skate({},Z*2,.1f).len()>.001f || !divide::anchored)return 172;
+      divide::axesOut=false;
+      if(divide::skate({},Z*2,.1f).z>=0 || divide::anchored)return 173;
+      divide::glide={};
+      auto before=g;
+      V shelf=divide::depotAt(9)+Y*1.91f;
+      g.p=shelf-Z*.9f-Y*1.54f;
+      g.vy=-2;
+      tryLedge(Z,shelf.y,.9f);
+      if(g.grip.mode!=2)return 174;
+      jumpBuffer=.1f;
+      for(int i=0;i<70 && g.grip.mode;++i)gripTick(0,1.f/60);
+      if(g.grip.mode || (g.p-shelf).len()>.01f)return 175;
+      g=before;
+      V ice{2009,0,289};ice.y=divide::terrainAt(ice);
+      if(!divide::iceAt(ice)||snowContact(ice))return 176;
+      scene();
+    }
+    {
       float time=clockTime,cold=g.cold;
       clockTime=94.f;scene();record("clear-pass.png");
       clockTime=19.f;scene();record("storm-pass.png");

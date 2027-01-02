@@ -1,6 +1,6 @@
 namespace divide { float terrainAt(V); V gradient(V); }
 bool snowContact(V p){
-  return !divide::active() || (divide::room(p)<0 && abs(p.y-divide::terrainAt(p))<.18f &&
+  return !divide::active() || (divide::room(p)<0 && !divide::iceAt(p) && abs(p.y-divide::terrainAt(p))<.18f &&
                               divide::gradient(p).len()<.75f);
 }
 void stampSnow(V p, float angle, int side, bool running) {

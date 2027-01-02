@@ -1,5 +1,7 @@
 # Future Everest
 
+On the Divide, collect the axes in the rental locker. Press **X** or hold the left stick button and click the right stick to draw or stow them. Selecting a weapon stows the axes. Flat ice stays slippery. On steep blue ice draw the axes to stop sliding, then push forward to climb. Jump toward a ledge to catch it, move sideways to shimmy and press Jump again to climb up. Interact or crouch drops the grip.
+
 [Replacement specifications and production checklist](docs/REPLACEMENTS.md)
 [Geometry, terrain, rendering and third-party components](docs/ENVIRONMENTS.md)
 

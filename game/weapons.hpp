@@ -1,4 +1,5 @@
 void equip(int next) {
+  divide::axesOut=false;
   next = (next + weaponCount) % weaponCount;
   if (next == g.weapon)
     return;
@@ -23,6 +24,7 @@ void cycleWeapon(int direction) {
 }
 void impact(Hit, int overrideDamage = 0);
 void reload() {
+  if(divide::axesOut)return;
   if (g.reserve && g.ammo < guns[g.weapon].capacity && !reloadTime) {
     reloadTime = guns[g.weapon].reload;
     sound(410, .15, .55);
@@ -31,7 +33,7 @@ void reload() {
 #include "cargo_actions.hpp"
 #include "patrol.hpp"
 void fire() {
-  if (divide::active() && (divide::taking >= 0 || divide::slopePose > .05f || alpine::movement.roll>0))
+  if (divide::active() && (divide::axesOut || divide::taking >= 0 || divide::slopePose > .05f || alpine::movement.roll>0))
     return;
   if (braced && crouch)
     return;
@@ -161,6 +163,7 @@ void impact(Hit hit, int overrideDamage) {
       fixtureBurst(hit.p, hit.n, true);
     soundAt(hit.p, s.damage >= e->hp ? 76 : 427, .31, .59);
     if (s.damage >= e->hp) {
+      if(!aquatic(e->frame) && e->frame!=Beast && e->frame!=Trap)robotBlast(unitCenter(*e));
       if (targeting.selected == Targeting::extra + slot)
         targeting.selected = -1;
       announce(string(e->name) + "   /   CLEAR");
@@ -189,6 +192,7 @@ void impact(Hit hit, int overrideDamage) {
     g.loot += amount << (8 * i);
     soundAt(hit.p, 227, .23, .58, 3);
     if (sentryDamage(i) >= 60) {
+      robotBlast(hit.p);
       sound(61, .73, .71, 0, 2.2);
       pad.pulse(2);
       announce(jamming() ? "FAN LOST   /   FIRE RATE UP"
@@ -242,8 +246,10 @@ void impact(Hit hit, int overrideDamage) {
                 << (8 * i);
       fixtureBurst(p, n, true);
       soundAt(p, 418, .21, .7);
-      if (sentryDamage(i) >= 60)
+      if (sentryDamage(i) >= 60) {
+        robotBlast(p);
         announce("SENTRY OFFLINE");
+      }
     }
     return;
   }
