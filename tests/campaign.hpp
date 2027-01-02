@@ -209,7 +209,9 @@ int campaignTest() {
       float time=clockTime,cold=g.cold;
       clockTime=94.f;scene();record("clear-pass.png");
       clockTime=19.f;scene();record("storm-pass.png");
-      g.cold=.89f;frost();record("frozen-pass.png");
+      for(auto [level,file]:{pair{.29f,"rime-light.png"},pair{.57f,"rime-medium.png"},pair{.94f,"frozen-pass.png"}}){
+        g.cold=level;scene();frost();record(file);
+      }
       int weapon=g.weapon; float oldZoom=zoom;
       g.cold=0;zoom=1;
       for(int w:{4,5}){

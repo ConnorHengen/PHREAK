@@ -144,20 +144,27 @@ void frost(){
   static int w,h;
   static unique_ptr<unsigned char,decltype(&stbi_image_free)> atlas(
     stbi_load("assets/divide/ice-rim.png",&w,&h,nullptr,4),stbi_image_free);
-  if(!atlas)return;
-  for(int i=0;i<4;i++){
-    float a=clamp((g.cold-.02f-i*.22f)/.31f,0.f,1.f);
-    if(!a)break;
-    a=a*a*(3-2*a)*(.38f+.09f*i);
+  static int rw,rh;
+  static unique_ptr<unsigned char,decltype(&stbi_image_free)> rime(
+    stbi_load("assets/divide/rime.png",&rw,&rh,nullptr,4),stbi_image_free);
+  // Preserve early crystals through each stage. Denser corners freeze first.
+  auto layer=[](const unsigned char *src,int stride,int width,int height,float strength){
+    if(!src || strength<=0)return;
     for(int y=0;y<H;y++){
-      int v=(i/2)*(h/2)+4+y*(h/2-8)/H;
+      auto row=src+4*(y*height/H)*stride;
       for(int x=0;x<W;x++){
-        int u=(i%2)*(w/2)+4+x*(w/2-8)/W;
-        auto q=atlas.get()+4*(v*w+u);
+        auto q=row+4*(x*width/W);
         if(!q[3])continue;
+        float opacity=q[3]/255.f;
+        float a=clamp(strength-(1-opacity)*.52f,0.f,1.f);
         auto &c=pixels[y*W+x];
-        c=composite(c,rgb(q[0],q[1],q[2]),a*q[3]/255);
+        c=composite(c,rgb(q[0],q[1],q[2]),a*a*(3-2*a)*opacity);
       }
     }
+  };
+  layer(rime.get(),rw,rw,rh,(g.cold-.02f)*1.55f);
+  if(atlas)for(int i=0;i<4;i++){
+    auto src=atlas.get()+4*(((i/2)*(h/2)+4)*w+(i%2)*(w/2)+4);
+    layer(src,w,w/2-8,h/2-8,(g.cold-.18f-i*.17f)*2.65f);
   }
 }

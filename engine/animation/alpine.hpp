@@ -215,9 +215,11 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
         v.p.y+=(lid-v.p.y)*blink*(tile==0?.79f:.99f);
       }
       if (knit){
-        float tuck=clamp((v.p.y-1.643f)/.062f,0.f,1.f);
+        // Tuck the fringe behind the band before it reaches the brim.
+        float tuck=clamp((v.p.y-1.637f)/.038f,0.f,1.f);
+        tuck=tuck*tuck*(3-2*tuck);
         v.p.x*=1-.09f*tuck;
-        v.p.z*=1-.07f*tuck;
+        v.p.z*=1-(head==10?.07f:.215f)*tuck;
         v.p.y=min(v.p.y,hairline);
       }
       p[j] = {v.pose(rig), v.u * 4, v.v * 4, v.posedNormal(rig)};
