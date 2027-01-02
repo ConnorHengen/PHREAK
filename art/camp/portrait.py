@@ -14,26 +14,26 @@ def brush(cx,cy,w,r):
 skin=np.full((128,128,3),[217.,154.,112.])
 skin+=brush(0,95,68,110)*[19,19,18]
 skin+=brush(58,66,34,21)*[13,-13,-7]
-skin-=brush(48,106,34,14)*[51,47,40]
-skin-=brush(48,118,31,12)*[24,29,23]
-skin-=brush(0,52,15,6)*[34,33,25]
-skin+=brush(0,76,7,24)*[16,18,14]
-skin-=brush(0,23,25,5)*[27,22,19]
-skin+=brush(48,86,27,8)*[11,8,5]
+skin-=brush(42,131,34,14)*[51,47,40]
+skin-=brush(42,143,31,12)*[24,29,23]
+skin-=brush(0,70,15,6)*[34,33,25]
+skin+=brush(0,95,7,24)*[16,18,14]
+skin-=brush(0,44,25,5)*[27,22,19]
+skin+=brush(48,108,27,8)*[11,8,5]
 skin-=brush(53,33,17,26)*[15,17,14]
 skin+=brush(0,17,13,5)*[18,17,13]
-skin-=brush(4,165,120,29)*[44,38,36]
+skin-=brush(4,198,120,29)*[44,38,36]
 # Soft occlusion from the dense brow, lips, nose and overhanging hair.
 shadow=np.fromfile("art/camp/portrait.ao",dtype=np.uint8).reshape(128,128)/255.
 soft=sum(np.roll(shadow,(j,i),(0,1)) for j in (-1,0,1) for i in (-1,0,1))/9
 skin-=soft[...,None]*[54,48,40]
 # Broad longitudinal highlights with a small amount of strand texture.
-t=u+.042*np.sin(v*4+u*6)
-ribbon=.46*np.sin(11*t)+.19*np.cos(23*t)+.07*np.cos(76*t)+.06*np.sin(177*t)
+t=u+.027*np.sin(v*4+u*6)
+ribbon=.26*np.sin(11*t)+.19*np.cos(23*t)+.07*np.cos(76*t)+.06*np.sin(177*t)
 gloss=.32*np.exp(-((v-.32-.12*np.sin(t*4))/.13)**2)
-ribbon+=.095*np.cos(92*t+np.sin(v*11))+.043*np.sin(255*t)
+ribbon+=.095*np.cos(92*t+np.sin(v*11))+.092*np.sin(255*t)+.067*np.cos(339*t+np.sin(v*8))
 gloss+=.24*np.exp(-((v-.7+.08*np.sin(t*8))/.066)**2)
-hair=np.array([193,138,58])+(ribbon+gloss)[...,None]*[65,72,50]
+hair=np.array([182,123,48])+(ribbon+gloss)[...,None]*[65,72,50]
 def wash(base,light):
     return np.array(base)+np.sin(v*np.pi)[...,None]*light
 lash=wash([55,29,23],[12,6,4])

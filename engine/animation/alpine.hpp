@@ -197,25 +197,29 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
     // The permanent mesh uses atlas tile 13 only for blonde hair.
     // Knits expose side locks. The hood exposes only the front fringe.
     bool hair = i == 100 && int(part[k].u * 4) + 4 * int(part[k].v * 4) == 13;
-    if (hair && head == 10 && (part[k].p.z < .08f || part[k].p.y < 1.61f))
+    if (hair && head == 10 && (part[k].p.z < .073f || part[k].p.y < 1.62f))
       continue;
     bool knit = hair && ((head >= 2 && head <= 6) || head == 10);
-    float hairline = head == 10 ? 1.738f : 1.681f;
+    float hairline = head == 10 ? 1.746f : 1.713f;
     if (knit && min({part[k].p.y, part[k + 1].p.y, part[k + 2].p.y}) >= hairline)
       continue;
     int tile=int(part[k].u*4)+4*int(part[k].v*4);
     bool eye=i==0 && (tile==8 || tile==11 || tile==0) &&
-             abs(part[k].p.x)<.09f && abs(part[k].p.y-1.616f)<.017f;
+             abs(part[k].p.x)<.09f && abs(part[k].p.y-1.641f)<.012f;
     float blink=eye ? clamp(1.f-abs(remainderf((fittingRoom?previewTime:clockTime)+1.2f,4.17f))*9.f,0.f,1.f) : 0.f;
     Point p[3];
     for (int j = 0; j < 3; j++) {
       auto v = part[k + j];
       if(blink>0){
-        float lid=1.613f+.12f*(abs(v.p.x)-.04f);
+        float lid=1.639f+.12f*(abs(v.p.x)-.04f);
         v.p.y+=(lid-v.p.y)*blink*(tile==0?.79f:.99f);
       }
-      if (knit)
-        v.p.y = min(v.p.y, hairline);
+      if (knit){
+        float tuck=clamp((v.p.y-1.643f)/.062f,0.f,1.f);
+        v.p.x*=1-.09f*tuck;
+        v.p.z*=1-.07f*tuck;
+        v.p.y=min(v.p.y,hairline);
+      }
       p[j] = {v.pose(rig), v.u * 4, v.v * 4, v.posedNormal(rig)};
       if (actor)
         id = 100 + actorIndex * 32 + v.joint;

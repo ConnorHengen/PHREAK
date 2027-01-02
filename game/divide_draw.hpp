@@ -2,6 +2,7 @@ namespace divide {
 using Key = pair<int, int>;
 struct Patch {
   float grid[17][17], low = 1e6f, high = -1e6f;
+  float cover[17][17]{};
   explicit Patch(Key key) {
     for (int j = 0; j <= 16; j++)
       for (int i = 0; i <= 16; i++) {
@@ -10,6 +11,27 @@ struct Patch {
         low = min(low, y);
         high = max(high, y);
       }
+    // Test the original bed, never the normal of a footprint or an LOD.
+    for(int j=0;j<=16;++j)for(int i=0;i<=16;++i){
+      float x=key.first*16+i,z=key.second*16+j;
+      auto bed=[&](int a,int b){
+        return a<0||b<0||a>16||b>16 ? raw(x+a-i,z+b-j) : grid[b][a];
+      };
+      float grade=0;
+      for(int side:{-1,1}){
+        float dx=bed(i+side,j)-grid[j][i], dz=bed(i,j+side)-grid[j][i];
+        grade=max(grade,sqrt(dx*dx+dz*dz));
+      }
+      float clearance=10;
+      auto apron=[&](float cx,float cz,float w,float d){
+        clearance=min(clearance,max(abs(x-cx)-w,abs(z-cz)-d));
+      };
+      apron(2000,303.5f,6,9.5f);
+      apron(2035.5f,324,9.5f,10);
+      for(auto &a:passes)apron(a.x,a.z,12,20);
+      for(auto &a:sites)apron(a.x,a.z,8,6);
+      cover[j][i]=blend((.75f-grade)/.28f)*blend(clearance/2.5f);
+    }
   }
 };
 using Batch = map<Key, Patch>;
@@ -24,17 +46,20 @@ void stream() {
     return max(abs(u - key.first), abs(v - key.second));
   };
   for (auto it = tiles.begin(); it != tiles.end();)
-    if (dist(it->first) > 10)
+    if (dist(it->first) > 12)
       it = tiles.erase(it);
     else
       ++it;
+  // Seed the full visible ring on arrival or teleport. During ordinary
+  // traversal prefetch two rings beyond the last drawable patch.
+  bool coldStart=!tiles.count(Key{u,v});
   vector<Key> todo;
-  for (int j = -9; j <= 9; j++)
-    for (int i = -9; i <= 9; i++) {
+  for (int j = -11; j <= 11; j++)
+    for (int i = -11; i <= 11; i++) {
       Key key{u + i, v + j};
       if (tiles.count(key))
         continue;
-      if (dist(key) <= 2)
+      if (dist(key) <= (coldStart?9:3))
         tiles.try_emplace(key, key);
       else if (!pending.valid())
         todo.push_back(key);
@@ -42,8 +67,8 @@ void stream() {
   if (!todo.empty()) {
     sort(todo.begin(), todo.end(),
          [&](Key l, Key r) { return dist(l) < dist(r); });
-    if (todo.size() > 64)
-      todo.resize(64);
+    if (todo.size() > 128)
+      todo.resize(128);
     pending = async(launch::async, [todo] {
       Batch b;
       for (auto k : todo)
@@ -56,11 +81,11 @@ void stream() {
       if (abs(x + 8 - pass.x) < 22 && abs(z + 8 - pass.z) < 30)
         return 1;
     float nearEdge = max(abs(x + 8 - cam.x), abs(z + 8 - cam.z)) - 8;
-    return nearEdge < 32 ? 1 : nearEdge < 64 ? 2 : nearEdge < 96 ? 4 : 8;
+    return nearEdge < 40 ? 1 : nearEdge < 80 ? 2 : nearEdge < 112 ? 4 : 8;
   };
   for (auto &[key, tile] : tiles) {
     int d = dist(key);
-    if (d > 8)
+    if (d > 9)
       continue;
     int x = key.first * 16, z = key.second * 16;
     if (d > 1 && !fabrication::visible(
@@ -78,8 +103,8 @@ void stream() {
       // Absolute distance keeps shared boundary heights identical.
       float radius = max(abs(cam.x - p.x), abs(cam.z - p.z));
       for (int stride : {2, 4, 8}) {
-        float end = stride == 2 ? 32.f : stride == 4 ? 64.f : 96.f;
-        if (radius <= end - 16)
+        float end = stride == 2 ? 40.f : stride == 4 ? 80.f : 112.f;
+        if (radius <= end - 24)
           break;
         int a = min(i / stride * stride, 16 - stride),
             b = min(j / stride * stride, 16 - stride);
@@ -89,14 +114,12 @@ void stream() {
               D = tile.grid[b + stride][a];
         float parent =
             A + (B - A) * u + (D - A) * v + (A + C - B - D) * min(u, v);
-        h += (parent - h) * blend((radius - end + 16) / 16);
+        h += (parent - h) * blend((radius - end + 24) / 24);
       }
       float fade = clamp((42.f - max(abs(cam.x - p.x), abs(cam.z - p.z))) / 12,
                          0.f, 1.f);
-      bool clinic = p.x >= 1994 && p.x <= 2006 && p.z >= 294 && p.z <= 313;
-      bool lodge = p.x >= 2026 && p.x <= 2045 && p.z >= 314 && p.z <= 334;
-      if (!clinic && !lodge && fade > 0 && room(p) < 0 && !onDeck(p))
-        h += fade * powder::depthAt(p);
+      if(fade>0 && tile.cover[j][i]>0)
+        h+=fade*tile.cover[j][i]*powder::depthAt(p);
       return h+runout(p.x,p.z);
     };
     auto vertex = [&](int i, int j) {
@@ -114,7 +137,7 @@ void stream() {
       }
       return V{float(x + i), h, float(z + j)};
     };
-    auto face = [](V a, V b, V c, float track=0.f) {
+    auto face = [](V a, V b, V c, float track=0.f,int surface=0) {
       V n = (b - a).cross(c - a).unit();
       bool inside = room((a + b + c) * (1.f / 3)) >= 0;
       if (inside)
@@ -125,8 +148,7 @@ void stream() {
       // The backdrop is continuous firn. The separate cliff meshes carry
       // exposed bedrock. A single projection keeps snow across LOD boundaries.
       bool firn = a.z < 352 && abs(a.x - 2016) < 160;
-      if (firn && abs(n.y)>.59f)
-        mat = 48;
+      if(surface)mat=surface;
       auto uv = [&](V p) {
         // Keep one continuous snow projection across the basin boundary,
         // terrain LODs and the higher-resolution displaced track mesh.
@@ -148,8 +170,7 @@ void stream() {
       float drift = .055f * sin(a.x * .072f + a.z * .034f) +
                     .045f * sin(a.z * .133f - a.y * .16f);
       float shade = .8f + .45f * abs(n.y) + .22f * n.x + drift;
-      if(track!=0){
-        mat=48;
+      if(track!=0 && mat==48){
         shade=clamp(.99f-.45f*track+.22f*n.x-.16f*n.z+drift,.39f,1.36f);
       }
       tri(uv(a), uv(b), uv(c), mat, shade);
@@ -158,8 +179,15 @@ void stream() {
       for (int i = 0; i < 16; i += step) {
         V a = vertex(i, j), b = vertex(i + step, j),
           c = vertex(i + step, j + step), e = vertex(i, j + step);
+        float base=tile.grid[j][i], farBed=tile.grid[j+step][i+step];
+        float dx=(tile.grid[j][i+step]-base)/step,dz=(farBed-tile.grid[j][i+step])/step;
+        float ex=(tile.grid[j+step][i]-base)/step,ez=(farBed-tile.grid[j+step][i])/step;
+        auto material=[&](float grade){
+          return grade>2.56f?(a.z<630?255:50):grade>.5625f?253:48;
+        };
+        int m1=material(dx*dx+dz*dz),m2=material(ex*ex+ez*ez);
         // Use the same world-space displacement on both sides of every seam.
-        if (step == 1 && powder::lookup(a.x, a.z) && !sheltered(a) &&
+        if (step == 1 && (m1==48 || m2==48) && powder::lookup(a.x, a.z) && !sheltered(a) &&
             abs(a.x - cam.x) < 12 && abs(a.z - cam.z) < 12 &&
             abs(tile.grid[j][i]+runout(a.x,a.z) - terrainAt(a)) < .08f && room(a) < 0) {
           constexpr int cuts = powder::cuts;
@@ -176,11 +204,12 @@ void stream() {
               V p = a + (b - a) * u + (e - a) * v + (a + c - b - e) * min(u, v);
               float fade=blend((11-max(abs(p.x-cam.x),abs(p.z-cam.z)))/3);
               float blanket=ha+(hb-ha)*u+(he-ha)*v+(ha+hc-hb-he)*min(u,v);
+              if((col>=row && m1!=48)||(row>=col && m2!=48))fade=0;
               p.y-=fade*blanket*powder::sink(p.x,p.z);
               if (row && col) {
                 float track=fade*powder::sink(p.x-.5f/cuts,p.z-.5f/cuts);
-                face(diag, prev[col], p,track);
-                face(diag, p, left,track);
+                face(diag, prev[col], p,track,col>=row?m1:m2);
+                face(diag, p, left,track,col>row?m1:m2);
               }
               if (row)
                 diag = prev[col];
@@ -188,8 +217,8 @@ void stream() {
             }
           }
         } else {
-          face(a, b, c);
-          face(a, c, e);
+          face(a, b, c,0,m1);
+          face(a, c, e,0,m2);
         }
       }
   }
@@ -413,13 +442,13 @@ struct Station {
     if (faces.empty()) {
       if (!job.valid())
         job = async(launch::async, readStation, i >= 10 ? i - 2 : min(i, 7));
-      if (d > 150 && job.wait_for(chrono::seconds(0)) != future_status::ready)
+      if (d > 205 && job.wait_for(chrono::seconds(0)) != future_status::ready)
         return;
       faces = job.get();
       if (faces.empty())
         throw runtime_error("Invalid station GLB " + to_string(i));
     }
-    if (d > 150 || !fabrication::visible(base + Y * 14, i == 11 ? 65 : 40))
+    if (d > 205 || !fabrication::visible(base + Y * 14, i == 11 ? 65 : 40))
       return;
     for (auto &mesh : faces) {
       if (!fabrication::visible(base + mesh.center, mesh.radius))

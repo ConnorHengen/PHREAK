@@ -6,6 +6,7 @@ struct Point {
 int id;
 bool playing = false;
 bool viewmodel, marking, fittingRoom;
+U mountainSky[N];
 #include "snow.hpp"
 V cameraAxis, rightAxis, upAxis;
 U blurred[65536];
@@ -570,6 +571,12 @@ void rasterBand(const BatchFace &face, int low, int high) {
       float optical=fittingRoom?0.f:z*z*fogDensity;
       float fog=min(.97f,optical/(1.f+optical));
       U src = shade(color, intensity * (1 - fog), fog);
+      // Match the distant DEM before a streamed patch leaves the active ring.
+      bool farRock = divide::active() && z>84 && (t==48||t==50||t==253||t==255);
+      if(farRock){
+        float f=clamp((z-84)/48,0.f,1.f);
+        src=composite(src,mountainSky[index],f*f*(3-2*f));
+      }
       if (t >= 116 && t <= 118)
         src = color;
       if (t == 223 && (id == 710 || viewmodel))
@@ -587,7 +594,7 @@ void rasterBand(const BatchFace &face, int low, int high) {
       }
       if (gpu::capture) {
         auto &hit = gpu::frame.visible[index];
-        hit.tag = (id==710 && powder::coating>.01f && smooth) ? 0 : tag;
+        hit.tag = (farRock || (id==710 && powder::coating>.01f && smooth)) ? 0 : tag;
         hit.light = intensity;
         hit.deferred = 0;
         gpu::previous[index] = src;

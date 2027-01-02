@@ -36,6 +36,18 @@ bool hiddenFrom(V p) {
 }
 // Obstructions shorten the boom immediately. Ease out once clearance returns.
 float boomReach = 1;
+float sightBlend(){
+  bool ready=playing && (g.weapon==4 || g.weapon==5) && zoom>.83f &&
+    !reloadTime && !drawTime && !handTime && !g.grip.mode && !g.ride &&
+    !g.sip && !immersed(g.p) && !(divide::active() && divide::slopePose>.05f);
+  float t=ready?clamp((zoom-.3f)/.7f,0.f,1.f):0.f;
+  return t*t*(3-2*t);
+}
+bool opticActive(){return sightBlend()>.8f;}
+float sightLens(){
+  float base=415+168*zoom;
+  return base+sightBlend()*(415*(g.weapon==5?4:2)-base);
+}
 void followPlayer() {
   chasing = playing && thirdPerson;
   if (!chasing) {

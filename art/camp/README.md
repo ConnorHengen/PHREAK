@@ -97,3 +97,9 @@ The visible character uses the original 22-joint bind space. The head and neck o
 The hidden **Mira - surface studies** collection stores dense subdivision studies for editing and comparison. They are excluded from the GLB. These are derived from the fitted cages. The face sheet uses the study occlusion bake. The garment surface maps use textile height fields. Run `python3 art/camp/equipment.py` to bake the trouser and eyewear maps. After exporting and refreshing assets, run `(cd build && ./phreak --icons)` and review the icons before promoting them to assets/icons.
 
 The fit check also writes portrait-0.png through portrait-4.png for profile, three-quarter and frontal inspection. Inspect the fringe against the hood, the cuff against the hands, and the sleeve seam at the shoulder. The 13 outfit rows exercise the base and matching sets. Mixed outfit combinations need separate review.
+
+### Optics, exposure and face fit
+
+The S5 Longshot uses 4× magnification and the C24 reflex sight uses 2×. Hold left Control or the left trigger. The trail radar rotates with the camera. White points forward, gold marks the current objective (clamped to the rim), cyan marks supply lockers, a cross marks a rescue camp and red marks visible guards. The terrain background uses the same elevation survey as the distant mountain.
+
+The HUD composites the four quadrants of `assets/divide/ice-rim.png` in reading order, after the gameplay HUD. Replace it with a transparent RGBA atlas in the same arrangement. Review `hud-0.png` through `hud-3.png`, `sight-carbine.png` and `sight-rifle.png` after running the campaign test. Use EVEREST_FIT_CHECK=1 for the additional hat-0 through hat-12 portraits. The eyelid reference plane now sits at 1.641 metres in the bind pose. Inspect eye alignment through both lens openings before editing the brow or bridge.

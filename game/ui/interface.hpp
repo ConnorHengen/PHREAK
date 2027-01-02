@@ -168,6 +168,104 @@ void badge(int x, int y, int k) {
     }
 }
 #include "field.hpp"
+void sightPicture(){
+  if(!opticActive())return;
+  int radius=g.weapon==5?198:174;
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+    int dx=x-400,dy=y-225,r2=dx*dx+dy*dy;
+    U &c=pixels[y*W+x];
+    if(r2>radius*radius){
+      if(g.weapon==5)c=0xff04060a;
+      if(r2<(radius+10)*(radius+10))c=0xff161c29;
+      if(r2<(radius+2)*(radius+2))c=0xff718798;
+    }else{
+      float f=float(r2)/(radius*radius);
+      c=composite(c,0xff09182c,.43f*f*f*f);
+    }
+  }
+  if(g.weapon==5){
+    for(int s:{-1,1})for(int j=4;j<radius;j++){
+      int w=j>114?3:1;
+      rect(400+s*j,225-w/2,1,w,ink);
+      rect(400-w/2,225+s*j,w,1,ink);
+      if(j%24==0 && j<114){
+        rect(400+s*j,221,1,9,ink);rect(396,225+s*j,9,1,ink);
+      }
+    }
+    label(425,343,"4X",1.3f,cream);
+  }else for(int j=0;j<120;j++){
+    float a=j*pi/60;
+    if(abs(sin(2*a))>.32f)rect(399+int(23*cos(a)),224+int(23*sin(a)),2,2,0xffff4937);
+  }
+  rect(399,224,3,3,0xffff3926);
+}
+void trailRadar(){
+  using namespace divide;
+  constexpr int cx=76,cy=368,R=58;
+  V right=X.yaw(g.angle),forward=Z.yaw(g.angle);
+  // Cache one-metre terrain samples independently of camera rotation.
+  static float h[145][145];
+  static unsigned char walls[145][145];
+  static int ox=-10000,oz=-10000;
+  if(abs(g.p.x-ox)>10 || abs(g.p.z-oz)>10){
+    ox=int(g.p.x);oz=int(g.p.z);
+    for(int j=0;j<145;j++)for(int i=0;i<145;i++)h[j][i]=farHeight(ox+i-72,oz+j-72);
+    memset(walls,0,sizeof walls);
+    auto wall=[&](V a,V b){
+      for(int z=max(0,int(a.z-oz+72));z<=min(144,int(b.z-oz+72));z++)
+        for(int x=max(0,int(a.x-ox+72));x<=min(144,int(b.x-ox+72));x++)
+          walls[z][x]=1;
+    };
+    V base=village();
+    if(abs(base.z-oz)<120){
+      for(auto &box:lodgeHulls)wall(base+box.lo,base+box.hi);
+      for(auto &box:villageHulls){
+        V c=base+V{box.x,0,box.z},r={box.w*.5f,0,box.d*.5f};
+        wall(c-r,c+r);
+      }
+    }
+    for(auto &station:model)for(auto &box:station)
+      if(box.b.y-box.a.y>1.2f)wall(box.a,box.b);
+  }
+  for(int y=-R;y<=R;y++)for(int x=-R;x<=R;x++){
+    int d=x*x+y*y;
+    if(d>R*R)continue;
+    V p=g.p+right*float(x)-forward*float(y);
+    int i=int(p.x-ox+72),j=int(p.z-oz+72);
+    float z=h[j][i];
+    float relief=clamp(.37f+.29f*(h[j-1][i]-h[j+1][i]),0.f,1.f);
+    U c=composite(0xff101632,0xff666899,relief);
+    if(int(floor(z/5))!=int(floor(h[j][i+1]/5)))c=0xff9294bb;
+    if(walls[j][i])c=0xffb6aee2;
+    pixels[(cy+y)*W+cx+x]=d>56*56?0xffddd6ff:d>54*54?0xff704df1:c;
+  }
+  auto pin=[&](V p,int type){
+    V d=p-g.p;
+    float a=d.dot(right),b=-d.dot(forward),r=sqrt(a*a+b*b);
+    if(r>50 && type!=0)return;
+    float scale=50/max(50.f,r);
+    int x=cx+int(a*scale),y=cy+int(b*scale);
+    if(type==0){
+      for(int j=-6;j<=6;j++){
+        int w=6-abs(j);rect(x-w,y+j,w*2+1,1,ink);
+        if(w>=2)rect(x-w+2,y+j,2*w-3,1,amber);
+      }
+    }else if(type==1){
+      rect(x-4,y-4,9,9,ink);rect(x-2,y-3,5,7,cyan);rect(x-1,y,3,4,ink);
+    }else if(type==2){
+      rect(x-4,y-4,9,9,ink);rect(x-3,y-1,7,3,cream);rect(x-1,y-3,3,7,cream);
+    }else {rect(x-2,y-2,5,5,ink);rect(x-1,y-1,3,3,0xffff5646);}
+  };
+  for(int i=0;i<11;i++)if(!lockerOpen(i)||stocked(i))pin(depotAnchor(i),1);
+  for(int i=0;i<3;i++)if(!(g.ascent.flags&rescued(i)))pin(camp(i),2);
+  for(int i=0;i<4;i++)if(g.guards[i].hp>0 && targeting.seen[i])pin(g.guards[i].p,3);
+  pin(destination(),0);
+  for(int j=0;j<13;j++){
+    int w=j/2;rect(cx-w,cy-7+j,2*w+1,1,ink);
+    if(w>0 && j<11)rect(cx-w+1,cy-7+j,2*w-1,1,cream);
+  }
+}
+
 void overlay() {
   if (!playing && screen == 9) {
     using namespace ice;
@@ -316,7 +414,7 @@ void overlay() {
                        : "[ UP / DOWN ] SELECT       [ ENTER ] CONNECT",
             1.5);
   } else {
-    frost();
+    sightPicture();
     if (inRoom(g.p) && !cut && !hacking && caption > 0) {
       bezel(178, 85, 444, 61);
       label(193, 98, room().name, 1.7, amber);
@@ -410,7 +508,7 @@ void overlay() {
       rect(0, 0, W, 6, 0xffdb5432);
       rect(0, H - 6, W, 6, 0xffdb5432);
     }
-    for (int s : {-1, 1}) {
+    if(!opticActive())for (int s : {-1, 1}) {
       rect(399 + 7 * s, 225, 4, 1, cream);
       rect(400, 224 + 7 * s, 1, 4, cream);
     }
@@ -425,8 +523,8 @@ void overlay() {
     if (targeting.selected >= 0 && targeting.seen[targeting.selected]) {
       V q = (targeting.point() - cam).yaw(-yaw).pitch(-pitch);
       if (q.z > .1f) {
-        int x = 400 + (415 + 168 * zoom) * q.x / q.z,
-            y = 225 - (415 + 168 * zoom) * q.y / q.z;
+        int x = 400 + sightLens() * q.x / q.z,
+            y = 225 - sightLens() * q.y / q.z;
         for (int a : {-1, 1})
           for (int b : {-1, 1}) {
             rect(x + 16 * a - (a > 0 ? 7 : 0), y + 16 * b, 9, 2, cyan);
@@ -488,9 +586,11 @@ void overlay() {
       rect(352, 274, int(96 * (1 - slideRest / 1.35f)), 3, cyan);
     }
 
-    ice::glass(16, 395, 143, 36);
-    ice::type(27, 401, pad.active ? "RIGHT    ARC" : "G    ARC", 14);
-    rect(26, 421, int(116 * clamp(1 - g.arcDelay / 5, 0.f, 1.f)), 3, cyan);
+    if(divide::active() && !cut)trailRadar();
+    int ax=divide::active()?144:16;
+    ice::glass(ax, 395, 143, 36);
+    ice::type(ax+11, 401, pad.active ? "RIGHT    ARC" : "G    ARC", 14);
+    rect(ax+10, 421, int(116 * clamp(1 - g.arcDelay / 5, 0.f, 1.f)), 3, cyan);
     for (int i = 0; i < 3; i++) {
       int w = clamp(g.weapon - 1, 0, weaponCount - 3) + i;
       ice::glass(567 + i * 69, 373, 61, 53, g.weapon == w);
@@ -549,5 +649,6 @@ void overlay() {
           1.6, cyan);
   }
   if (playing && noticeTime > 0 && !cut && !hacking)
-    label(214, 414, notice, 1.48, cyan);
+    label(divide::active()?294:214, 414, notice, 1.48, cyan);
+  if(playing && !cut)frost();
 }

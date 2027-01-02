@@ -172,6 +172,17 @@ int campaignTest() {
       clockTime=94.f;scene();record("clear-pass.png");
       clockTime=19.f;scene();record("storm-pass.png");
       g.cold=.89f;frost();record("frozen-pass.png");
+      int weapon=g.weapon; float oldZoom=zoom;
+      g.cold=0;zoom=1;
+      for(int w:{4,5}){
+        g.weapon=w;scene();overlay();
+        record(w==5?"sight-rifle.png":"sight-carbine.png");
+      }
+      zoom=oldZoom;g.weapon=weapon;
+      for(int i=0;i<4;i++){
+        g.cold=i*.3f;scene();overlay();
+        string name="hud-"+to_string(i)+".png";record(name.c_str());
+      }
       g.cold=cold;clockTime=time;
     }
     {
@@ -1322,6 +1333,14 @@ int campaignTest() {
       record("mira-profile.png");
       if (getenv("EVEREST_FIT_CHECK")) {
         auto saved = g.outfit;
+        for(int hat=-1;hat<12;++hat){
+          g.outfit.worn[0]=hat;
+          fill_n(depth,N,0);fill_n(pixels,N,0xff263347);
+          alpine::showcase(pi+.29f);
+          string filename="hat-"+to_string(hat+1)+".png";
+          record(filename.c_str());
+        }
+        g.outfit.worn[0]=-1;
         for(int side=0;side<5;side++){
           fill_n(depth,N,0);
           fill_n(pixels,N,0xff263347);

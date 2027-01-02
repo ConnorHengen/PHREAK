@@ -34,10 +34,11 @@ bool readGlove() {
 }
 void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
   bool action = handTime > 0;
+  bool scrambling = divide::active() && divide::slopePose>.05f;
   for (int side : {1, -1}) {
     if (snack && side < 0)
       continue;
-    if (!immersed(g.p) && !g.grip.mode && side < 0 && !action && !g.weapon &&
+    if (!immersed(g.p) && !g.grip.mode && !scrambling && side < 0 && !action && !g.weapon &&
         !reload)
       continue;
     V pos = gun + (side > 0 ? V{.053, -.123, -.04} : V{-.064, -.106, .146});
@@ -45,9 +46,9 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
       float t = clockTime * alpine::motion.stroke + (side < 0 ? pi : 0);
       pos = {side * (.18f + .11f * sin(t)), -.19f + .089f * sin(t),
              .44f + .14f * cos(t)};
-    } else if (g.grip.mode)
+    } else if (g.grip.mode || scrambling)
       pos = {side * .182f,
-             -.046f + (g.grip.mode == 1
+             -.046f + (g.grip.mode == 1 || scrambling
                            ? .087f * side * sin(g.p.y * alpine::motion.rung)
                            : .064f),
              .39f};

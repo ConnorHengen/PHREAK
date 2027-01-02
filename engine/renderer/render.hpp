@@ -6,7 +6,7 @@ void renderScene() {
   fill_n(depth, N, 0);
   fill_n(optics::emission, N, 0);
   fill_n(ids, N, 0);
-  lens = 415 + zoom * (g.weapon == 5 ? 495 : 168);
+  lens = sightLens();
   cam = g.p + Y * ((g.ride          ? .8f
                     : immersed(g.p) ? 1.56f
                     : crouch        ? 1.02f
@@ -19,6 +19,7 @@ void renderScene() {
   rightAxis = X.yaw(yaw);
   upAxis = Y.pitch(pitch).yaw(yaw);
   khumbu::draw();
+  if(divide::active())copy_n(pixels,N,mountainSky);
   lighting::select();
   gpu::start();
   gpu::frame.constants.projection.w =
@@ -107,6 +108,7 @@ void renderScene() {
       origin = discharge[i];
     }
   }
+  if(opticActive())return;
   if (chasing) {
     Guard hero{g.p};
     hero.phase = abs(g.vy) > .1f ? 1.17f : (alpine::gait ? bob : stridePose);
@@ -120,7 +122,7 @@ void renderScene() {
   lens = 415;
   viewmodel = true;
   id = 0;
-  if (immersed(g.p)) {
+  if (immersed(g.p) || g.grip.mode || (divide::active() && divide::slopePose>.05f)) {
     gloves({}, 0);
     viewmodel = false;
     return;

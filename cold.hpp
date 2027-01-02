@@ -1,6 +1,11 @@
-namespace divide { float terrainAt(V); }
+namespace divide { float terrainAt(V); V gradient(V); }
+bool snowContact(V p){
+  return !divide::active() || (divide::room(p)<0 && abs(p.y-divide::terrainAt(p))<.18f &&
+                              divide::gradient(p).len()<.75f);
+}
 void stampSnow(V p, float angle, int side, bool running) {
   float slope = !divide::active() && g.level ? (section(p.z + .1f).y - section(p.z - .1f).y) * 5 : 0;
+  if(!snowContact(p))return;
   powder::press(p, angle, side, slope,
                 (running ? 78 : 62) + min(5, g.level) * 8);
 }
@@ -13,7 +18,7 @@ void stepTrack(int walker, V a, V b) {
   float len = d.len();
   if (len < .0001f || len > .4f)
     return;
-  if(divide::active() && abs(b.y-divide::terrainAt(b))<.09f)
+  if(divide::active() && snowContact(b) && snowContact(a))
     powder::plough(a,b,.18f);
   distance[walker] += len;
   if (distance[walker] < .56f)
@@ -133,56 +138,26 @@ void snowfall() {
     }
   }
 }
-// A fixed crystal field keeps the ice attached to the lens during turns.
-// Cold controls the advancing front, so warming retraces the same branches.
-void frost() {
-  if(g.cold<.04f)return;
-  struct LensIce {
-    float edge[N]{}, veins[N]{};
-    unsigned seed=139;
-    float rand01(){
-      seed=1664525u*seed+1013904223u;
-      return float(seed>>16)/65536.f;
-    }
-    void branch(float x,float y,float angle,int length,int order){
-      float dx=cos(angle),dy=sin(angle);
-      for(int j=0;j<length;j++){
-        x+=dx;y+=dy;
-        if(x<0||x>=W||y<0||y>=H)break;
-        int k=int(y)*W+int(x);
-        float strength=(.46f+.18f*order)*(1-.58f*j/length);
-        veins[k]=max(veins[k],strength);
-        if(order && int(x)+1<W)veins[k+1]=max(veins[k+1],strength*.44f);
-        if(order && j>2 && j%(3+order)==0)
-          for(float side:{-1.f,1.f})
-            branch(x,y,angle+side*(.87f+.21f*rand01()),
-                   int((length-j)*(.21f+.25f*rand01())),order-1);
+// Four painted RGBA plates, accumulated from fine rim to deep ice.
+void frost(){
+  if(g.cold<=.02f)return;
+  static int w,h;
+  static unique_ptr<unsigned char,decltype(&stbi_image_free)> atlas(
+    stbi_load("assets/divide/ice-rim.png",&w,&h,nullptr,4),stbi_image_free);
+  if(!atlas)return;
+  for(int i=0;i<4;i++){
+    float a=clamp((g.cold-.02f-i*.22f)/.31f,0.f,1.f);
+    if(!a)break;
+    a=a*a*(3-2*a)*(.38f+.09f*i);
+    for(int y=0;y<H;y++){
+      int v=(i/2)*(h/2)+4+y*(h/2-8)/H;
+      for(int x=0;x<W;x++){
+        int u=(i%2)*(w/2)+4+x*(w/2-8)/W;
+        auto q=atlas.get()+4*(v*w+u);
+        if(!q[3])continue;
+        auto &c=pixels[y*W+x];
+        c=composite(c,rgb(q[0],q[1],q[2]),a*q[3]/255);
       }
     }
-    LensIce(){
-      for(int i=0;i<220;i++){
-        bool vertical=i%4<2, far=i%2;
-        float x=vertical?rand01()*W:far?W-1:0;
-        float y=vertical?(far?H-1:0):rand01()*H;
-        float angle=vertical?(far?-1:1)*pi*.5f:far?pi:0;
-        branch(x,y,angle+1.3f*(rand01()-.5f),int(24+rand01()*118),2);
-      }
-      for(int y=0;y<H;y++)for(int x=0;x<W;x++){
-        float u=abs(2.f*x/W-1),v=abs(2.f*y/H-1);
-        float a=u*u,b=v*v;
-        float noise=float(firnTile[(y&127)*128+(x&127)]>>16&255)-215;
-        edge[y*W+x]=max(0.f,1.f-sqrt(sqrt(a*a+b*b))+.0019f*noise);
-      }
-    }
-  };
-  static const LensIce ice;
-  for(int k=0;k<N;k++){
-    float vein=ice.veins[k];
-    float front=.55f*g.cold-ice.edge[k];
-    if(front<-.085f)continue;
-    float a=clamp(front*2.f,0.f,1.f);
-    float crystal=vein*clamp((front+.085f)*10.f,0.f,1.f);
-    U c=composite(pixels[k],0xff4579a6,a*.51f);
-    pixels[k]=composite(c,0xffdbf7ff,min(.94f,.29f*a*a+crystal)*min(1.f,g.cold*4));
   }
 }
