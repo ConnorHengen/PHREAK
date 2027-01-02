@@ -1,6 +1,6 @@
 # Future Everest
 
-On the Divide, collect the axes in the rental locker. Press **X** or hold the left stick button and click the right stick to draw or stow them. Selecting a weapon stows the axes. Flat ice stays slippery. On steep blue ice draw the axes to stop sliding, then push forward to climb. Jump toward a ledge to catch it, move sideways to shimmy and press Jump again to climb up. Interact or crouch drops the grip.
+On the Divide, collect the ice picks from the rental locker. If you missed them, the upper cable station issues a spare pair on arrival. Select **Ice Picks** in the bottom-right inventory slot to equip or stow them. For quick access, press **X** or hold the left stick button and click the right stick to draw or stow them. Selecting a weapon stows the axes. Flat ice stays slippery. On steep blue ice draw the axes to stop sliding, then push forward to climb. Jump toward a ledge to catch it, move sideways to shimmy and press Jump again to climb up. Interact or crouch drops the grip.
 
 [Replacement specifications and production checklist](docs/REPLACEMENTS.md)
 [Geometry, terrain, rendering and third-party components](docs/ENVIRONMENTS.md)
@@ -44,7 +44,7 @@ Elsewhere, jump into low edges to scramble over them. While hanging, hold sidewa
 | Arc caster | G | D-pad right |
 | Slide while moving | Hold Left Shift and tap C | Hold left stick click and tap B or Circle |
 
-Face a low crate or divider within one metre. Strafe along it, hold aim to expose yourself, then release to duck. Jump or pull away to disengage. Watch the flanks. Aim pulls the third-person camera in over your shoulder. Interacting, consuming items and riding flumes retain your selected view. Use V or D-pad Up for first person.
+Face a low crate or divider within one metre. Strafe along it, hold aim to expose yourself, then release to duck. Jump or pull away to disengage. Watch the flanks. Aim pulls the third-person camera in over your shoulder. Firing on the move raises the weapon without zooming. Release aim and stop firing to return to a low carry after a short delay. Interacting, consuming items and riding flumes retain your selected view. Use V or D-pad Up for first person.
 
 Hold LT / L2 near a visible enemy. Tilt the right stick gently up for the head, down for the legs, or sideways to move across the torso. Push toward the outer edge to change enemies in that direction. Return toward centre to rearm the switch. Released aim returns to free look.
 

@@ -477,7 +477,11 @@ float campSurface(V p, float h) {
 bool blocksLocker(V);
 bool cameraClear(V p) {
   if(blocksLocker(p))return false;
-  if (p.y < terrainAt(p) + .14f || p.y < coverTop(p) + .12f)
+  V ground=p;
+  ground.y=terrainAt(p);
+  if(p.y < ground.y+1.25f && snowContact(ground))
+    ground.y+=powder::depthAt(ground)*(1-powder::sink(p.x,p.z));
+  if (p.y < max(ground.y,floorAt(p)) + .23f)
     return false;
   if (p.z < 354)
     return campClear(p - Y * .12f, .24f, .12f);
@@ -629,6 +633,7 @@ void move(V d) {
   float y = floorAt(q), diff = y - floor;
   if(feet && diff>0 && grade>=.75f && !axesOut && iceAt({q.x,y,q.z}))
     return;
+  if(!feet && y>q.y+.16f)return;
   // A box top is a landing, never a slope that can be walked up.
   if (feet && diff > .24f && y > terrainAt(q) + .05f)
     return;
@@ -687,6 +692,7 @@ void start() {
   crew::reset();
   avalanche={};
   alpine::movement={};
+  alpine::readyTime=alpine::raised=alpine::runLean=0;
   depositing=-1;
   powder::clear();
   g.ascent.flags = (1u << 20) | anchorage;

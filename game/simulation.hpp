@@ -55,6 +55,11 @@ int landingDamage(float metres, bool roll) {
 }
 void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK)) {
   if (divide::active()) {
+    // The upper cable station issues a spare pair for missed rentals and older saves.
+    if((g.ascent.flags & divide::arrived) && !(g.opened & divide::picks)){
+      g.opened|=divide::picks;
+      announce("STATION ICE PICKS / EQUIP IN INVENTORY");
+    }
     divide::teamTick(dt);
     g.journeySeconds += dt;
     powder::settleWeather(dt,spindrift(g.p),outside(g.p));
@@ -292,6 +297,9 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
              down(SDL_SCANCODE_LCTRL);
   if (divide::active() && (divide::axesOut || divide::slopePose > .05f || g.grip.mode))
     aim = false;
+  alpine::readyTime=max(0.f,alpine::readyTime-dt);
+  bool ready=aim || alpine::readyTime>0 || reloadTime>0;
+  alpine::raised+=clamp(float(ready)-alpine::raised,-dt*3.6f,dt*9);
   zoom += clamp(float(aim) - zoom, -dt * 7, dt * 7);
   float turn = dt * (1 - zoom * .55f) * (.85f + pad.sensitivity * .46f);
   if (!targeting.track(!g.grip.mode &&

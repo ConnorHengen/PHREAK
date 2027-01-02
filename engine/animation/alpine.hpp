@@ -128,6 +128,7 @@ float lastTurn;
 // Crossfade hand targets independently of locomotion. Avoid restarting
 // the transition on secondary passes (reflections and aiming).
 float gripMix[6]{};
+float readyTime=0,raised=0,runLean=0;
 float gait = 0, swim = 0, climb = 0, airborne = 0;
 // A pair of rungs per cycle. Drive the pose by distance so reversing
 // direction or pausing on a ladder keeps the planted limb in place.
@@ -165,6 +166,7 @@ void tick(float dt) {
   };
   approach(gait, stridePose != 0 && !g.grip.mode && !immersed(g.p) &&
                      abs(g.vy) < .1f);
+  runLean+=(gait*clamp((local.z-2.4f)/4.f,0.f,1.f)-runLean)*(1-exp(-dt*10.f));
   approach(climb, g.grip.mode != 0);
   for(int mode=0;mode<6;++mode)
     gripMix[mode]+=(float(g.grip.mode==mode)-gripMix[mode])*(1-exp(-dt*14.f));

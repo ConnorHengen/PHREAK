@@ -263,6 +263,9 @@ Building readStation(int i) {
     StationMesh mesh;
     if (i == 9 && node.name) {
       string key = node.name;
+      if(key.find("Mess • tea bar")==0)mesh.fixture=3;
+      if(key.find("Equipment issue")==0)mesh.fixture=4;
+      if(key.find("Summit band")==0)mesh.fixture=5;
       if (key == "Mess television")
         mesh.fixture = 0;
       if (key == "Rental locker" || key == "Rental door")
@@ -270,6 +273,11 @@ Building readStation(int i) {
       mesh.hatch = key == "Rental door";
       if (key == "Nutrition dispenser")
         mesh.fixture = 2;
+    }
+    if(i==0 && node.name){
+      string key=node.name;
+      if(key=="Drop light")mesh.fixture=6;
+      if(key=="Drop light.001")mesh.fixture=7;
     }
     V lo{1e6f, 1e6f, 1e6f}, hi = lo * (-1.f);
     for (size_t j = 0; j < node.mesh->primitives_count; j++) {
@@ -471,11 +479,15 @@ struct Station {
           return v;
         };
         int t = f.tile;
-        if (t == 229 && (g.opened & muted))
-          t = 120;
-        if (broken && (f.tile == 229 || f.tile == 168 || f.tile == 16))
-          t = 19;
-        tri(p(0), p(1), p(2), t, broken ? .68f : f.light);
+        bool damageable=unit>=0 && (unit<3 || unit>=6 || t==16);
+        id=damageable ? 860+unit : 0;
+        if(broken && damageable){
+          if(t==229)t=256; // Cropped shattered glass, no second bezel.
+          else if(t==16)t=19;
+          else if(t==168)t=169;
+          else if(unit>=6)t=4;
+        } else if(t==229 && (g.opened & muted))t=257;
+        tri(p(0),p(1),p(2),t,broken && damageable && unit!=0 ? .48f : f.light);
       }
       id = 0;
     }

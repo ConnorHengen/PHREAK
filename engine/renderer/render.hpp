@@ -112,6 +112,7 @@ void renderScene() {
   if(opticActive())return;
   if (chasing) {
     Guard hero{g.p};
+    if(divide::active())hero.p=hero.p-divide::uphill*(.24f*divide::slopePose);
     hero.phase = abs(g.vy) > .1f ? 1.17f : (alpine::gait ? bob : stridePose);
     guard(hero, 0, 3, divide::active() ? divide::bodyYaw() : g.angle, false,
           true);
@@ -132,7 +133,7 @@ void renderScene() {
       -.151f + .067f * zoom - .103f * alpine::reloadPose() + .007f * cos(bob) +
           .025f * kick,
       .39f - .055f * kick};
-  p.y -= drawTime * .62f + (g.weapon == 1 ? .032f * zoom : 0);
+  p.y -= .07f*(1-alpine::raised) + drawTime * .62f + (g.weapon == 1 ? .032f * zoom : 0);
   if (g.sip > 0) {
     drinkModel();
     viewmodel = false;

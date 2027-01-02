@@ -55,7 +55,10 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         p.z+=divide::edgeLean*(.065f+.025f*sin(clockTime*5))*max(0.f,p.y-.8f);
         if(g.grip.mode==2)p.z-=.27f*divide::swingTime*sin((.72f-divide::swingTime)*10)*max(0.f,1.45f-p.y);
       }
-      if(divide::active())p.z+=divide::slopePose*.26f*max(0.f,p.y-.87f);
+      if(divide::active()){
+        float lean=useHands ? divide::slopePose*.075f : alpine::runLean*.14f;
+        p=(p-Y*.92f).pitch(-lean)+Y*.92f;
+      }
       p.y += alpine::gait * .029f * sin(2 * bob);
       p.x += alpine::gait * .022f * sin(bob);
       p = (p - Y * .94f)
@@ -231,7 +234,11 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         }
         if (divide::active() && divide::slopePose > .05f) {
           V h = divide::hold(e.p + X.yaw(state.facing) * (side * .23f),
-                             1.27f + .24f * side * sin(e.phase));
+                             1.51f + .19f * side * sin(g.p.y*alpine::motion.rung));
+          V target=(h-e.p).yaw(-state.facing);
+          target.z=clamp(target.z,.24f,.38f);
+          target.y=clamp(target.y,1.29f,1.72f);
+          h=e.p+target.yaw(state.facing);
           reach(rig, side, wrist + (h - wrist) * divide::slopePose,
                 state.facing);
           continue;
@@ -268,9 +275,22 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   }
   // Wrist targets follow the animated pelvis, including crouch and slope lean.
   V belt=rig[0].point(pivot[0]), lateral=X.yaw(state.facing);
+  if(hero && !useHands && !poseOnly && !reloadTime){
+    // Solve both hands against the same grip, independent of the leg cycle.
+    V shoulders=(rig[7].point(pivot[7])+rig[15].point(pivot[15]))*.5f;
+    V bore=Z.pitch(g.look+kick*alpine::motion.muzzleRise).yaw(state.facing);
+    V grip=shoulders+lateral*.115f+bore*(.322f-.045f*kick)-Y*.044f;
+    for(int side:{-1,1}){
+      V wrist=side>0 ? grip : grip+bore*(g.weapon==0?.026f:.125f)-lateral*.046f-Y*.023f;
+      float swing=side*sin(bob)*alpine::gait;
+      V rest=belt+lateral*(side*.269f)+Y*(-.043f+.105f*alpine::runLean)
+             +Z.yaw(state.facing)*(.10f+.20f*swing);
+      reach(rig,side,rest+(wrist-rest)*alpine::raised,state.facing);
+    }
+  }
   float draw=clamp(drawTime/.21f,0.f,1.f);
   draw=draw*draw*(3-2*draw);
-  if(hero && !useHands && draw>0){
+  if(hero && !useHands && draw>0 && !flash){
     for(int side:{-1,1}){
       V wrist=rig[side<0?9:17].point(pivot[side<0?9:17]);
       V grip=belt+lateral*(side*.225f)+Z.yaw(state.facing)*.145f+Y*.075f;
@@ -381,10 +401,10 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       fieldGun(g.weapon,grip,Y*(-1.f),lateral);
     }
     if (!useHands) {
-      axis = Z.pitch(g.look + kick * alpine::motion.muzzleRise -
+      axis = Z.pitch(g.look*alpine::raised-1.18f*(1-alpine::raised) + kick * alpine::motion.muzzleRise -
                      alpine::reloadPose() * .53f - draw*1.1f)
                  .yaw(g.angle);
-      V up = Y.pitch(g.look + kick * alpine::motion.muzzleRise -
+      V up = Y.pitch(g.look*alpine::raised-1.18f*(1-alpine::raised) + kick * alpine::motion.muzzleRise -
                      alpine::reloadPose() * .53f - draw*1.1f)
                  .yaw(g.angle);
       fieldGun(g.weapon, hand, axis, up, kick, alpine::reloadPose(), true);

@@ -1,6 +1,6 @@
 bool playstation();
 namespace ice {
-unsigned char *font, *portrait, *sky, *sprite[71];
+unsigned char *font, *portrait, *sky, *sprite[72];
 U summit[N];
 bool init() {
   int sw, sh, channels;
@@ -24,7 +24,7 @@ bool init() {
   font = get("icefont", 576, 288, 1);
   portrait = get("mira", 384, 384, 3);
   sky = get("summit", 800, 450, 3);
-  for (int i = 0; i < 71; i++)
+  for (int i = 0; i < 72; i++)
     if (!(sprite[i] = get("icons/" + to_string(i), 96, 96, 4)))
       return false;
   return font && portrait && sky;

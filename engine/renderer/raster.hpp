@@ -240,10 +240,19 @@ void rasterBand(const BatchFace &face, int low, int high) {
         color =
             utility[(128 * (tile / 2) + 2 + int(124 * (v - floor(v)))) * 256 +
                     128 * (tile % 2) + 2 + int(124 * (u - floor(u)))];
-      } else if (t == 229) {
-        int f = int(clockTime * 6) % 16;
-        color = nightline[(f / 4 * 72 + int(71 * (v - floor(v)))) * 512 +
-                          128 * (f % 4) + int(127 * (u - floor(u)))];
+      } else if(t==229 || t==256 || t==257){
+        int sx=int(123*(u-floor(u))), sy=123-int(123*(v-floor(v)));
+        int frame=int(clockTime*8)%51;
+        if(t==256)color=equipment[(13+sy*54/123)*256+145+sx*77/123];
+        else if(t==257)color=rgb(14,21,30);
+        else if(frame>=48){
+          unsigned n=(sx+sy*127u+int(clockTime*35)*17011u)*2654435761u;
+          int l=36+((n^(n>>11))&127);
+          color=rgb(l,l,l+8);
+        }else{
+          color=retail[1][(frame%8/4*128+sy+2)*512+frame%4*128+sx+2];
+          intensity=sy%3 ? 1.18f : .89f;
+        }
       } else if (t >= 226 && t <= 228)
         color = cashAtlas[128 * ((t - 226) * 64 + int(63 * (v - floor(v)))) +
                           int(127 * (u - floor(u)))];

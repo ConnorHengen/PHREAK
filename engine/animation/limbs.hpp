@@ -97,7 +97,11 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
     }
     if (hero && divide::active() && divide::slopePose > .05f) {
       V h = divide::hold(e.p + r * (side * .14f),
-                         .28f - .19f * side * sin(e.phase));
+                         .28f - .19f * side * sin(g.p.y*alpine::motion.rung));
+      V contact=(h-e.p).yaw(-angle);
+      contact.z=clamp(contact.z,.16f,.36f);
+      contact.y=clamp(contact.y,.12f,.51f);
+      h=e.p+contact.yaw(angle);
       foot = foot + (h - foot) * divide::slopePose;
     }
     V delta = foot - hip;
@@ -130,10 +134,14 @@ void reach(Basis *rig, int side, V wrist, float angle) {
   V d = wrist - shoulder;
   if (d.len() > .526f)
     wrist = shoulder + d.unit() * .526f;
-  V elbow = hinge(shoulder, wrist, .278f, .25f, r * (side * .55f) - Y);
+  V pole=r*(side*.38f)-Y;
+  if(d.y<-.28f)pole=pole-Z.yaw(angle)*.95f;
+  V elbow = hinge(shoulder, wrist, .278f, .25f, pole);
   for (int j = 0; j < 2; j++) {
     V a = j ? elbow : shoulder, x = ((j ? wrist : elbow) - a).unit() * side;
-    V z = x.cross(abs(x.y) > .96f ? r : Y).unit();
+    V forward=Z.yaw(angle);
+    V z=(forward-x*x.dot(forward)).unit();
+    if(abs(x.dot(forward))>.94f)z=x.cross(Y).unit();
     rig[i + j] = jointFrame(a, pivot[i + j], x, z.cross(x), z);
   }
   rig[i + 2] = rig[i + 1];

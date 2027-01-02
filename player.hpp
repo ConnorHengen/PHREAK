@@ -69,10 +69,17 @@ void followPlayer() {
     boom = chutePath(g.ride - 1, max(0.f, t - .14f)) + Y * 1.57f -
            Z * max(0.f, 1.62f - t * 11.6f) - eye;
   }
+  // Sweep the near plane as well as the lens on steep side slopes.
+  V rim=X.yaw(yaw)*.115f;
+  auto clearLens=[&](V q){
+    if(!divide::cameraClear(q))return false;
+    if(q.y>divide::terrainAt(q)+2.6f)return true;
+    return q.y>max(divide::terrainAt(q-rim),divide::terrainAt(q+rim))+.15f;
+  };
   float clear = 0;
   for (int i = 1; i <= 40; i++) {
     V q = eye + boom * (i / 40.f);
-    if (!g.ride && (divide::active() ? !divide::cameraClear(q)
+    if (!g.ride && (divide::active() ? !clearLens(q)
                                      : (!valid(q) || q.y < ground(q) + .19f)))
       break;
     clear = i / 40.f;
@@ -81,7 +88,7 @@ void followPlayer() {
     float blocked=clear+.025f;
     for(int j=0;j<4;j++){
       float probe=(clear+blocked)*.5f;
-      if(divide::cameraClear(eye+boom*probe))clear=probe;
+      if(clearLens(eye+boom*probe))clear=probe;
       else blocked=probe;
     }
   }
@@ -90,8 +97,10 @@ void followPlayer() {
   // Keep the avatar in frame at a wall by raising the shoulder pivot.
   float clearance = (cam - eye).len();
   V lift = Y * (.81f * clamp(1.f - clearance / 1.18f, 0.f, 1.f));
-  if (!divide::active() || divide::cameraClear(cam + lift))
-    cam = cam + lift;
+  if(!divide::active())cam=cam+lift;
+  else if(lift.y>0){
+    for(int j=0;j<8 && clearLens(cam+lift*.125f);++j)cam=cam+lift*.125f;
+  }
   V focusPoint =
       targeting.selected >= 0 ? targeting.point() : eye + axis * 10.f;
   V aim = (focusPoint - cam).unit();

@@ -64,6 +64,8 @@ void fire() {
   const auto &gun = guns[g.weapon];
   cool = gun.cycle;
   flash = .09f;
+  alpine::readyTime=.87f;
+  alpine::raised=1;
   flashPending = true;
   kick = gun.recoil;
   if (g.weapon == 6) {
@@ -98,7 +100,7 @@ void fire() {
 float ground(V);
 #include "lab_actions.hpp"
 void impact(Hit hit, int overrideDamage) {
-  if (divide::active() && hit.target >= 860 && hit.target <= 862) {
+  if (divide::active() && hit.target >= 860 && hit.target <= 867) {
     int i = hit.target - 860;
     if (!divide::brokenUnit(i)) {
       g.smashed |= divide::damageBit(i);

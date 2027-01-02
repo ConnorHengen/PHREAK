@@ -575,6 +575,13 @@ int campaignTest() {
       divide::doorTurn = 1;
       shoot(baseCamp + V{16.3f, 0, 22}, 0, -.18f, "rental-locker.png");
       divide::doorTurn = 0;
+      g.opened |= divide::picks;
+      if(!field::available(11))return 801;
+      if(divide::cameraClear(baseCamp+V{25,1.20f,19.32f}))return 802;
+      for (int k = 3; k <= 7; ++k){
+        impact({860+k,16,baseCamp+Y,Z*(-1.f)},1);
+        if(!divide::brokenUnit(k))return 803;
+      }
       for (int k = 0; k < 3; k++) {
         auto at = baseCamp + divide::unitsAt[k];
         impact({860 + k, 16, at + Y, Z * (-1.f)}, 1);
@@ -592,8 +599,12 @@ int campaignTest() {
         return 681;
       g.p = baseCamp + V{23, 4, 28};
       flash = .09f;
+      alpine::raised=1;
+      characterBlend.mode=-1;
       shoot(g.p, .13f, .04f, "lounge-flash.png");
+      alpine::raised=0;
       flash = 0;
+      shoot(g.p, .13f, .04f, "lounge-carry.png");
       g = old;
     }
     V shutter=divide::village()+V{13.2f,4,4};

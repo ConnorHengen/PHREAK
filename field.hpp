@@ -7,6 +7,7 @@ float turn = 0, zoom = 0;
 int gunSlot(int i) { return i < 3 ? i : i - 3; }
 bool weaponSlot(int i) { return i < 3 || i >= 6; }
 bool available(int i) {
+  if(i==11)return divide::active() && (g.opened & divide::picks);
   return weaponSlot(i) ? (g.outfit.guns & (1u << gunSlot(i))) != 0
                        : g.bag[i - 3] > 0;
 }
@@ -35,7 +36,7 @@ void open() {
   row = cell = 0;
   turn = zoom = 0;
   district = ordinal();
-  cursor = g.weapon < 3 ? g.weapon : g.weapon + 3;
+  cursor = divide::axesOut ? 11 : g.weapon < 3 ? g.weapon : g.weapon + 3;
   menu(5);
 }
 void key(SDL_Keycode k) {
@@ -79,13 +80,18 @@ void key(SDL_Keycode k) {
   } else if ((page == 0 || page == 3) && d)
     district = clamp(district + d, 0, 9);
   else if (page == 1 && (h || d))
-    cursor = (cursor + 11 + h + 4 * d) % 11;
+    cursor = (cursor + 12 + h + 4 * d) % 12;
   else if (k == SDLK_RETURN && page == 1) {
     if (!available(cursor)) {
       sound(120, .1);
       return;
     }
-    if (weaponSlot(cursor))
+    if(cursor==11){
+      divide::axesOut=!divide::axesOut;
+      reloadTime=flash=::zoom=0;
+      targeting={};
+      if(divide::axesOut)catchIceWall(Z.yaw(g.angle));
+    } else if (weaponSlot(cursor))
       equip(gunSlot(cursor));
     else {
       int k = cursor - 3;
@@ -275,7 +281,7 @@ void draw() {
     }
   } else if (page == 1) {
     photo(35, 87, 280);
-    for (int i = 0; i < 11; i++) {
+    for (int i = 0; i < 12; i++) {
       int x = 333 + i % 4 * 103, y = 91 + i / 4 * 59;
       glass(x, y, 94, 54, i == cursor);
       if (available(i)) {
@@ -290,6 +296,11 @@ void draw() {
       return;
     }
     item(337, 275, 84, 60 + cursor);
+    if(cursor==11){
+      type(430,287,"ICE PICKS",22);
+      type(430,322,divide::axesOut?"STOW PICKS":"EQUIP FOR STEEP ICE",15);
+      return;
+    }
     type(426, 283,
          weaponSlot(cursor) ? guns[gunSlot(cursor)].name : goods[cursor - 3],
          20, cream, 214);
