@@ -1,5 +1,5 @@
 void equip(int next) {
-  divide::axesOut=false;
+  divide::axesOut=false; divide::swing=0;
   next = (next + weaponCount) % weaponCount;
   if (next == g.weapon)
     return;
@@ -14,8 +14,18 @@ void equip(int next) {
   sound(445, .14, .6);
 }
 void cycleWeapon(int direction) {
-  for (int j = 1; j <= weaponCount; j++) {
-    int i = (g.weapon + direction * j + weaponCount) % weaponCount;
+  bool tools=divide::active() && (g.opened & divide::picks);
+  int slots=weaponCount+int(tools);
+  int start=tools && divide::axesOut ? weaponCount : g.weapon;
+  for(int j=1;j<=slots;j++){
+    int i=(start+direction*j+slots)%slots;
+    if(i==weaponCount){
+      divide::axesOut=true;
+      reloadTime=flash=drawTime=0;
+      targeting={};
+      sound(445,.12,.4);
+      return;
+    }
     if (g.outfit.guns & (1 << i)) {
       equip(i);
       return;
@@ -33,6 +43,14 @@ void reload() {
 #include "cargo_actions.hpp"
 #include "patrol.hpp"
 void fire() {
+  if(divide::usingAxes()){
+    if(g.grip.mode || divide::anchored || divide::taking>=0 || cool>0 || alpine::movement.roll>0)return;
+    cool=.52f;
+    divide::strikeSide*=-1;
+    divide::swing=.42f;
+    sound(164,.19f,.36f);
+    return;
+  }
   if (divide::active() && (divide::axesOut || divide::taking >= 0 || divide::slopePose > .05f || alpine::movement.roll>0))
     return;
   if (braced && crouch)

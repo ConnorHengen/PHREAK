@@ -41,7 +41,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
   bool swimming = hero && immersed(e.p),
        useHands =
            hero && ((divide::active() &&
-                     (divide::axesOut || divide::slopePose > .05f || divide::taking >= 0 || alpine::movement.roll>0)) ||
+                     (divide::usingAxes() || divide::slopePose > .05f || divide::taking >= 0 || alpine::movement.roll>0)) ||
                     handTime > 0 || hacking || cut || heldCargo >= 0 ||
                     g.grip.mode || g.ride || swimming || g.sip || g.dropTime);
   auto world = [&](V p) {
@@ -56,7 +56,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         if(g.grip.mode==2)p.z-=.27f*divide::swingTime*sin((.72f-divide::swingTime)*10)*max(0.f,1.45f-p.y);
       }
       if(divide::active()){
-        float lean=useHands ? divide::slopePose*.075f : alpine::runLean*.14f;
+        float lean=useHands ? 0.f : alpine::runLean*.14f;
         p=(p-Y*.92f).pitch(-lean)+Y*.92f;
       }
       p.y += alpine::gait * .029f * sin(2 * bob);
@@ -232,7 +232,16 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
           reach(rig, side, divide::itemPath(divide::taking), state.facing);
           continue;
         }
-        if (divide::active() && divide::slopePose > .05f) {
+        if(divide::usingAxes() && !handTime && !g.sip && !swimming){
+          float phase=side*sin(g.p.y*alpine::motion.rung);
+          float strike=divide::chop(side);
+          V palm=divide::anchored || g.grip.mode==4
+              ? V{side*.23f,1.45f+.205f*phase,.235f+.054f*phase}
+              : V{side*(.354f-.21f*strike),1.12f+.26f*strike,.23f+.25f*strike};
+          reach(rig,side,e.p+palm.yaw(state.facing),state.facing);
+          continue;
+        }
+        if (divide::active() && divide::slopePose > .05f && !g.grip.mode) {
           V h = divide::hold(e.p + X.yaw(state.facing) * (side * .23f),
                              1.51f + .19f * side * sin(g.p.y*alpine::motion.rung));
           V target=(h-e.p).yaw(-state.facing);
@@ -378,6 +387,19 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       reach(rig,side,e.p+wrist.yaw(facing),facing);
     }
   }
+  // Rotate the completed pose in the slope tangent frame. The view can
+  // orbit freely without changing the contact frame or the blade angle.
+  if(hero && divide::active() && !g.grip.mode && divide::facePitch>0){
+    auto tilt=[&](V v){
+      return v.yaw(-state.facing).pitch(-divide::facePitch).yaw(state.facing);
+    };
+    for(auto &joint:rig){
+      joint.o=e.p+tilt(joint.o-e.p);
+      joint.x=tilt(joint.x);
+      joint.y=tilt(joint.y);
+      joint.z=tilt(joint.z);
+    }
+  }
   if (poseOnly)
     return;
   gpu::skeleton(rig);
@@ -389,14 +411,27 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     id = 710;
     alpine::avatar(rig, g.outfit.worn, true);
     V hand = rig[17].point(pivot[17]), axis = Z.pitch(g.look).yaw(g.angle);
-    if (g.grip.mode == 4 || (divide::axesOut && !g.grip.mode && !handTime && !immersed(g.p)))
-      for(int k:{9,17})
-        iceTool(rig[k].point(pivot[k]),g.grip.mode==4?g.grip.normal:
-          divide::anchored?divide::uphill:Z.yaw(divide::bodyYaw()));
+    if(divide::usingAxes() && !handTime && !swimming && !g.sip && divide::taking<0){
+      V f=Z.yaw(state.facing);
+      Basis closed[22];
+      copy_n(rig,22,closed);
+      for(int side:{-1,1}){
+        int k=side<0?9:17;
+        float angle=divide::chop(side)*1.41f+divide::facePitch;
+        V shaft=Y*cos(angle)+f*sin(angle), front=f*cos(angle)-Y*sin(angle);
+        V palm=rig[k].point(pivot[k]), out=lateral*side;
+        // In the authored fist the handle axis passes 60 mm beyond the wrist.
+        closed[k]=jointFrame(palm,{side*.750f,1.405f,0},front*side,shaft,out*(-1.f));
+        iceTool(palm+front*.060f,f,angle);
+      }
+      gpu::skeleton(closed);
+      alpine::piece(113,closed);
+      gpu::skeleton(rig);
+    }
     if (g.sip)
       packageModel(hand - Y * .038f, g.snack, g.sip < 1.7f ? -.8f : 0,
                    g.sip < 1.7f);
-    if(useHands && g.weapon>=3){
+    if(useHands && !divide::usingAxes() && g.weapon>=3){
       V grip=belt+lateral*.235f-Y*.04f;
       fieldGun(g.weapon,grip,Y*(-1.f),lateral);
     }

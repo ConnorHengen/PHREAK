@@ -100,7 +100,7 @@ void jumpGrab(V approach) {
 // Catch a near-vertical ice lip beyond the slope controller's walking range.
 // Keep the current hand contact, never snap to a predefined route.
 bool catchIceWall(V face) {
-  if (!divide::active() || !divide::axesOut || g.grip.mode || ladderCooldown ||
+  if (!divide::active() || !(divide::axesOut || (g.opened & divide::picks)) || g.grip.mode || ladderCooldown ||
       immersed(g.p) || g.vy > 0 || g.vy < -10 || g.p.z > 350)
     return false;
   for (float d : {.36f, .49f, .62f, .75f}) {

@@ -71,7 +71,7 @@ void renderScene() {
   auto &gun = guns[g.weapon];
   for (int i = 0; i < gun.pellets; i++) {
     float angle = i * 2.4f + clockTime * 6;
-    float r = gun.spread * (1 - .48f * zoom) *
+    float r = (divide::usingAxes()?0.f:gun.spread) * (1 - .48f * zoom) *
               (i                                  ? (.46f + .07f * i)
                : (g.weapon == 1 || g.weapon == 4) ? .65f
                                                   : 0.f);
@@ -112,7 +112,10 @@ void renderScene() {
   if(opticActive())return;
   if (chasing) {
     Guard hero{g.p};
-    if(divide::active())hero.p=hero.p-divide::uphill*(.24f*divide::slopePose);
+    if(divide::active() && !g.grip.mode){
+      float offset=divide::anchored ? .405f : .29f*divide::slopePose;
+      hero.p=hero.p+(Y*sin(divide::facePitch)-divide::uphill*cos(divide::facePitch))*offset;
+    }
     hero.phase = abs(g.vy) > .1f ? 1.17f : (alpine::gait ? bob : stridePose);
     guard(hero, 0, 3, divide::active() ? divide::bodyYaw() : g.angle, false,
           true);
@@ -124,7 +127,7 @@ void renderScene() {
   lens = 415;
   viewmodel = true;
   id = 0;
-  if (immersed(g.p) || g.grip.mode || (divide::active() && (divide::axesOut || divide::slopePose>.05f))) {
+  if (immersed(g.p) || g.grip.mode || (divide::active() && (divide::usingAxes() || divide::slopePose>.05f))) {
     gloves({}, 0);
     viewmodel = false;
     return;

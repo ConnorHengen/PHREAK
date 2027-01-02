@@ -33,9 +33,11 @@ bool readGlove() {
   return true;
 }
 // Metres from the centre of the palm. Same tool in the locker and both views.
-void iceTool(V p, V f) {
+void iceTool(V p, V f, float angle=0) {
   V side = Y.cross(f).unit();
-  auto at = [&](float h, float z) { return p + Y * h + f * z; };
+  V shaft=Y*cos(angle)+f*sin(angle);
+  f=f*cos(angle)-Y*sin(angle);
+  auto at = [&](float h, float z) { return p + shaft * h + f * z; };
   pipe(at(-.095, 0), at(.091, 0), .018, 128);
   for (int i = -4; i <= 4; i++)
     pipe(at(.02 * i, 0), at(.02 * i + .006, 0), .020, 130);
@@ -50,7 +52,7 @@ void iceTool(V p, V f) {
     V a = at(h, z), b = at(h2, z2);
     for (int i = 0; i < 4; i++) {
       auto corner = [&](V c, float radius, float width, int k) {
-        return c + Y * (k % 4 < 2 ? radius : -radius) +
+        return c + shaft * (k % 4 < 2 ? radius : -radius) +
                side * ((k + 1) % 4 < 2 ? width : -width);
       };
       V l = corner(a, r, w, i), m = corner(a, r, w, i + 1),
@@ -96,10 +98,12 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
              .36f + .09f * sin(handTime * 3)};
     else if (side < 0)
       pos.y += .095f * sin(reload * pi);
-    if (g.grip.mode == 4 || (divide::axesOut && !g.grip.mode && !action && !immersed(g.p))) {
+    if (g.grip.mode == 4 || (divide::usingAxes() && !action && !immersed(g.p))) {
       if(!scrambling && !g.grip.mode)pos={side*.205f,-.162f,.49f};
       if(g.grip.mode==4)pos.y+=side*.076f*sin(g.p.y*alpine::motion.rung);
-      iceTool(pos+V{-side*.034f,.01f,.032f},Z.yaw(-side*.38f));
+      float chop=divide::chop(side);
+      pos=pos+V{-side*.11f,.12f,.14f}*chop;
+      iceTool(pos+V{-side*.034f,.01f,.032f},Z.yaw(-side*.38f),chop*1.38f);
     }
     for (int i = 0; i < mitten.size(); i += 3) {
       Point q[3];
@@ -112,8 +116,8 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
                        : action ? (typing ? .22f + .20f * sin(handTime * 26 +
                                                               finger * 2 + side)
                                           : .31f + .27f * cos(handTime * 8))
-                                : divide::axesOut ? .92f : .65f;
-          if (finger == 0 && !action)
+                                : divide::usingAxes() ? 1.12f : .65f;
+          if (finger == 0 && !action && !divide::usingAxes())
             curl = .36f + kick * .25f;
           for (int n = b; n >= finger * 3 + 2; n--) {
             V d = (p - wrists[n]).pitch(-curl);

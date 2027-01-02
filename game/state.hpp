@@ -144,6 +144,14 @@ int room(V);
 float floorAt(V);
 extern float slopePose;
 inline bool axesOut=false, anchored=false;
+inline float swing=0, facePitch=0;
+inline int strikeSide=1;
+inline bool usingAxes(){
+  return active() && (g.grip.mode==4 || (!g.grip.mode && (anchored || (axesOut && slopePose<.05f))));
+}
+inline float chop(int side){
+  return side==strikeSide ? sin(pi*clamp(swing/.42f,0.f,1.f)) : 0.f;
+}
 inline V glide{};
 bool iceAt(V p);
 inline float edgePush=0, edgeLean=0, swingTime=0;

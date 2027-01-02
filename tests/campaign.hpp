@@ -216,6 +216,35 @@ int campaignTest() {
       if(divide::skate({},Z*2,.1f).z>=0 || divide::anchored)return 173;
       divide::glide={};
       auto before=g;
+      g.opened|=divide::picks;
+      if(divide::skate({},Z*2,.1f).len()>.001f || !divide::usingAxes())return 804;
+      divide::anchored=false;
+      int ammoBefore=g.ammo;
+      cycleWeapon(-1);
+      if(!divide::axesOut)return 805;
+      cool=0;
+      fire();
+      if(!divide::swing || g.ammo!=ammoBefore)return 806;
+      if(getenv("EVEREST_FIT_CHECK")){
+        float angle=g.angle;
+        g.angle=0;
+        divide::swing=0;
+        scene();overlay();record("pick-carry.png");
+        divide::swing=.21f;
+        scene();record("pick-swing.png");
+        divide::swing=0;
+        cam=g.p+V{.68f,1.27f,2.3f};
+        lens=910; yaw=pi+.29f; pitch=0;
+        fill_n(depth,N,0);fill_n(pixels,N,0xff263347);
+        Guard pose{g.p};
+        guard(pose,0,3,0,false,true);
+        record("pick-fit.png");
+        g.angle=angle;
+      }
+      cool=divide::swing=0;
+      cycleWeapon(1);
+      if(divide::axesOut || g.weapon!=before.weapon)return 807;
+      g=before;
       V shelf=divide::depotAt(9)+Y*1.91f;
       g.p=shelf-Z*.9f-Y*1.54f;
       g.vy=-2;

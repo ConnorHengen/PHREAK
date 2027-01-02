@@ -1,5 +1,5 @@
 namespace alpine {
-vector<Vertex> pieces[113];
+vector<Vertex> pieces[114];
 // Override the procedural rig without changing simulation timings.
 struct Tuning {
   float stroke = 4.6f, flutter = 7, rung = 9, kickAngle = .044f,
@@ -68,9 +68,9 @@ bool load() {
   unique_ptr<cgltf_data, decltype(&cgltf_free)> owner(m, cgltf_free);
   if (m->skins_count != 1 || m->skins[0].joints_count != 22 ||
       cgltf_load_buffers(&opt, m, "assets/mira.glb") || cgltf_validate(m) ||
-      m->meshes_count != 113)
+      m->meshes_count != 114)
     return false;
-  for (int i = 0; i < 113; i++) {
+  for (int i = 0; i < 114; i++) {
     if (m->meshes[i].primitives_count != 1)
       return false;
     auto &pr = m->meshes[i].primitives[0];
@@ -220,12 +220,17 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talki
         float lid=1.639f+.12f*(abs(v.p.x)-.04f);
         v.p.y+=(lid-v.p.y)*blink*(tile==0?.79f:.99f);
       }
+      if(hair && (head==8 || head==9)){
+        float band=clamp(1-abs(v.p.y-1.696f)/.060f,0.f,1.f);
+        v.p.x*=1-.085f*band;
+        v.p.z*=1-.16f*band;
+      }
       if (knit){
         // Tuck the fringe behind the band before it reaches the brim.
-        float tuck=clamp((v.p.y-1.637f)/.038f,0.f,1.f);
+        float tuck=clamp((v.p.y-1.607f)/.045f,0.f,1.f);
         tuck=tuck*tuck*(3-2*tuck);
-        v.p.x*=1-.09f*tuck;
-        v.p.z*=1-(head==10?.07f:.215f)*tuck;
+        v.p.x*=1-.155f*tuck;
+        v.p.z*=1-(head==10?.12f:.355f)*tuck;
         v.p.y=min(v.p.y,hairline);
       }
       p[j] = {v.pose(rig), v.u * 4, v.v * 4, v.posedNormal(rig)};
@@ -257,7 +262,7 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talki
 void avatar(const Basis *rig, const int *worn, bool live) {
   piece(0, rig, false, worn[0]);
   piece(100,rig,false,worn[0]);
-  piece(101,rig);
+  if(!live || !divide::usingAxes() || handTime || immersed(g.p) || g.sip || divide::taking>=0)piece(101,rig);
   for (int i = 0; i < 5; i++)
     if (worn[i] >= 0) {
       if(i==4 && live){
@@ -280,9 +285,9 @@ void avatar(const Basis *rig, const int *worn, bool live) {
   V across=rig[5].x;
   for (int j = 0; j < 7; j++) {
     float t = j / 6.f;
-    V d = {live ? (bends[j].side * 1.82f + movement.snow*.17f*sin(clockTime*3))*t : 0.f, -.42f - t,
-           -.92f + t * .88f - (live ? bends[j].back * t * 1.65f : 0)};
-    V b = a + (rig[5].point(d.unit() * .068f) - rig[5].o);
+    V d = {live ? (bends[j].side * 1.82f + movement.snow*.17f*sin(clockTime*3))*t : 0.f, -.52f - t,
+           -.83f + t * .92f - (live ? bends[j].back * t * 1.65f : 0)};
+    V b = a + (rig[5].point(d.unit() * .078f) - rig[5].o);
     // Transport the section frame along the simulated strand to avoid twisting.
     V axis=(b-a).unit(), front=axis.cross(across).unit();
     across=front.cross(axis).unit();

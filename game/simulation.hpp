@@ -75,6 +75,17 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
         crew::speech.start(1,"THE DISH IS GUARDED. USE THE POWER BANKS.");
     }
     divide::pose(dt);
+    float remaining=divide::swing;
+    divide::swing=max(0.f,remaining-dt);
+    if(remaining>.21f && divide::swing<=.21f && divide::axesOut &&
+       !divide::anchored && !g.grip.mode && divide::slopePose<.05f){
+      V d=target.p-(g.p+Y*(crouch?.96f:1.35f));
+      if(d.len()<1.55f && d.dot(Z.yaw(g.angle))>0 && target.target){
+        impact(traceShoulder(target),68);
+        sound(80,.135f,.65f);
+        pad.pulse(2);
+      }
+    }
     auto &slide = divide::avalanche;
     if (slide.trigger()) {
       announce("AVALANCHE / MOVE SIDEWAYS OUT OF THE CHUTE");
@@ -295,7 +306,7 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
   auto look = pad.look();
   bool aim = pad.axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > .3f ||
              down(SDL_SCANCODE_LCTRL);
-  if (divide::active() && (divide::axesOut || divide::slopePose > .05f || g.grip.mode))
+  if (divide::active() && (divide::usingAxes() || divide::slopePose > .05f || g.grip.mode))
     aim = false;
   alpine::readyTime=max(0.f,alpine::readyTime-dt);
   bool ready=aim || alpine::readyTime>0 || reloadTime>0;
@@ -315,6 +326,10 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
     dir = dir.unit();
   bool sprint =
       k[SDL_SCANCODE_LSHIFT] || runHeld;
+  if(!thirdPerson && divide::active() && divide::slopePose>.05f){
+    float wall=divide::bodyYaw();
+    g.angle=wall+clamp(remainder(g.angle-wall,2*pi),-.72f,.72f);
+  }
   if(g.grip.mode || g.ascent.riding || divide::riding() || g.vy==0 || immersed(g.p))
     alpine::movement.inFlight=false;
   if(divide::active()&&divide::riding()){

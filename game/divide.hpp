@@ -597,7 +597,7 @@ bool iceAt(V p) {
 }
 V skate(V step, V grad, float dt) {
   float grade = grad.len();
-  anchored = axesOut && grade >= .75f && grade <= 11.431f;
+  anchored = (axesOut || (g.opened & picks)) && grade >= .75f && grade <= 11.431f;
   if (anchored) {
     glide = {};
     return step * .52f;
@@ -631,7 +631,7 @@ void move(V d) {
   }
   V q = g.p + d;
   float y = floorAt(q), diff = y - floor;
-  if(feet && diff>0 && grade>=.75f && !axesOut && iceAt({q.x,y,q.z}))
+  if(feet && diff>0 && grade>=.75f && !axesOut && !(g.opened & picks) && iceAt({q.x,y,q.z}))
     return;
   if(!feet && y>q.y+.16f)return;
   // A box top is a landing, never a slope that can be walked up.
@@ -654,22 +654,28 @@ void pose(float dt) {
                 : 0;
   if (g.grip.mode || g.p.y > terrainAt(g.p) + .24f)
     k = 0;
-  if(!g.grip.mode && iceAt(g.p))k=anchored?1.f:0.f;
+  if(!g.grip.mode && iceAt(g.p)){
+    anchored=(axesOut || (g.opened & picks)) && grade>=.75f && grade<=11.431f && abs(g.vy)<.02f;
+    k=anchored?1.f:0.f;
+  }else anchored=false;
   if (k > 0) {
     V n = grad.unit();
-    if (slopePose < .05f)
+    if (slopePose < .05f || n.dot(uphill)<.35f)
       uphill = n;
     else
       uphill = uphill.yaw(
           clamp(atan2(n.x * uphill.z - n.z * uphill.x, n.dot(uphill)), -dt * 6,
                 dt * 6));
   }
+  float pitch=k>0 ? atan2(1.f,grade) : 0.f;
+  facePitch+=(pitch-facePitch)*min(1.f,dt*16);
+  if(g.grip.mode)facePitch=0;
   slopePose += (k - slopePose) * min(1.f, dt * 10);
 }
 float bodyYaw() {
   if (g.grip.mode)
     return atan2(g.grip.normal.x, g.grip.normal.z);
-  if (slopePose > .05f)
+  if (anchored || slopePose > .05f)
     return atan2(uphill.x, uphill.z);
   return g.angle;
 }
@@ -700,7 +706,7 @@ void start() {
   g.p.y = floorAt(g.p);
   g.outfit.owned[0] =
       1u << 2; // Nordic knit. Sport shades are in the rental locker.
-  axesOut=anchored=false; glide={};
+  facePitch=swing=0; axesOut=anchored=false; glide={};
   edgePush = slopePose = edgeLean = swingTime = 0;
   fill_n(lockerHinge,11,0.f);
   taking = -1;

@@ -591,22 +591,22 @@ void overlay() {
     ice::glass(ax, 395, 143, 36);
     ice::type(ax+11, 401, pad.active ? "RIGHT    ARC" : "G    ARC", 14);
     rect(ax+10, 421, int(116 * clamp(1 - g.arcDelay / 5, 0.f, 1.f)), 3, cyan);
-    if(divide::active() && divide::axesOut){
-      ice::glass(636,373,61,53,true);
-      ice::item(639,372,55,71);
-      ice::type(613,350,divide::anchored?"ICE GRIP":"ICE PICKS",15);
-    } else {
+    bool axes=divide::usingAxes();
+    if(divide::active() && (g.opened & divide::picks)){
+      ice::glass(498,373,61,53,axes);
+      ice::item(501,372,55,71);
+    }
     for (int i = 0; i < 3; i++) {
       int w = clamp(g.weapon - 1, 0, weaponCount - 3) + i;
-      ice::glass(567 + i * 69, 373, 61, 53, g.weapon == w);
+      ice::glass(567 + i * 69, 373, 61, 53, !axes && g.weapon == w);
       if (g.outfit.guns & (1 << w))
         ice::item(570 + i * 69, 372, 55, gunIcon(w));
     }
-    ice::type(583, 350,
+    if(axes)ice::type(534,350,divide::anchored || g.grip.mode==4?"ICE GRIP":"ICE PICKS",15);
+    else ice::type(583, 350,
               string(guns[g.weapon].name) + "    " + to_string(g.ammo) + " / " +
                   to_string(g.reserve),
               15, cream, 184);
-    }
     if (inFreight() && !g.freightRoom.flags)
       label(202, 76, "STORES   /   PLACE CARGO ON STRIPED PAD", 1.55, amber);
     auto hint = prompt();
