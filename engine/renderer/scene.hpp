@@ -14,6 +14,7 @@ bool skin = false;
 vector<Vertex> submitted;
 vector<unsigned char> seen;
 U previous[N];
+constexpr int clothTile[]={16,17,18,19,20,21,116,117,118,119,64,65,152,153,154,155};
 bool enabled[256]{};
 vector<U> tiles;
 void pack(int first, int count, const U *src, int stride, int cols, int side,
@@ -60,6 +61,16 @@ void materials() {
   pack(66, 14, shellMaps[0], 512, 4, 128, 2);
   pack(234, 16, fabric, 512, 4, 128, 3);
   enabled[223] = false;
+  for(int i=0;i<3;i++){
+    pack(176+i,1,complexions+i*128,384,1,128,1);
+    enabled[176+i]=false;
+  }
+  // Reuse atlas locations of CPU-only effects without enabling those effects.
+  for(int i=0;i<16;i++){
+    int t=clothTile[i];
+    pack(t,1,textiles+i%4*128+i/4*128*512,512,1,128,2);
+    enabled[t]=false;
+  }
 }
 void row(V axis, const Basis &b) {
   frame.constants.rows[rows++] = {axis.dot(b.x), axis.dot(b.y), axis.dot(b.z),
@@ -100,8 +111,10 @@ template <class T> void skinTriangle(const T *vertices) {
 }
 void submit(Point a, Point b, Point c, int tile) {
   current = 0;
+  bool cloth=tile>=258 && tile<277;
+  if(cloth)tile=tile>=274 ? 176+tile-274 : clothTile[tile-258];
   if (capture && !viewmodel && !marking && unsigned(tile) < 256 &&
-      enabled[tile] &&
+      (cloth || enabled[tile]) &&
       !(id >= 100 && id < 228 && g.injury[(id - 100) / 32].count)) {
     current = unsigned(submitted.size() / 3 + 1);
     int j = 0;

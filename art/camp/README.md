@@ -108,3 +108,18 @@ The cracked-glass overlay uses four 512 × 288 RGBA quadrants in reading order, 
 The hidden Expedition crew portraits collection holds eleven skinned heads. Meshes 102–112 follow the order in game/voices.hpp and export.py. Keep the same armature, portrait UVs and face materials as Mira. Use the normal Expedition export command above. In the campaign test inspect crew-0.png through crew-10.png and operator-talk.png.
 
 Each cast entry defines a field role, equipment, pitch and three lines. The first two lines depend on mission state. After assistance the third line alternates with the second on repeat visits. Visit counters reset on load. The temporary voice is the speech branch in engine/audio/mixer.hpp. The timed reveal and voice triggers are in game/ui/interface.hpp.
+
+### Divide wardrobe and crew
+
+Expedition.blend contains the four additional skinned outfits. Keep the Summit
+objects in export.py order. The accessories occupy 114–117, the parka ruff 118
+and the four fitted coats 119–122. The crew head object called Crew Tenzin
+retains its original export ID for Baba Anand. The crew reuse the expedition
+skeleton, trousers and boots.
+
+The 512 px alpine.png atlas carries the outerwear panels. In textiles.png,
+tiles 0–9 correspond to Head_2 through Head_11. The last six tiles supply
+silver hair, dark locks, golden hair and fur, woven vest, glass and charcoal.
+The three complexion tiles in divide/crew-skin.png use the face UV layout.
+After exporting and refreshing assets, run phreak --icons from the build
+directory and copy the changed icons into the source assets/icons folder.

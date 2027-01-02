@@ -165,7 +165,7 @@ void impact(Hit hit, int overrideDamage) {
     }
     return;
   }
-  if (hit.target >= 800 && hit.target < 806) {
+  if (hit.target >= 800 && hit.target < 810) {
     int slot = hit.target - 800;
     auto e = encounter(slot);
     auto &s = g.unit(slot);

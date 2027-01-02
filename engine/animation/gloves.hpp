@@ -138,7 +138,7 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
       int sleeve = jacket < 0                             ? 15
                    : (jacket % 3 == 0 || jacket % 4 == 1) ? 0
                                                           : (jacket + 1) % 12;
-      tri(q[0], q[1], q[2], tile == 7 ? 234 + sleeve : 48 + tile, 1.45f);
+      tri(q[0], q[1], q[2], tile == 7 ? (jacket==11?273:234 + sleeve) : 48 + tile, 1.45f);
     }
   }
 }

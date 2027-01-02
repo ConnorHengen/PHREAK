@@ -479,16 +479,25 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     int model = guide ? 4 : alien ? (elite ? 6 : 5) : variant % 4;
     if(teammate>=0){
       const auto &kit=crew::cast[teammate];
-      alpine::piece(13+kit.coat,rig);
+      constexpr int styles[]={-1,0,-1,1,2,-1,3,-1,-1,-1,-1};
+      constexpr int tones[]={1,0,0,2};
+      int style=styles[teammate],tone=style<0?-1:tones[style];
+      alpine::piece(style<0?13+kit.coat:119+style,rig);
       alpine::piece(25+kit.legs,rig);
       alpine::piece(37+kit.boots,rig);
       alpine::piece(49+kit.pack,rig);
-      alpine::piece(101,rig);
+      alpine::piece(101,rig,false,-1,false,false,tone);
       constexpr int hats[]={4,10,3,2,6,5,10,2,4,3,6};
       int hat=hats[teammate];
-      alpine::piece(102+teammate,rig,false,hat,speaking);
-      alpine::piece(100,rig,false,hat);
-      alpine::piece(1+hat,rig);
+      alpine::piece(102+teammate,rig,false,hat,speaking,false,tone);
+      int detail=style<0?-1:114+style;
+      if(detail>=0){
+        alpine::piece(detail,rig);
+        if(teammate==6)alpine::piece(1,rig);
+      }else{
+        alpine::piece(100,rig,false,hat);
+        alpine::piece(1+hat,rig);
+      }
     }else alpine::piece(69 + model,rig,!local);
     // Climbing harness with twin belay loops attached to the pelvis.
     region(0);

@@ -35,6 +35,10 @@ struct Encounter {
   float speed, range, period;
 };
 constexpr Encounter encounters[] = {
+    {-1,6,Seeker,"CABLE TRACKER",337,-27,2.15f,.84f,36,2.1f,8,3.6f},
+    {-1,7,Bomber,"MORAINE BOMBER",708,26,3.15f,1.f,59,1.28f,12,3.25f},
+    {-1,8,Viper,"REFUGE VIPER",1348,36,2.65f,.95f,78,1.7f,12,2.65f},
+    {-1,9,Triplet,"COL BATTERY",1818,-111,1.25f,1.f,108,0,16,3.1f},
     {-1,0,Scout,"GANTRY WATCH",293,-29,2.3f,.77f,32,1.5f,9,3.8f},
     {-1,1,Hound,"HOIST K9",323,-34,.54f,.87f,48,2.45f,2,2},
     {-1,2,Roller,"INTAKE PATROL",542,-32,.56f,.9f,58,2,10,2.65f},

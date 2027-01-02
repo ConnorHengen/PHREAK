@@ -51,6 +51,8 @@ def publish(asset,out):
         for person in "Nel Tenzin Ida Remi Sol Jun Lev Nima Oskar Kit Ada".split():
             template["meshes"].append(dict(name="Crew "+person))
         template["meshes"].append(dict(name="Pick grip"))
+        for detail in ("Anand","Rigger","Wanderer","Porter","Ruff","Anand coat","Rigger coat","Wanderer coat","Porter coat"):
+            template["meshes"].append(dict(name="Summit "+detail))
         for index in range(100,len(template["meshes"])):
             template["scenes"][0]["nodes"].append(len(template["nodes"]))
             template["nodes"].append(dict(name=template["meshes"][index]["name"],mesh=index,skin=0))

@@ -571,7 +571,7 @@ void depotModels() {
       alpine::piece(row==1 || row==2 ? 76+i-12 : i+1,bind);
     }
   }
-  for (int i = 0; i < 6; ++i)
+  for (int i = 0; i < 10; ++i)
     if (g.ammoDrops >> i & 1) {
       V p =
           taking == salvage + i ? itemPath(taking) : g.unit(i).base + Y * .12f;

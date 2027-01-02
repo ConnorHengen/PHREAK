@@ -2,7 +2,7 @@
 // Weapon models and the HUD have not yet written to the depth buffer.
 struct Targeting {
   static constexpr int machines = 4 + specimens, extra = machines + 2,
-                       count = extra + 6;
+                       count = extra + 10;
   int selected = -1;
   bool latched = false;
   float vertical = 0, lateral = 0;

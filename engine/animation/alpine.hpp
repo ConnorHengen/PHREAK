@@ -1,5 +1,5 @@
 namespace alpine {
-vector<Vertex> pieces[114];
+vector<Vertex> pieces[123];
 // Override the procedural rig without changing simulation timings.
 struct Tuning {
   float stroke = 4.6f, flutter = 7, rung = 9, kickAngle = .044f,
@@ -44,6 +44,14 @@ bool load() {
       shellMaps[m][j]=rgb(pixels[3*j],pixels[3*j+1],pixels[3*j+2]);
     stbi_image_free(pixels);
   }
+  auto tones=stbi_load("assets/divide/crew-skin.png",&w,&h,&n,3);
+  if(!tones || w!=384 || h!=128){stbi_image_free(tones);return false;}
+  for(int i=0;i<w*h;++i)complexions[i]=rgb(tones[i*3],tones[i*3+1],tones[i*3+2]);
+  stbi_image_free(tones);
+  auto cloth=stbi_load("assets/textiles.png",&w,&h,&n,3);
+  if(!cloth || w!=512 || h!=512){stbi_image_free(cloth);return false;}
+  for(int i=0;i<w*h;i++)textiles[i]=rgb(cloth[i*3],cloth[i*3+1],cloth[i*3+2]);
+  stbi_image_free(cloth);
   auto data = stbi_load("assets/alpine.png", &w, &h, &n, 3);
   if (!data || w != 512 || h != 512)
     return false;
@@ -68,9 +76,9 @@ bool load() {
   unique_ptr<cgltf_data, decltype(&cgltf_free)> owner(m, cgltf_free);
   if (m->skins_count != 1 || m->skins[0].joints_count != 22 ||
       cgltf_load_buffers(&opt, m, "assets/mira.glb") || cgltf_validate(m) ||
-      m->meshes_count != 114)
+      m->meshes_count != 123)
     return false;
-  for (int i = 0; i < 114; i++) {
+  for (int i = 0; i < 123; i++) {
     if (m->meshes[i].primitives_count != 1)
       return false;
     auto &pr = m->meshes[i].primitives[0];
@@ -193,7 +201,7 @@ void tick(float dt) {
 }
 float previewTime = 0;
 int actorIndex;
-void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talking=false,bool eyewear=false) {
+void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talking=false,bool eyewear=false,int tone=-1) {
   auto &part = pieces[i];
   for (int k = 0; k < part.size(); k += 3) {
 
@@ -263,12 +271,22 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talki
       case 11: material=31; break;
       }
     }
+    if(i>=3 && i<=12 && (swatch==i-1 || (i>=9 && swatch==0)))material=258+i-3;
+    if(i>=114 && i<=118)material=258+swatch;
+    if(i==24 || i==87){
+      if(swatch==11)material=273;
+      if(swatch==0 && part[k].p.y>1.413f)material=270;
+    }
+    if(tone>=0 && swatch==12)material=274+tone;
+    if(i==120 && swatch==5 && part[k].p.y<1.31f)material=235;
+    if(i==122 && swatch==10)material=273;
     tri(p[0],p[1],p[2],material,1.f);
   }
 }
 void avatar(const Basis *rig, const int *worn, bool live,int glasses=-2) {
   if(glasses==-2)glasses=g.outfit.eyewear();
   if(glasses>=0 && (worn[0]<0 || worn[0]>=2))piece(1+glasses,rig);
+  if(worn[1]==11)piece(118,rig);
   piece(0, rig, false, worn[0]);
   piece(100,rig,false,worn[0],false,glasses>=0);
   if(!live || !divide::usingAxes() || handTime || immersed(g.p) || g.sip || divide::taking>=0)piece(101,rig);

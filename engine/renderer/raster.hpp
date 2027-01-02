@@ -202,7 +202,12 @@ void rasterBand(const BatchFace &face, int low, int high) {
       float intensity = light, coverage = 1, shellGloss = 0;
       U color =
           t >= 16 ? 0 : (z > 6 && t == 5 ? blurred : atlas)[ty * 256 + tx];
-      if(t>=26 && t<=31){
+      if(t>=274 && t<277){
+        color=complexions[(1+int(126*(v-floor(v))))*384+(t-274)*128+1+int(126*(u-floor(u)))];
+      }else if(t>=258 && t<274){
+        int slot=t-258;
+        color=textiles[(slot/4*128+2+int(124*(v-floor(v))))*512+slot%4*128+2+int(124*(u-floor(u)))];
+      }else if(t>=26 && t<=31){
         int tile=t-26;
         int sx=tile%3*128+1+int(126*(u-floor(u)));
         int sy=tile/3*128+1+int(126*(v-floor(v)));

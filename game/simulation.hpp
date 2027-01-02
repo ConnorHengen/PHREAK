@@ -118,7 +118,7 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
   divide::swingTime=max(0.f,divide::swingTime-dt);
   hall::move(dt);
   alpine::tick(dt);
-  for (int i = 0; i < 6; i++)
+  for (int i = 0; i < 10; ++i)
     if ((g.ammoDrops >> i & 1) && (g.p - g.unit(i).base).len() < 1.36f) {
       if(divide::active()){
         if(divide::taking<0 && !g.grip.mode && !g.dropTime && !divide::riding() && !handTime)

@@ -101,7 +101,7 @@ int depotNear() {
   return -1;
 }
 constexpr int clothing = 3, firearm = 63, wallet = 67, salvage = 71,
-              parcel = 77;
+              parcel = salvage + 10;
 constexpr float centreY[] = {1.68f, 1.23f, .58f, .15f, 1.27f};
 constexpr float displayScale[] = {.81f, .64f, .75f, .78f, .62f};
 V pieceAt(int d, int i) {

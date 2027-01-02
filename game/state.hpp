@@ -115,7 +115,7 @@ struct State {
   Unit reinforcements[2]{};
   Local summitCrew[3]{};
   Local &resident(int i) { return i < 12 ? locals[i] : summitCrew[i - 12]; }
-  Unit &unit(int i) { return i < 4 ? units[i] : reinforcements[i - 4]; }
+  Unit &unit(int i) { return i < 4 ? units[i] : i<6 ? reinforcements[i - 4] : patrols[i-6]; }
   int &clip(int i) { return i < 3 ? loaded[i] : magazines[i - 3]; }
   int &supply(int i) { return i < 3 ? stock[i] : reserves[i - 3]; }
   struct Ascent {
@@ -137,6 +137,7 @@ struct State {
   int localTeam=0;
   unsigned initializedTeams=1;
   float journeySeconds=0;
+  Unit patrols[4]{};
 } g;
 namespace divide {
 bool active(){return g.ascent.flags & (1u<<20);}
