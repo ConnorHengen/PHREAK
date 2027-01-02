@@ -224,7 +224,26 @@ int campaignTest() {
       if(!divide::axesOut)return 805;
       cool=0;
       fire();
-      if(!divide::swing || g.ammo!=ammoBefore)return 806;
+      if(!divide::swing || g.ammo!=ammoBefore || divide::strikeSide!=1)return 806;
+      cool=0;
+      fire(-1);
+      if(divide::strikeSide!=-1 || g.ammo!=ammoBefore)return 808;
+      divide::AxeStroke stroke;
+      stroke.plant(-1,Z);
+      if(stroke.advance(.17f).z<=0)return 809;
+      stroke.advance(.18f);
+      stroke.plant(-1,X);
+      if(stroke.advance(.01f).len()>0)return 810;
+      stroke.plant(1,X);
+      if(stroke.advance(.17f).x<=0)return 811;
+      Outfit fit;
+      fit.owned[0]=4095;
+      for(int hat=2;hat<12;hat++){
+        if(!fit.wear(0,0)||!fit.wear(0,hat)||fit.eyewear()!=0)return 812;
+        if(!fit.wear(0,1)||fit.worn[0]!=hat||fit.eyewear()!=1)return 813;
+        fit.remove(0,1);
+        if(fit.eyewear()!=-1||fit.worn[0]!=hat)return 814;
+      }
       if(getenv("EVEREST_FIT_CHECK")){
         float angle=g.angle;
         g.angle=0;
@@ -1439,12 +1458,15 @@ int campaignTest() {
         auto saved = g.outfit;
         for(int hat=-1;hat<12;++hat){
           g.outfit.worn[0]=hat;
+          g.outfit.lenses=hat>=2 ? 1+hat%2 : 0;
+          g.outfit.owned[0]|=3;
           fill_n(depth,N,0);fill_n(pixels,N,0xff263347);
           alpine::showcase(pi+.29f);
           string filename="hat-"+to_string(hat+1)+".png";
           record(filename.c_str());
         }
         g.outfit.worn[0]=-1;
+        g.outfit.lenses=0;
         for(int side=0;side<5;side++){
           fill_n(depth,N,0);
           fill_n(pixels,N,0xff263347);

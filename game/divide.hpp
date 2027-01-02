@@ -706,7 +706,7 @@ void start() {
   g.p.y = floorAt(g.p);
   g.outfit.owned[0] =
       1u << 2; // Nordic knit. Sport shades are in the rental locker.
-  facePitch=swing=0; axesOut=anchored=false; glide={};
+  stroke={}; axePress=0; facePitch=swing=0; axesOut=anchored=false; glide={};
   edgePush = slopePose = edgeLean = swingTime = 0;
   fill_n(lockerHinge,11,0.f);
   taking = -1;

@@ -146,6 +146,27 @@ extern float slopePose;
 inline bool axesOut=false, anchored=false;
 inline float swing=0, facePitch=0;
 inline int strikeSide=1;
+struct AxeStroke {
+  int last=0;
+  float remaining=0;
+  V direction{};
+  void plant(int side,V stick){
+    if(!side || last==side || stick.len()<.15f || remaining>.07f)return;
+    last=side;
+    direction=stick;
+    remaining=.34f;
+  }
+  V advance(float dt){
+    remaining=max(0.f,remaining-dt);
+    float t=1-remaining/.34f;
+    return direction*(remaining>0 ? 1.57f*sin(pi*t) : 0.f);
+  }
+  float lift(int side)const{
+    return last==side && remaining>0 ? sin(pi*remaining/.34f) : 0.f;
+  }
+};
+inline AxeStroke stroke;
+inline int axePress=0;
 inline bool usingAxes(){
   return active() && (g.grip.mode==4 || (!g.grip.mode && (anchored || (axesOut && slopePose<.05f))));
 }

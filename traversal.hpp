@@ -130,7 +130,18 @@ void gripTick(float push, float dt, float side = 0) {
     float prev = g.p.y;
     g.p.y = clamp(prev + push * dt * 1.27f, r.base.y, r.top.y - 1.45f);
     if(divide::active()){
-      // A crag crest is fixed for the duration of the climb.
+      // Traverse sideways only while both the wall and landing continue.
+      if(side!=0){
+        V delta=Y.cross(r.normal)*(side*dt);
+        V rim=r.top+delta;
+        bool icy=false;
+        float height=divide::cragFloor(rim,-1e6f,&icy);
+        if(icy && abs(height-r.top.y)<.08f && valid(rim) && abs(ground(rim)-height)<.09f){
+          g.p=g.p+delta;
+          r.base=r.base+delta;
+          r.top={rim.x,height,rim.z};
+        }
+      }
       if(jumpBuffer && g.p.y < r.top.y-1.46f){
         ladderImpulse=r.normal*(-3.f);
         ladderCooldown=.4f;

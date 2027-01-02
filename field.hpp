@@ -62,8 +62,8 @@ void key(SDL_Keycode k) {
       turn += 1.57f;
     else if (grid) {
       if (k == SDLK_RETURN) {
-        if (g.outfit.worn[row] == cell)
-          g.outfit.worn[row] = -1;
+        if (g.outfit.selected(row,cell) == cell)
+          g.outfit.remove(row,cell);
         else if (!g.outfit.wear(row, cell)) {
           sound(123, .11);
           return;
@@ -325,11 +325,10 @@ void draw() {
       float a = i * pi / 160;
       rect(135 + int(90 * cos(a)), 359 + int(10 * sin(a)), 5, 3, 0xffccccff);
     }
-    int preview[5];
-    copy_n(g.outfit.worn,5,preview);
-    if(grid && g.outfit.has(row,cell)) preview[row]=cell;
+    auto preview=g.outfit;
+    if(grid)preview.wear(row,cell);
     constexpr float focus[]={1.665f,1.25f,.685f,.18f,1.245f};
-    turntable(pi + .26f + turn + (row == 4 ? pi : 0),preview,zoom,focus[row]);
+    turntable(pi + .26f + turn + (row == 4 ? pi : 0),preview.worn,zoom,focus[row],preview.eyewear());
     type(43, 129, pad.active ? "RS ZOOM" : "+/- ZOOM", 12, cream);
     type(43, 94, pad.active ? "LEFT STICK" : "R", 13,
          cream);
@@ -337,8 +336,8 @@ void draw() {
     for (int j = 0; j < 5; j++) {
       int y = 103 + j * 50;
       glass(250, y, 155, 42, j == row);
-      if (g.outfit.worn[j] >= 0)
-        item(252, y - 1, 44, j * 12 + g.outfit.worn[j]);
+      int worn=j==0 && g.outfit.worn[j]<0 ? g.outfit.eyewear() : g.outfit.worn[j];
+      if(worn>=0)item(252,y-1,44,j*12+worn);
       type(300, y + 13, slotName[j], 16, cream, 97);
     }
     for (int i = 0; i < 12; i++) {
@@ -346,10 +345,10 @@ void draw() {
       glass(x, y, 74, 57, grid && cell == i);
       if (g.outfit.has(row, i))
         item(x + 6, y - 2, 62, row * 12 + i);
-      if (i == g.outfit.worn[row])
+      if (i == g.outfit.selected(row,i))
         rect(x + 25, y + 52, 22, 3, cyan);
     }
-    int n = grid ? cell : g.outfit.worn[row];
+    int n = grid ? cell : row==0 && g.outfit.worn[0]<0 ? g.outfit.eyewear() : g.outfit.worn[row];
     glass(423, 297, 321, 62);
     if (n < 0)
       type(445, 319, row == 0 || row == 4 ? "NONE" : "THERMAL BASE", 16);
@@ -357,7 +356,7 @@ void draw() {
       item(428, 298, 60, row * 12 + n);
       type(493, 308, garment[row][n], 18, cream, 238);
       type(494, 334,
-           n == g.outfit.worn[row] ? "SELECT TO REMOVE" : "SELECT TO EQUIP", 13,
+           n == g.outfit.selected(row,n) ? "SELECT TO REMOVE" : "SELECT TO EQUIP", 13,
            cyan);
     } else
       type(454, 319, "SEARCH GEAR VAULTS", 16);

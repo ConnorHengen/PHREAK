@@ -42,11 +42,11 @@ void reload() {
 }
 #include "cargo_actions.hpp"
 #include "patrol.hpp"
-void fire() {
+void fire(int hand=1) {
   if(divide::usingAxes()){
     if(g.grip.mode || divide::anchored || divide::taking>=0 || cool>0 || alpine::movement.roll>0)return;
     cool=.52f;
-    divide::strikeSide*=-1;
+    divide::strikeSide=hand;
     divide::swing=.42f;
     sound(164,.19f,.36f);
     return;

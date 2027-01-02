@@ -865,7 +865,7 @@ int main(int argc, char **argv) {
           selection = row;
       }
       if (playing && !g.sip && !hacking && ev.type == SDL_MOUSEBUTTONDOWN &&
-          ev.button.button == SDL_BUTTON_RIGHT)
+          ev.button.button == SDL_BUTTON_RIGHT && !divide::usingAxes())
         reload();
       if (ev.type == SDL_MOUSEBUTTONDOWN &&
           ev.button.button == SDL_BUTTON_LEFT) {
@@ -1062,7 +1062,16 @@ int main(int argc, char **argv) {
       field::zoom=clamp(field::zoom-pad.look().y*dt*1.4f,0.f,1.f);
       field::turn = remainder(field::turn + spin * dt * 3.4f, 2 * pi);
     }
-    if (pad.shot() && playing)
+    bool rightEdge=pad.shot();
+    static bool leftHeld=false;
+    float lt=pad.axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    bool left=lt>.42f || (leftHeld && lt>.2f) ||
+              SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_LCTRL] ||
+              (SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_RMASK);
+    int axeHand=left && !leftHeld ? -1 : (rightEdge || shoot ? 1 : 0);
+    leftHeld=left;
+    divide::axePress=playing && !hacking && !cut ? axeHand : 0;
+    if (rightEdge && playing)
       shoot = true;
     if (playing)
       for (float remaining = dt; remaining > 0 && playing; remaining -= .01f)
@@ -1080,8 +1089,8 @@ int main(int argc, char **argv) {
          (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)))
       shoot = true;
     if (playing && !g.ride && !immersed(g.p) && !g.sip && !g.dropTime &&
-        shoot && !g.grip.mode && !handTime && !hacking && !cut)
-      fire();
+        (divide::usingAxes() ? axeHand!=0 : shoot) && !g.grip.mode && !handTime && !hacking && !cut)
+      fire(axeHand);
     overlay();
     if(playing)crew::panel();
     ambience();

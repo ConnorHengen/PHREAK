@@ -59,7 +59,11 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         float lean=useHands ? 0.f : alpine::runLean*.14f;
         p=(p-Y*.92f).pitch(-lean)+Y*.92f;
       }
-      p.y += alpine::gait * .029f * sin(2 * bob);
+      if(!useHands && !swimming){
+        float shoulder=clamp((p.y-.94f)*2.6f,0.f,1.f);
+        p=p.yaw((.047f-.122f*shoulder)*sin(bob)*alpine::gait*(1-alpine::raised));
+      }
+      p.y += alpine::gait * (.019f+.009f*alpine::runLean) * sin(2 * bob);
       p.x += alpine::gait * .022f * sin(bob);
       p = (p - Y * .94f)
               .pitch(-alpine::swim * .52f - alpine::gait * gaitLength * .31f -
@@ -233,11 +237,30 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
           continue;
         }
         if(divide::usingAxes() && !handTime && !g.sip && !swimming){
-          float phase=side*sin(g.p.y*alpine::motion.rung);
+          float lift=divide::stroke.lift(side);
           float strike=divide::chop(side);
           V palm=divide::anchored || g.grip.mode==4
-              ? V{side*.23f,1.45f+.205f*phase,.235f+.054f*phase}
+              ? V{side*.23f,1.49f+.175f*lift,.20f-.105f*lift}
               : V{side*(.354f-.21f*strike),1.12f+.26f*strike,.23f+.25f*strike};
+          if(divide::anchored || g.grip.mode==4){
+            // Probe along the surface normal at blade height. The tip sits
+            // 188 mm forward of the handle and 277 mm above the grip.
+            float pitch=g.grip.mode ? 0.f : divide::facePitch;
+            float offset=g.grip.mode ? 0.f : .425f;
+            float lo=.05f, hi=.425f;
+            auto inside=[&](float depth){
+              V tip{palm.x,1.767f,depth+.248f-offset};
+              V probe=e.p+tip.pitch(-pitch).yaw(state.facing);
+              return divide::terrainAt(probe)>=probe.y;
+            };
+            if(divide::active() && !inside(lo) && inside(hi)){
+              for(int j=0;j<6;++j){
+                float mid=(lo+hi)*.5f;
+                if(inside(mid))hi=mid;else lo=mid;
+              }
+              palm.z=hi+.018f-.105f*lift;
+            }
+          }
           reach(rig,side,e.p+palm.yaw(state.facing),state.facing);
           continue;
         }
@@ -292,7 +315,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     for(int side:{-1,1}){
       V wrist=side>0 ? grip : grip+bore*(g.weapon==0?.026f:.125f)-lateral*.046f-Y*.023f;
       float swing=side*sin(bob)*alpine::gait;
-      V rest=belt+lateral*(side*.269f)+Y*(-.043f+.105f*alpine::runLean)
+      V rest=belt+lateral*(side*.269f)+Y*(-.043f+.125f*alpine::runLean+.06f*swing*swing)
              +Z.yaw(state.facing)*(.10f+.20f*swing);
       reach(rig,side,rest+(wrist-rest)*alpine::raised,state.facing);
     }
@@ -395,6 +418,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     };
     for(auto &joint:rig){
       joint.o=e.p+tilt(joint.o-e.p);
+      if(divide::anchored)joint.o=joint.o-tilt(Z.yaw(state.facing))*.425f;
       joint.x=tilt(joint.x);
       joint.y=tilt(joint.y);
       joint.z=tilt(joint.z);
@@ -417,7 +441,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       copy_n(rig,22,closed);
       for(int side:{-1,1}){
         int k=side<0?9:17;
-        float angle=divide::chop(side)*1.41f+divide::facePitch;
+        float angle=divide::chop(side)*1.41f+divide::facePitch-.48f*divide::stroke.lift(side);
         V shaft=Y*cos(angle)+f*sin(angle), front=f*cos(angle)-Y*sin(angle);
         V palm=rig[k].point(pivot[k]), out=lateral*side;
         // In the authored fist the handle axis passes 60 mm beyond the wrist.

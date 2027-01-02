@@ -100,10 +100,11 @@ void gloves(V gun, float reload, bool snack = false, float tilt = 0) {
       pos.y += .095f * sin(reload * pi);
     if (g.grip.mode == 4 || (divide::usingAxes() && !action && !immersed(g.p))) {
       if(!scrambling && !g.grip.mode)pos={side*.205f,-.162f,.49f};
-      if(g.grip.mode==4)pos.y+=side*.076f*sin(g.p.y*alpine::motion.rung);
+      float lift=divide::stroke.lift(side);
+      if(g.grip.mode==4 || divide::anchored)pos={side*.18f,-.13f+.11f*lift,.43f-.09f*lift};
       float chop=divide::chop(side);
       pos=pos+V{-side*.11f,.12f,.14f}*chop;
-      iceTool(pos+V{-side*.034f,.01f,.032f},Z.yaw(-side*.38f),chop*1.38f);
+      iceTool(pos+V{-side*.034f,.01f,.032f},Z.yaw(-side*.12f),chop*1.38f-.48f*lift);
     }
     for (int i = 0; i < mitten.size(); i += 3) {
       Point q[3];

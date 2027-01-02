@@ -259,7 +259,9 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talki
     tri(p[0],p[1],p[2],material,1.f);
   }
 }
-void avatar(const Basis *rig, const int *worn, bool live) {
+void avatar(const Basis *rig, const int *worn, bool live,int glasses=-2) {
+  if(glasses==-2)glasses=g.outfit.eyewear();
+  if(glasses>=0 && (worn[0]<0 || worn[0]>=2))piece(1+glasses,rig);
   piece(0, rig, false, worn[0]);
   piece(100,rig,false,worn[0]);
   if(!live || !divide::usingAxes() || handTime || immersed(g.p) || g.sip || divide::taking>=0)piece(101,rig);
@@ -310,7 +312,7 @@ void avatar(const Basis *rig, const int *worn, bool live) {
 }
 
 // Use a relaxed pose on the equipment turntable. No animation state changes.
-void showcase(float angle, int single = -1,const int *preview=nullptr) {
+void showcase(float angle, int single = -1,const int *preview=nullptr,int glasses=-2) {
   Basis pose[22]{};
   for (int b = 0; b < 22; b++) {
     int s = b >= 14 ? 1 : -1, first = s < 0 ? 6 : 14;
@@ -336,7 +338,7 @@ void showcase(float angle, int single = -1,const int *preview=nullptr) {
   bool wasFitting=fittingRoom;
   fittingRoom=single<0;
   if (single < 0)
-    avatar(pose, preview ? preview : g.outfit.worn, false);
+    avatar(pose, preview ? preview : g.outfit.worn, false,glasses);
   else
     piece(single, pose);
   fittingRoom=wasFitting;
@@ -349,8 +351,8 @@ void bake() {
     fill_n(pixels, N, 0);
     float angle = (i >= 48 ? 0.f : pi) + .42f;
     int row = i / 12;
-    float middle[] = {1.69f, 1.13f, .565f, .16f, 1.25f},
-          size[] = {i==0?.32f:.56f, 1.15f, 1.08f, .63f, .85f};
+    float middle[] = {i<2?1.642f:1.69f, 1.13f, .565f, .16f, 1.25f},
+          size[] = {i<2?.25f:.56f, 1.15f, 1.08f, .63f, .85f};
     // Perspective projection using the same rigid bind pose as the live
     // preview.
     viewmodel = false;

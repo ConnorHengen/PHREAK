@@ -324,6 +324,13 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
         -move.y + down(SDL_SCANCODE_W) - down(SDL_SCANCODE_S)};
   if (dir.len() > 1)
     dir = dir.unit();
+  bool climbingIce=g.grip.mode==4 || (divide::active() && !g.grip.mode && divide::anchored);
+  if(climbingIce){
+    divide::stroke.plant(divide::axePress,dir);
+    dir=divide::stroke.advance(dt);
+    slideRequest=false;
+  }else divide::stroke={};
+  divide::axePress=0;
   bool sprint =
       k[SDL_SCANCODE_LSHIFT] || runHeld;
   if(!thirdPerson && divide::active() && divide::slopePose>.05f){
@@ -434,7 +441,13 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
     if(divide::active()){
       divide::anchored=false;
       if(abs(g.vy)<.01f && divide::iceAt(g.p)){
-        motion=divide::skate(motion,divide::gradient(g.p),dt);
+        V gradient=divide::gradient(g.p);
+        motion=divide::skate(motion,gradient,dt);
+        if(divide::anchored){
+          // Constant surface speed regardless of grade, sprint or inertia.
+          V up=gradient.unit();
+          motion=(Y.cross(up)*dir.x+up*(dir.z/sqrt(1+gradient.dot(gradient))))*(1.27f*dt);
+        }
         if(dt>0)m.air=motion*(1/dt);
       }else divide::glide=m.air;
     }
