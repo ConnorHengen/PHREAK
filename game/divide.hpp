@@ -684,6 +684,7 @@ V hold(V foot, float height) {
 namespace divide {
 #include "avalanche.hpp"
 void start() {
+  crew::reset();
   avalanche={};
   alpine::movement={};
   depositing=-1;
@@ -757,6 +758,7 @@ bool ladderNear(int i) {
 bool cacheNear(int i) { return i >= 0 && (g.p - cache(i)).len() < 1.7f; }
 bool atPeak() { return (g.p - crown() - Y * 6).len() < 2.7f; }
 #include "field_pickups.hpp"
+#include "team.hpp"
 string promptText() {
   if (riding())
     return "";
@@ -820,12 +822,7 @@ string promptText() {
     return finalReady() && cleared() ? "E   /   BROADCAST" : "RELAYS OFFLINE";
   if (nearbyGun() >= 0)
     return "E   /   TAKE WEAPON";
-  if (room(g.p) >= 0) {
-    int k = room(g.p);
-    if ((local(g.p, k) - V{6, terrainAt(point(k, 6, -6)) - pad(k), -6}).len() <
-        2.6f)
-      return "E   /   SPEAK TO CLIMBER";
-  }
+  if(int who=listener();who>=0)return string("E / TALK TO ")+crew::cast[who].name;
   return lockedDepotHint();
 }
 } // namespace divide

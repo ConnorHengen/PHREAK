@@ -1,0 +1,92 @@
+namespace crew {
+struct Person {
+  const char *name, *role;
+  int coat, legs, boots, pack, face;
+  float pitch;
+  const char *before, *after, *memory;
+};
+constexpr Person cast[] = {
+    {"NEL", "CABLE OPERATOR", 6, 7, 3, 5, 2, 173,
+     "I NEED THE BRAKE OFF FIRST. THE WINCH IS OVER ON THE EAST GANTRY.",
+     "SIX STILL UP THERE. TAKE MY RADIO. CALL THEM IN. THE LOCKER BESIDE ME IS "
+     "YOURS.",
+     "MY SISTER IS IN THE LAST TEAM. SHE WILL ASK ABOUT HER DOG. TELL HER I "
+     "FED HIM."},
+    {"TENZIN", "MOUNTAIN GUIDE", 10, 5, 4, 7, 4, 113,
+     "COLD MAKES YOU HURRY. LIGHT THE HEATER FIRST. THEN WE CAN TALK.",
+     "SOMEONE IS JAMMING THE DISTRESS CHANNEL. TAKE THE GEAR I LEFT AND CUT "
+     "BOTH CIRCUITS.",
+     "A CORNICE LOOKS LIKE SOLID GROUND. FOLLOW THE ROCK WHERE THE WIND HAS "
+     "SCOURED IT CLEAN."},
+    {"IDA", "INTAKE ENGINEER", 0, 8, 1, 4, 1, 215,
+     "HEAR THAT RATTLE? THE PUMP NEEDS A FUSE. TAKE THE LADDER TO THE LOCKER, "
+     "THEN RESET THE RELAY.",
+     "THE INTAKE IS PUMPING AIR INTO AN EMPTY HOTEL. AT LEAST THE LINE IS "
+     "HOLDING.",
+     "I SIGNED OFF ON THAT PUMP. IT WAS BUILT TO KEEP A THOUSAND PEOPLE "
+     "ALIVE."},
+    {"REMI", "BRAKE TECH", 3, 1, 6, 2, 2, 152,
+     "THE CARRIER IS FINE. THE BRAKE IS LOCKED. GET UP TO THE SERVICE LOCKER "
+     "AND RELEASE IT.",
+     "THEY CUT THE RETURN LINE BEFORE THE EVACUATION. THAT WAS A CLEAN CUT.",
+     "EVER SEEN A CABLE FRAY? IT OPENS LIKE A BRUSH. THIS ONE DID NOT."},
+    {"SOL", "SIGNALS", 9, 10, 0, 0, 0, 202,
+     "THE UPLINK KEY IS ABOVE US. USE THE LADDER. I CAN HOLD THE FREQUENCY "
+     "UNTIL YOU GET BACK.",
+     "BROADCAST THE MISSING CREW LIST FROM THE SUMMIT. READ EVERY NAME.",
+     "IF THE CHANNEL GOES QUIET, COUNT TO FIVE. THE REPEATER TAKES A WHILE."},
+    {"JUN", "FIELD MEDIC", 10, 2, 3, 6, 0, 192,
+     "TWO ALIVE HERE. SEND OUR POSITION. I HAVE ONE HEAT PACK LEFT.",
+     "POSITION SENT. BOTH OF US ARE STAYING HERE. TAKE WHAT YOU NEED FROM THE "
+     "LOCKER.",
+     "WARM YOUR HANDS SLOWLY. YOU WANT TO FEEL THE COLD LEAVING."},
+    {"LEV", "PORTER", 7, 6, 7, 11, 3, 123,
+     "I CAN WALK. JUN DISAGREES. PLEASE RADIO OUR CAMP.",
+     "JUN SAYS I CAN MOVE AS FAR AS THE STOVE. THAT IS PROGRESS.",
+     "THE HARDEST THING I EVER CARRIED WAS AN EMPTY STRETCHER ON THE WAY "
+     "BACK."},
+    {"NIMA", "ICE SURVEY", 2, 4, 9, 8, 1, 218,
+     "THE ICE HAS MOVED SINCE I MARKED IT. CAN YOU GET A SIGNAL OUT?",
+     "THEY HAVE OUR COORDINATES. KEEP YOUR PICKS READY ON BLUE ICE.",
+     "I USED TO DRAW THIS GLACIER FROM MEMORY. EVERY YEAR IT GOT SHORTER."},
+    {"OSKAR", "RIGGER", 8, 3, 6, 3, 3, 132,
+     "TWO FOR EXTRACTION. OUR ROPE IS STILL DOWN IN THAT SLOT.",
+     "WE ARE ON THE LIST. I CAN FINALLY LET GO OF THIS RADIO.",
+     "I TIED THE LAST KNOT WITH MY TEETH. I WOULD NOT TRUST IT."},
+    {"KIT", "WEATHER WATCH", 4, 11, 5, 1, 0, 185,
+     "THE PRESSURE IS DROPPING. MARK US BEFORE THE NEXT WHITEOUT.",
+     "THE BEACON IS STEADY. STAY OFF THE OPEN SLOPE WHEN YOU HEAR THE CRACK.",
+     "I MISS RAIN. I USED TO HATE IT."},
+    {"ADA", "RESCUE LEAD", 5, 0, 11, 10, 1, 229,
+     "NEL SENT YOU? PLEASE GET OUR POSITION TO HER.",
+     "TWO MORE ACCOUNTED FOR. DID NEL REMEMBER TO FEED MY DOG?",
+     "SHE DID? GOOD. HE WAITS BY THE DOOR WHEN HE HEARS THE CABLE START."}};
+struct Motion {
+  float yaw = 0, panic = 0, step = 0, offset = 0;
+  bool ready = false;
+};
+inline Motion moves[11];
+inline int visits[11]{};
+struct Speech {
+  int who = -1;
+  string line;
+  float cursor = 0, beat = 0, hold = 0;
+  bool active() const { return who >= 0; }
+  bool revealing() const { return cursor < line.size(); }
+  void start(int i, string words) { *this = {i, words}; }
+  void advance() {
+    if (revealing())
+      cursor = float(line.size());
+    else
+      *this = {};
+  }
+};
+inline Speech speech;
+void reset() {
+  speech = {};
+  for (auto &m : moves)
+    m = {};
+  for (int &v : visits)
+    v = 0;
+}
+} // namespace crew

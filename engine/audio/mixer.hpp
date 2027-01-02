@@ -107,6 +107,7 @@ struct Voice {
   int age, total;
   float hz, noise, pan, strength = 1;
   int delay = 0;
+  bool speech = false;
 };
 struct Mixer {
   Voice voices[16]{};
@@ -145,6 +146,13 @@ struct Mixer {
               1600 * v.strength * (1 - t) * (1 - t) *
               ((1 - v.noise) * sin(v.hz * v.age * .00014248f * (1 - .32f * t)) +
                v.noise * randomSample());
+          if(v.speech){
+            // Short, pitched wah syllables with a sweeping vowel resonance.
+            float mouth=sin(3.141593f*t);
+            float phase=v.age*.00014248f*v.hz*(1-.085f*t);
+            a=1650*v.strength*mouth*(sin(phase)+.47f*sin(2*phase)+
+               .42f*sin(3*phase-4*mouth)+.24f*mouth*sin(5*phase));
+          }
           l += a * (1 - v.pan);
           r += a * (1 + v.pan);
           v.age++;

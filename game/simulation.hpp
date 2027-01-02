@@ -55,6 +55,7 @@ int landingDamage(float metres, bool roll) {
 }
 void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_CONTROLLER_BUTTON_LEFTSTICK)) {
   if (divide::active()) {
+    divide::teamTick(dt);
     g.journeySeconds += dt;
     powder::settleWeather(dt,spindrift(g.p),outside(g.p));
     int previous = g.localTeam;
@@ -64,9 +65,9 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
       for (int j = 0; j < 4; j++)
         projectiles[j] = {};
       if (g.localTeam == 2)
-        announce("GUIDE / PATROL ON THE FAR BANK. STAY LOW.");
+        crew::speech.start(1,"PATROL ON THE FAR BANK. STAY LOW.");
       if (g.localTeam == 3)
-        announce("GUIDE / THE DISH IS GUARDED. USE THE POWER BANKS.");
+        crew::speech.start(1,"THE DISH IS GUARDED. USE THE POWER BANKS.");
     }
     divide::pose(dt);
     auto &slide = divide::avalanche;
@@ -316,9 +317,9 @@ void update(float dt, Pad::Stick move = pad.move(), bool runHeld = pad.held(SDL_
       announce(g.p.z>450?"TALUS INTAKE / RESTORE THE LINE":"SOUTH ANCHORAGE");
     }else if(divide::introduction()){
       float now = g.ascent.car[0];
-      if(before < .16f && now >= .16f) announce("OPERATOR / THE LAST CAR CAME DOWN EMPTY.");
-      if(before < .48f && now >= .48f) announce("OPERATOR / SIX BEACONS. TWO AT EACH STATION.");
-      if(before < .79f && now >= .79f) announce("DISPATCH / START AT TALUS. GET THE RELAY BACK.");
+      if(before < .16f && now >= .16f) crew::speech.start(0,"THE LAST CAR CAME DOWN EMPTY.");
+      if(before < .48f && now >= .48f) crew::speech.start(0,"SIX BEACONS. TWO AT EACH STATION.");
+      if(before < .79f && now >= .79f) crew::speech.start(0,"START AT TALUS. GET THE RELAY BACK.");
     }
   }else if (g.ascent.riding) {
     jumpBuffer = 0;

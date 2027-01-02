@@ -593,6 +593,13 @@ void rentalItems() {
   }
 }
 void draw() {
+  auto drawTeammate=[](int i){
+    Guard member;
+    auto &m=crew::moves[i];
+    member.p=teamPosition(i);
+    member.phase=m.step;
+    guard(member,0,crew::cast[i].face,m.yaw,m.panic>0,false,false,i);
+  };
   id = 0;
   stream();
   if (cam.z < 700) {
@@ -601,9 +608,7 @@ void draw() {
       stations[i].submit(i);
     if ((cam - village()).len() < 90) {
       rentalItems();
-      Guard operatorNPC;
-      operatorNPC.p = village() + opening[2].offset;
-      guard(operatorNPC, 0, 2, 2.9f);
+      drawTeammate(0);
     }
     if (abs(cam.z - 436) < 200)
       for (float x : {-1.2f, 1.2f})
@@ -618,9 +623,7 @@ void draw() {
     if ((cam - camp(i)).len() > 100)
       continue;
     for (int j : {-1, 1}) {
-      Guard survivor;
-      survivor.p = camp(i) + X * (j * 1.3f) + Z;
-      guard(survivor, 0, i + 1, -j * pi * .5f);
+      drawTeammate(5+i*2+(j>0));
     }
     // Located teams shelter in place until extraction.
     if (g.ascent.flags & rescued(i)) continue;
@@ -632,9 +635,7 @@ void draw() {
   if (g.ascent.flags & bit(0))
     stations[6].submit(6);
   if ((cam - site(1)).len() < 80) {
-    Guard guide;
-    guide.p = target(3) + X * 1.4;
-    guard(guide, 0, 2, -pi * .5f);
+    drawTeammate(1);
   }
   for (int n = 0; n < 6; n++) {
     V p = target(n) + Y * 1.9f;
@@ -648,10 +649,7 @@ void draw() {
     for (auto &b : model[i])
       if (b.latch && !open(b))
         box(b.a, b.b - b.a, b.tile, b.gain, 0);
-    Guard npc;
-    npc.p = point(i, 6, -6);
-    npc.p.y = floorAt(npc.p);
-    guard(npc, 0, i + 1, -pi * .5f);
+    drawTeammate(2+i);
   }
   for (int k = 0; k < 4; k++)
     if (g.bills[k]) {

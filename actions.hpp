@@ -259,7 +259,8 @@ void use() {
 
     sound(420, .22, .48);
     saveGame();
-    announce(e->message);
+    if(e->flag==radio)converse(0,true);
+    else announce(e->message);
     return;
   }
   if ((g.ascent.flags & motor) && nearDock()) {
@@ -278,6 +279,8 @@ void use() {
     g.cold = 0;
     sound(690, .24, .42);
     saveGame();
+    int who=listener();
+    converse(who>=5 && (who-5)/2==party?who:5+party*2,true);
     announce(to_string(survivors()) + " OF 6 LOCATED / GEAR AT CAMP");
     return;
   }
@@ -288,7 +291,8 @@ void use() {
       g.hp = min(100, g.hp + 25);
     saveGame();
     sound(420+n*48,.32,.5);
-    announce(reports[n]);
+    if(n==3)converse(1,true);
+    else announce(reports[n]);
     return;
   }
   int r=room(g.p);
@@ -342,8 +346,7 @@ void use() {
     session = false;
     menu(3);
     cinema::pending = 2;
-  } else if (room(g.p) >= 0)
-    announce(passes[room(g.p)].message);
+  } else if(int who=listener();who>=0)converse(who);
 }
 } // namespace divide
 void action() {

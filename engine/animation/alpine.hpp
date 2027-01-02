@@ -1,5 +1,5 @@
 namespace alpine {
-vector<Vertex> pieces[102];
+vector<Vertex> pieces[113];
 // Override the procedural rig without changing simulation timings.
 struct Tuning {
   float stroke = 4.6f, flutter = 7, rung = 9, kickAngle = .044f,
@@ -68,9 +68,9 @@ bool load() {
   unique_ptr<cgltf_data, decltype(&cgltf_free)> owner(m, cgltf_free);
   if (m->skins_count != 1 || m->skins[0].joints_count != 22 ||
       cgltf_load_buffers(&opt, m, "assets/mira.glb") || cgltf_validate(m) ||
-      m->meshes_count != 102)
+      m->meshes_count != 113)
     return false;
-  for (int i = 0; i < 102; i++) {
+  for (int i = 0; i < 113; i++) {
     if (m->meshes[i].primitives_count != 1)
       return false;
     auto &pr = m->meshes[i].primitives[0];
@@ -191,9 +191,10 @@ void tick(float dt) {
 }
 float previewTime = 0;
 int actorIndex;
-void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
+void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talking=false) {
   auto &part = pieces[i];
   for (int k = 0; k < part.size(); k += 3) {
+
     // The permanent mesh uses atlas tile 13 only for blonde hair.
     // Knits expose side locks. The hood exposes only the front fringe.
     bool hair = i == 100 && int(part[k].u * 4) + 4 * int(part[k].v * 4) == 13;
@@ -204,12 +205,15 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
     if (knit && min({part[k].p.y, part[k + 1].p.y, part[k + 2].p.y}) >= hairline)
       continue;
     int tile=int(part[k].u*4)+4*int(part[k].v*4);
-    bool eye=i==0 && (tile==8 || tile==11 || tile==0) &&
+    bool eye=(i==0 || i>=102) && (tile==8 || tile==11 || tile==0) &&
              abs(part[k].p.x)<.09f && abs(part[k].p.y-1.641f)<.012f;
     float blink=eye ? clamp(1.f-abs(remainderf((fittingRoom?previewTime:clockTime)+1.2f,4.17f))*9.f,0.f,1.f) : 0.f;
+    bool mouth=talking && tile==3;
     Point p[3];
     for (int j = 0; j < 3; j++) {
       auto v = part[k + j];
+      if(mouth && v.p.y<1.582f)
+        v.p.y-=.004f*(1+sin(clockTime*36));
       if(blink>0){
         float lid=1.639f+.12f*(abs(v.p.x)-.04f);
         v.p.y+=(lid-v.p.y)*blink*(tile==0?.79f:.99f);
@@ -226,7 +230,7 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
       if (actor)
         id = 100 + actorIndex * 32 + v.joint;
     }
-    if (!knit && !blink)
+    if (!knit && !blink && !mouth)
       gpu::skinTriangle(&part[k]);
     int swatch=int(p[0].u)+4*int(p[0].v);
     int material=234+swatch;
@@ -235,7 +239,7 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1) {
       if(swatch==14) material=78;
       else if(swatch==0) material=79;
     }
-    if((i==0 || i==100) && (part[k].joint==5 || part[k].joint==4)){
+    if((i==0 || i==100 || i>=102) && (part[k].joint==5 || part[k].joint==4)){
       switch(swatch){
       case 12: material=26; break; // skin
       case 13: material=27; break; // hair

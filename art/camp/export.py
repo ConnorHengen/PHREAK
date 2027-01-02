@@ -48,7 +48,9 @@ def publish(asset,out):
         for source in template["meshes"][13:37]:
             template["meshes"].append(dict(name="Locker_"+source["name"]))
         template["meshes"].extend([dict(name="Mira hair"),dict(name="Mira hands")])
-        for index in (100,101):
+        for person in "Nel Tenzin Ida Remi Sol Jun Lev Nima Oskar Kit Ada".split():
+            template["meshes"].append(dict(name="Crew "+person))
+        for index in range(100,len(template["meshes"])):
             template["scenes"][0]["nodes"].append(len(template["nodes"]))
             template["nodes"].append(dict(name=template["meshes"][index]["name"],mesh=index,skin=0))
     for entry in template['meshes']:

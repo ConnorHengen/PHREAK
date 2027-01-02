@@ -427,6 +427,7 @@ bool load() {
 #include "engine/animation/ragdoll.hpp"
 #include "engine/animation/limbs.hpp"
 #include "engine/animation/arsenal.hpp"
+#include "game/voices.hpp"
 #include "engine/animation/actors.hpp"
 #include "game/world.hpp"
 struct Hit {
@@ -582,6 +583,7 @@ void restore() {
       return;
     hacking = false;
     handTime = cut = 0;
+    crew::reset();
     divide::axesOut=divide::anchored=false; divide::glide={};
     divide::taking = -1;
     divide::avalanche={};
@@ -918,6 +920,16 @@ int main(int argc, char **argv) {
         key = ev.key.keysym.sym;
       else
         continue;
+      if(playing && crew::speech.active()){
+        if(key==SDLK_e || key==SDLK_RETURN){
+          crew::speech.advance();
+          continue;
+        }
+        if(key==SDLK_ESCAPE || key==SDLK_c){
+          crew::speech={};
+          continue;
+        }
+      }
       if (key == SDLK_F3) {
         video::change(window, 4);
         continue;
@@ -1025,7 +1037,7 @@ int main(int argc, char **argv) {
           crouch = !crouch;
         if (key == SDLK_e && !prompt().empty()) {
           action();
-          if (!g.grip.mode && thirdPerson && playing && !g.ride &&
+          if (!crew::speech.active() && !g.grip.mode && thirdPerson && playing && !g.ride &&
               !g.dropTime && !handTime && !cut && !hacking) {
             handTime = .38f;
             typing = true;
@@ -1055,6 +1067,7 @@ int main(int argc, char **argv) {
     if (playing)
       for (float remaining = dt; remaining > 0 && playing; remaining -= .01f)
         update(min(.01f, remaining));
+    if(playing)crew::tick(dt);
     gpu::capture = playing && bool(video::device);
     gpu::nativeLighting = gpu::capture;
     auto drawStart = SDL_GetPerformanceCounter();
@@ -1070,6 +1083,7 @@ int main(int argc, char **argv) {
         shoot && !g.grip.mode && !handTime && !hacking && !cut)
       fire();
     overlay();
+    if(playing)crew::panel();
     ambience();
     video::present(window, tex, elapsed, drawStart);
     if (checkGPU) {

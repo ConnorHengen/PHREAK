@@ -652,3 +652,44 @@ void overlay() {
     label(divide::active()?294:214, 414, notice, 1.48, cyan);
   if(playing && !cut)frost();
 }
+
+namespace crew {
+void tick(float dt){
+ if(!speech.active())return;
+ auto &s=speech;
+ if(!s.revealing()){
+   s.hold+=dt;
+   if(s.hold>3.5f)s={};
+   return;
+ }
+ s.cursor=min(float(s.line.size()),s.cursor+dt*32);
+ s.beat-=dt;
+ if(s.beat<=0){
+   int pos=min(int(s.cursor),int(s.line.size())-1);
+   s.beat=.14f+.024f*((pos+s.who)%4);
+   if(s.line[pos]=='.'){s.beat=.32f;return;}
+   if(phreak_audio::device){
+     SDL_LockAudioDevice(phreak_audio::device);
+     auto &mix=phreak_audio::mixer;
+     mix.voices[mix.next++%16]={0,int(44100*s.beat*.92f),
+       cast[s.who].pitch*(.93f+.05f*(pos%4)),0,0,.78f,0,true};
+     SDL_UnlockAudioDevice(phreak_audio::device);
+   }
+ }
+}
+void panel(){
+ if(!speech.active())return;
+ auto &speaker=cast[speech.who];
+ ice::glass(68,303,664,121);
+ ice::type(94,315,string(speaker.name)+"   /   "+speaker.role,17,0xff83eaff,380);
+ ice::type(504,316,string(pad.active?(playstation()?"TRIANGLE":"Y"):"E")+
+     (speech.revealing()?" REVEAL":" CLOSE")+"   /   "+(pad.active?(playstation()?"CIRCLE":"B"):"ESC")+" SKIP",13,0xfffbda73,202);
+ size_t begin=0,end=size_t(speech.cursor);
+ for(int row=0;row<3 && begin<end;row++){
+   size_t stop=speech.line.size();
+   if(stop>begin+40)stop=speech.line.rfind(' ',begin+40);
+   ice::type(94,341+row*23,speech.line.substr(begin,min(end,stop)-begin),17,0xffffffff,606);
+   begin=stop+1;
+ }
+}
+}

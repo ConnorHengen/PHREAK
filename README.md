@@ -277,3 +277,7 @@ Run `python3 art/camp/firn.py` from the repository root with NumPy and Pillow
 to rebuild `assets/divide/firn.png`. The 128×128 texture fills the native snow
 material slot without atlas borders. The bake checks wrap discontinuity in
 both directions. Run the CMake target `refresh_assets` after rebaking.
+
+### Expedition conversations
+
+Approach a team member and face them. Use E, Xbox Y or PlayStation Triangle to talk, reveal the rest of a line or close it. Escape, Xbox B or PlayStation Circle skips the line. Radio calls and conversations leave the world running. The panel closes automatically after the text finishes. Return after a rescue or relay repair for follow-up dialogue.

@@ -168,6 +168,30 @@ int campaignTest() {
     };
     shoot(g.p, 0, .22, "divide-start.png");
     {
+      auto old=g;
+      auto camera=thirdPerson;
+      thirdPerson=false;
+      g.p=divide::teamHome(0)-Z*2.15f;
+      g.angle=g.look=0;
+      divide::teamTick(1);
+      divide::converse(0);
+      crew::tick(.2f);
+      if(!crew::speech.revealing() || crew::speech.cursor<1)return 178;
+      crew::speech.advance();
+      scene();crew::panel();record("operator-talk.png");
+      crew::speech.advance();
+      if(crew::speech.active())return 179;
+      for(int i=0;i<11;++i){
+        g.p=divide::teamHome(i)-Z*1.95f;
+        divide::teamTick(1);
+        if(!divide::valid(divide::teamHome(i)))SDL_Log("Check crew home %d",i);
+        scene();
+        string name="crew-"+to_string(i)+".png";
+        record(name.c_str());
+      }
+      crew::reset();g=old;thirdPerson=camera;scene();
+    }
+    {
       float saved=clockTime; bool chase=thirdPerson;
       divide::axesOut=true;
       thirdPerson=false;

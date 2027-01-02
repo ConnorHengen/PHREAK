@@ -8,7 +8,8 @@ float eyelid(int hp, int index, float now) {
 bool shieldUnit(int i) { return (g.level > 0 || (divide::active()&&g.localTeam>=2)) && !role(i) && i == 1; }
 bool rusher(int i) { return g.level > 0 && role(i) == 1 && !specialist(i); }
 void guard(Guard &e, int index, int outfit = -1, float facing = 0,
-           bool scared = false, bool hero = false, bool poseOnly = false) {
+           bool scared = false, bool hero = false, bool poseOnly = false,int teammate=-1) {
+  bool speaking=teammate>=0 && crew::speech.who==teammate && crew::speech.revealing();
   bool local = outfit >= 0;
   State::Body plain{};
   Injury neutral{};
@@ -103,6 +104,7 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         p.y -= .3f * t * upper;
       }
     }
+    if (speaking && p.y>1.5f)p.z+=.028f*sin(clockTime*12);
     if (local && !hero && !scared && p.y > 1.5f && (g.p - e.p).len() < 2.1f) {
       p.z += .15f * sin(clockTime * 4.8f) * max(0.f, p.y - 1.5f);
     }
@@ -160,6 +162,8 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
         if (b >= base && b < base + 4) {
           float lower =
               hero        ? -g.look + alpine::reloadPose() * .68f - kick * .11f
+              : speaking && s>0 ? .23f+.25f*sin(clockTime*7)
+              : teammate>=0 && !scared && !e.phase && teammate<5 && (g.p-e.p).len()>3 ? .45f+.12f*sin(clockTime*3+teammate+s)
               : local     ? .98f - shield * 1.63f
               : working   ? .32f + .074f * sin(clockTime * 8 + s * 1.7f)
               : scientist ? 1.12f - shield * 1.87f -
@@ -337,6 +341,23 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
       b.o=b.o-Y*(.39f*tuck);
     }
   }
+  if(teammate>=0 && !scared){
+    // Keep hands outside the parka. The guide plants his staff, the operator
+    // checks her radio and the climbers shift their axes while listening.
+    for(int side:{-1,1}){
+      float t=clockTime*(1.8f+.07f*teammate)+teammate;
+      float stride=.12f*sin(e.phase)*side;
+      V wrist{side*.264f,.924f+.014f*sin(t),.108f+stride};
+      if(teammate==1 && side>0)wrist={.335f,1.10f,.26f};
+      else if(speaking && side==(teammate%2? -1:1))
+        wrist={side*.212f,1.29f+.065f*sin(t*3),.34f+.06f*cos(t*3)};
+      else if(teammate<5 && side<0 && !e.phase)
+        wrist={-.156f,1.19f+.043f*sin(t),.235f};
+      else if(teammate>=5 && side>0)
+        wrist={.31f,1.04f,.18f+stride};
+      reach(rig,side,e.p+wrist.yaw(facing),facing);
+    }
+  }
   if (poseOnly)
     return;
   gpu::skeleton(rig);
@@ -377,7 +398,19 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     alpine::actorIndex = index;
     id = local ? 710 : 100 + index * 32;
     int model = guide ? 4 : alien ? (elite ? 6 : 5) : variant % 4;
-    alpine::piece(69 + model,rig,!local);
+    if(teammate>=0){
+      const auto &kit=crew::cast[teammate];
+      alpine::piece(13+kit.coat,rig);
+      alpine::piece(25+kit.legs,rig);
+      alpine::piece(37+kit.boots,rig);
+      alpine::piece(49+kit.pack,rig);
+      alpine::piece(101,rig);
+      constexpr int hats[]={4,10,3,2,6,5,10,2,4,3,6};
+      int hat=hats[teammate];
+      alpine::piece(102+teammate,rig,false,hat,speaking);
+      alpine::piece(100,rig,false,hat);
+      alpine::piece(1+hat,rig);
+    }else alpine::piece(69 + model,rig,!local);
     // Climbing harness with twin belay loops attached to the pelvis.
     region(0);
     for(int side:{-1,1}){
@@ -388,10 +421,12 @@ void guard(Guard &e, int index, int outfit = -1, float facing = 0,
     for (int hand : {9, 17}) {
       region(hand);
       V a = rig[hand].point(pivot[hand]);
-      pipe(a, a + Y * .079, .054, 39);
+      if(teammate<0)pipe(a, a + Y * .079, .054, 39);
       if (hand == 17 && guide) {
         pipe(a - Y * .97, a + Y * .96, .023, 4);
         pipe(a + Y * .93, a + Y * 1.09, .06, 94, 2);
+      } else if(hand==17 && teammate>=0){
+        if(teammate>=5)iceTool(a,Z.yaw(facing));
       } else if (hand == 17 && (alien || local)) {
         pipe(a - Y * .23, a + Y * .31, .018, 6);
         pipe(a + Y * .31 - X * .094, a + Y * .31 + X * .123, .027, 4);
