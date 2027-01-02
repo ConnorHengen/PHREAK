@@ -147,22 +147,57 @@ inline bool axesOut=false, anchored=false;
 inline float swing=0, facePitch=0;
 inline int strikeSide=1;
 struct AxeStroke {
-  int last=0;
-  float remaining=0;
-  V direction{};
+  int last=0, queued=0;
+  float startStep=0;
+  float phase=1, duration=.21f, interval=1;
+  V direction{}, next{};
   void plant(int side,V stick){
-    if(!side || last==side || stick.len()<.15f || remaining>.07f)return;
+    if(!side || side==(queued?queued:last) || stick.len()<.15f)return;
+    if(phase<1 && !queued){
+      // Preserve the remainder of this pull, blending straight into the next.
+      queued=side;
+      next=stick;
+      duration=.105f;
+      return;
+    }
+    if(queued)return;
+    startStep=last ? 1.f : 0.f;
     last=side;
     direction=stick;
-    remaining=.34f;
+    duration=clamp(interval,.12f,.21f);
+    interval=phase=0;
   }
   V advance(float dt){
-    remaining=max(0.f,remaining-dt);
-    float t=1-remaining/.34f;
-    return direction*(remaining>0 ? 1.57f*sin(pi*t) : 0.f);
+    if(dt<=0)return {};
+    interval+=dt;
+    V travel{};
+    float left=dt;
+    while(left>0 && phase<1){
+      float used=min(left,(1-phase)*duration);
+      float end=used>=(1-phase)*duration ? 1.f : phase+used/duration;
+      // Integrate a 38 cm pull with immediate drive and a soft finish.
+      auto distance=[](float t){return t+t*t*(1-t);};
+      travel=travel+direction*(distance(end)-distance(phase));
+      phase=end;
+      left-=used;
+      if(phase>=1 && queued){
+        startStep=1;
+        last=queued;
+        queued=0;
+        direction=next;
+        duration=.125f;
+        phase=interval=0;
+      }
+    }
+    return travel*(.38f/(1.27f*dt));
   }
   float lift(int side)const{
-    return last==side && remaining>0 ? sin(pi*remaining/.34f) : 0.f;
+    return last==side && phase<1 ? sin(pi*phase) : 0.f;
+  }
+  float step(int side)const{
+    if(!last)return 0;
+    float t=phase*phase*(3-2*phase);
+    return side*last*(startStep*(1-t)-t);
   }
 };
 inline AxeStroke stroke;

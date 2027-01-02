@@ -236,6 +236,13 @@ int campaignTest() {
       if(stroke.advance(.01f).len()>0)return 810;
       stroke.plant(1,X);
       if(stroke.advance(.17f).x<=0)return 811;
+      divide::AxeStroke rapid;
+      float ascent=0;
+      for(int n=0;n<8;n++){
+        rapid.plant(n%2?1:-1,Z);
+        for(int j=0;j<12;j++)ascent+=rapid.advance(.01f).z*.0127f;
+      }
+      if(ascent<2.55f || rapid.step(-1)==rapid.step(1))return 815;
       Outfit fit;
       fit.owned[0]=4095;
       for(int hat=2;hat<12;hat++){
@@ -1462,6 +1469,16 @@ int campaignTest() {
           g.outfit.owned[0]|=3;
           fill_n(depth,N,0);fill_n(pixels,N,0xff263347);
           alpine::showcase(pi+.29f);
+          if(hat==2){
+            record("knit-front.png");
+            for(int j=0;j<2;j++){
+              fill_n(depth,N,0);fill_n(pixels,N,0xff263347);
+              alpine::showcase(pi+.18f+(j?1.57f:.9f));
+              record(j?"knit-side.png":"knit-angle.png");
+            }
+            fill_n(depth,N,0);fill_n(pixels,N,0xff263347);
+            alpine::showcase(pi+.29f);
+          }
           string filename="hat-"+to_string(hat+1)+".png";
           record(filename.c_str());
         }

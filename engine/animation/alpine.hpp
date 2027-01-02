@@ -193,7 +193,7 @@ void tick(float dt) {
 }
 float previewTime = 0;
 int actorIndex;
-void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talking=false) {
+void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talking=false,bool eyewear=false) {
   auto &part = pieces[i];
   for (int k = 0; k < part.size(); k += 3) {
 
@@ -233,11 +233,18 @@ void piece(int i, const Basis *rig, bool actor = false, int head = -1,bool talki
         v.p.z*=1-(head==10?.12f:.355f)*tuck;
         v.p.y=min(v.p.y,hairline);
       }
+      if(hair && eyewear && v.p.z>.035f){
+        // Sweep loose tips around the hinge, clear of the lens and cheek.
+        float tuck=clamp((1.704f-v.p.y)/.059f,0.f,1.f);
+        tuck*=tuck*(3-2*tuck);
+        v.p.x+=(copysign(.085f,v.p.x)-v.p.x)*tuck*.94f;
+        v.p.z-=(v.p.z-.047f)*tuck*.96f;
+      }
       p[j] = {v.pose(rig), v.u * 4, v.v * 4, v.posedNormal(rig)};
       if (actor)
         id = 100 + actorIndex * 32 + v.joint;
     }
-    if (!knit && !blink && !mouth)
+    if (!knit && !blink && !mouth && !(hair && eyewear))
       gpu::skinTriangle(&part[k]);
     int swatch=int(p[0].u)+4*int(p[0].v);
     int material=234+swatch;
@@ -263,7 +270,7 @@ void avatar(const Basis *rig, const int *worn, bool live,int glasses=-2) {
   if(glasses==-2)glasses=g.outfit.eyewear();
   if(glasses>=0 && (worn[0]<0 || worn[0]>=2))piece(1+glasses,rig);
   piece(0, rig, false, worn[0]);
-  piece(100,rig,false,worn[0]);
+  piece(100,rig,false,worn[0],false,glasses>=0);
   if(!live || !divide::usingAxes() || handTime || immersed(g.p) || g.sip || divide::taking>=0)piece(101,rig);
   for (int i = 0; i < 5; i++)
     if (worn[i] >= 0) {

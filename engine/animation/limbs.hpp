@@ -104,6 +104,15 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
       h=e.p+contact.yaw(angle);
       foot = foot + (h - foot) * divide::slopePose;
     }
+    bool iceStep=hero && (g.grip.mode==4 || divide::anchored);
+    if(iceStep){
+      // The opposite boot comes up while the supporting leg extends.
+      auto &stroke=divide::stroke;
+      float lift=stroke.lift(-side), step=stroke.step(side);
+      foot=e.p+r*(side*.166f+.075f*stroke.direction.x*step)
+              +f*(.236f-.13f*lift)
+              +Y*(.324f+.144f*step*stroke.direction.z+.084f*lift);
+    }
     V delta = foot - hip;
     if (delta.len() > .829f * scale)
       foot = hip + delta.unit() * (.829f * scale);
@@ -123,6 +132,7 @@ void legs(Basis *rig, const Guard &e, float angle, bool hero, bool still,
       pitch += (-.48f - pitch) * alpine::airborne;
       pitch += (-.94f - pitch) * alpine::swim;
       pitch += (-.13f - pitch) * alpine::climb;
+      if(iceStep)pitch=-.12f-.42f*divide::stroke.lift(-side);
     }
     V toe = f * cos(pitch) + Y * sin(pitch);
     rig[i + 2] = rig[i + 3] = jointFrame(foot, pivot[i + 2], r, toe.cross(r), toe);

@@ -625,7 +625,8 @@ void move(V d) {
   bool feet = abs(g.p.y - floor) < .09f && g.vy <= 0;
   V grad = onDeck(g.p) ? V{} : gradient(g.p + d.unit() * .13f);
   float grade = grad.len();
-  if (feet && grade >= 1 && grade <= 11.431f) {
+  // Anchored strokes already project the stick onto the slope in update().
+  if (feet && !anchored && grade >= 1 && grade <= 11.431f) {
     float along = grad.dot(d);
     d = d * (d.len() / hypot(d.len(), along));
   }
