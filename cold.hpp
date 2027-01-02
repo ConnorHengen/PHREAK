@@ -141,30 +141,30 @@ void snowfall() {
 // Four painted RGBA plates, accumulated from fine rim to deep ice.
 void frost(){
   if(g.cold<=.02f)return;
-  static int w,h;
-  static unique_ptr<unsigned char,decltype(&stbi_image_free)> atlas(
-    stbi_load("assets/divide/ice-rim.png",&w,&h,nullptr,4),stbi_image_free);
-  static int rw,rh;
-  static unique_ptr<unsigned char,decltype(&stbi_image_free)> rime(
-    stbi_load("assets/divide/rime.png",&rw,&rh,nullptr,4),stbi_image_free);
-  // Preserve early crystals through each stage. Denser corners freeze first.
-  auto layer=[](const unsigned char *src,int stride,int width,int height,float strength){
-    if(!src || strength<=0)return;
-    for(int y=0;y<H;y++){
-      auto row=src+4*(y*height/H)*stride;
-      for(int x=0;x<W;x++){
-        auto q=row+4*(x*width/W);
-        if(!q[3])continue;
-        float opacity=q[3]/255.f;
-        float a=clamp(strength-(1-opacity)*.52f,0.f,1.f);
-        auto &c=pixels[y*W+x];
-        c=composite(c,rgb(q[0],q[1],q[2]),a*a*(3-2*a)*opacity);
-      }
+  // Four 512px quadrants preserve thin fractures at the native HUD resolution.
+  struct Pane {
+    unique_ptr<unsigned char,decltype(&stbi_image_free)> data{nullptr,stbi_image_free};
+    Pane(const char *name){
+      int w=0,h=0;
+      data.reset(stbi_load(name,&w,&h,nullptr,4));
+      if(w!=512 || h!=288)data.reset();
     }
   };
-  layer(rime.get(),rw,rw,rh,(g.cold-.02f)*1.55f);
-  if(atlas)for(int i=0;i<4;i++){
-    auto src=atlas.get()+4*(((i/2)*(h/2)+4)*w+(i%2)*(w/2)+4);
-    layer(src,w,w/2-8,h/2-8,(g.cold-.18f-i*.17f)*2.65f);
+  static Pane glass[]={"assets/divide/glass-0.png","assets/divide/glass-1.png",
+                       "assets/divide/glass-2.png","assets/divide/glass-3.png"};
+  for(int y=0;y<H;++y){
+    int v=y*576/H;
+    for(int x=0;x<W;++x){
+      int u=x*1024/W;
+      auto src=glass[2*(v/288)+u/512].data.get();
+      if(!src)continue;
+      auto q=src+4*((v%288)*512+u%512);
+      if(!q[3])continue;
+      // Reveal each crack from the edge inward. Keep the centre unobstructed.
+      float edge=min(min(x,W-1-x)/float(W),min(y,H-1-y)/float(H));
+      float a=clamp((g.cold-.02f-edge*3.35f)*2.65f,0.f,1.f);
+      auto &c=pixels[y*W+x];
+      c=composite(c,rgb(q[0],q[1],q[2]),a*a*(3-2*a)*q[3]/255.f*(.54f+.46f*clamp(g.cold,0.f,1.f)));
+    }
   }
 }

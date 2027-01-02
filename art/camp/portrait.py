@@ -33,12 +33,12 @@ ribbon=.26*np.sin(11*t)+.19*np.cos(23*t)+.07*np.cos(76*t)+.06*np.sin(177*t)
 gloss=.32*np.exp(-((v-.32-.12*np.sin(t*4))/.13)**2)
 ribbon+=.095*np.cos(92*t+np.sin(v*11))+.092*np.sin(255*t)+.067*np.cos(339*t+np.sin(v*8))
 gloss+=.24*np.exp(-((v-.7+.08*np.sin(t*8))/.066)**2)
-hair=np.array([182,123,48])+(ribbon+gloss)[...,None]*[65,72,50]
+hair=np.array([191,135,53])+(ribbon+gloss)[...,None]*[65,72,50]
 def wash(base,light):
     return np.array(base)+np.sin(v*np.pi)[...,None]*light
 lash=wash([55,29,23],[12,6,4])
-lip=wash([139,65,55],[53,20,20])
-iris=wash([18,31,46],[18,37,43])
+lip=wash([142,62,50],[63,35,28])
+iris=wash([12,27,49],[28,65,80])
 white=wash([146,134,126],[52,50,49])
 image=np.vstack([np.hstack([skin,hair,lash]),np.hstack([lip,iris,white])])
 Image.fromarray(np.clip(image,0,255).astype('uint8')).save(Path('assets/divide/mira-face.png'))

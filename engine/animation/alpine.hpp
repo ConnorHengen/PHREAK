@@ -267,8 +267,9 @@ void avatar(const Basis *rig, const int *worn, bool live) {
       piece(60 + i, rig);
   if (worn[0] == 10)
     return;
-  V a =
-      rig[5].point({0, worn[0] >= 2 && worn[0] <= 6 ? 1.625f : 1.681f, -.158});
+  // Bury the entire root ring in the scalp. The first span stays rigid.
+  bool tucked=worn[0]>=2 && worn[0]<=6;
+  V a=rig[5].point({0,tucked?1.616f:1.669f,-.105f});
   Point previous[11];
   V across=rig[5].x;
   for (int j = 0; j < 7; j++) {
@@ -280,7 +281,7 @@ void avatar(const Basis *rig, const int *worn, bool live) {
     V axis=(b-a).unit(), front=axis.cross(across).unit();
     across=front.cross(axis).unit();
     Point next[11];
-    constexpr float widths[]={.034f,.029f,.039f,.052f,.055f,.044f,.024f,.003f};
+    constexpr float widths[]={.049f,.032f,.034f,.054f,.057f,.044f,.024f,.003f};
     for(int k=0;k<=10;k++){
       float angle=2*pi*k/10;
       V n=across*cos(angle)+front*sin(angle);
